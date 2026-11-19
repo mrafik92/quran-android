@@ -106,7 +106,7 @@ internal fun QuranIndex(
                     val key = entry.key
                     val surah = quran.surahs[key.surah - 1]
                     val juz = entry.juz
-                    val juzLabel = juz?.map { stringResource(R.string.juz_number, arabicNumber(it)) }?.joinToString(" · ")
+                    val juzLabel = juz?.map { stringResource(R.string.juz_number, arabicNumber(it)) }?.joinToString(ArabicSeparator)
                     if (tab == 0 && juzLabel != null) {
                         // A small section label, clearly below the surah names it groups.
                         Text(
@@ -122,16 +122,16 @@ internal fun QuranIndex(
                         val pageLabel = stringResource(if (resume != null) R.string.last_page else R.string.page_number, page)
                         val ayahLabel = stringResource(R.string.ayah_number, arabicNumber(key.ayah))
                         val detail = when (tab) {
-                            0 -> listOfNotNull(
+                            0 -> arabicList(
                                 pageLabel, stringResource(R.string.ayah_count, arabicNumber(surah.count)),
                                 when (surah.revelation) {
                                     "Meccan" -> stringResource(R.string.meccan)
                                     "Medinan" -> stringResource(R.string.medinan)
                                     else -> null
                                 }
-                            ).joinToString(" · ")
-                            1 -> listOf(surah.arabic, ayahLabel, pageLabel).joinToString(" · ")
-                            else -> "$ayahLabel · $pageLabel"
+                            )
+                            1 -> arabicList(surah.arabic, ayahLabel, pageLabel)
+                            else -> arabicList(ayahLabel, pageLabel)
                         }
                         val ayahTitle = stringResource(R.string.surah_ayah, surah.arabic, arabicNumber(key.ayah))
                         IndexEntryRow(

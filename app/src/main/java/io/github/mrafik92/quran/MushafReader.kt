@@ -186,7 +186,7 @@ private fun MushafPage(
         it.surah < first.surah || (it.surah == first.surah && it.ayah <= first.ayah)
     } + 1
     val quarterStarts = remember(verses, quran) { verses.map { it.key }.filter { quran.quarterIndex(it) != null }.toSet() }
-    val quarter = quarterStarts.mapNotNull { quran.quarterLabel(it) }.joinToString(" · ").ifEmpty { null }
+    val quarter = quarterStarts.mapNotNull { quran.quarterLabel(it) }.joinToString(ArabicSeparator).ifEmpty { null }
     val madani = rememberMadaniPage(index + 1, tajweed)
     if (madani != null) {
         var pressedWord by remember(madani) { mutableStateOf<MadaniWord?>(null) }
