@@ -150,11 +150,6 @@ private fun layoutZoomed(page: MadaniPage, width: Float, zoom: Float): ZoomLayou
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = page.font
         textSize = size
-        if (page.tajweed) {
-            style = Paint.Style.FILL_AND_STROKE
-            strokeJoin = Paint.Join.ROUND
-            strokeWidth = size * TajweedStroke
-        }
     }
     val rows = mutableListOf<ZoomRow>()
     val selections = mutableListOf<SelectionArea>()

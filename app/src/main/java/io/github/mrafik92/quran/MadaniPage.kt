@@ -38,9 +38,6 @@ import java.io.FileNotFoundException
 import java.nio.ByteBuffer
 import kotlin.math.min
 
-/** Outline width for tajweed pages, as a fraction of the text size. Plain V2 pages are not outlined. */
-internal const val TajweedStroke = 0.035f
-
 internal data class MadaniWord(val key: VerseKey, val position: Int, val glyphs: String, val marker: Boolean)
 
 internal sealed interface MadaniLine {
@@ -100,8 +97,8 @@ internal data class MadaniPage(val lines: List<MadaniLine>, val font: Typeface, 
                         }
                     }
                 },
-                if (dark && fontPath.contains("/tajweed/")) {
-                    Typeface.createFromFile(darkTajweedFont(assets, fontPath, cacheDir))
+                if (fontPath.contains("/tajweed/")) {
+                    Typeface.createFromFile(tajweedFont(assets, fontPath, dark, cacheDir))
                 } else {
                     Typeface.createFromAsset(assets, fontPath)
                 },
@@ -158,13 +155,6 @@ private fun layoutPage(page: MadaniPage, size: IntSize): PageGeometry {
     val typical = textLines.filterNot { it.centered }.map(::naturalWidth).sorted()
         .let { if (it.isEmpty()) textLines.maxOf(::naturalWidth) else it[it.size / 2] }
     paint.textSize *= min(1f, textWidth / typical)
-    // The V4 tajweed calligraphy is finer than V2, so a hairline outline thickens it slightly.
-    // The outline doesn't change word widths or line justification. Plain V2 pages keep the original weight.
-    if (page.tajweed) {
-        paint.style = Paint.Style.FILL_AND_STROKE
-        paint.strokeJoin = Paint.Join.ROUND
-        paint.strokeWidth = paint.textSize * TajweedStroke
-    }
     val selections = mutableListOf<SelectionArea>()
     val lines = page.lines.mapIndexed { index, line ->
         val top = topInset + index * lineHeight
@@ -281,7 +271,6 @@ internal fun MadaniPageBody(
                         is MadaniLine.Text -> {
                             val linePaint = if (row.scale == 1f) paint else Paint(paint).apply {
                                 textSize *= row.scale
-                                strokeWidth *= row.scale
                             }
                             val baseline = center - (linePaint.ascent() + linePaint.descent()) / 2
                             row.words.forEach { placed ->
@@ -310,34 +299,59 @@ internal fun drawInkCentered(canvas: android.graphics.Canvas, text: String, x: F
 }
 
 /**
- * The QCF V4 fonts paint base letters from CPAL palette 0, which is black, and Android has no API to pick
- * another palette. Palette 1 is the fonts' own dark-mode palette. This writes a cached copy whose palette 0
- * points at palette 1's colors, with the base letter color warmed to the dark page ink.
+ * Writes a cached copy of a QCF V4 page font with its CPAL colors adjusted for this reader, because Android has
+ * no API to pick a palette or override a palette entry.
+ *
+ * - Palette entry [TajweedFrameColor] only paints thin boxes and ovals around small marks (tanween, small waw
+ *   and ya, pause marks). They are absent from the printed mushaf and the V2 fonts, so the copy makes that
+ *   entry transparent.
+ * - The fonts paint base letters from palette 0, which is black. Palette 1 is the fonts' own dark-mode palette,
+ *   so a dark copy points palette 0 at palette 1's colors, with the base letter color warmed to the dark ink.
  */
-private fun darkTajweedFont(assets: AssetManager, fontPath: String, cacheDir: File): File {
-    val target = File(cacheDir, "tajweed-dark/${fontPath.substringAfterLast('/')}")
+private fun tajweedFont(assets: AssetManager, fontPath: String, dark: Boolean, cacheDir: File): File {
+    // Bump the folder version when the recoloring changes, so older cached copies are not reused.
+    val folder = File(cacheDir, "tajweed-v2/${if (dark) "dark" else "light"}")
+    val target = File(folder, fontPath.substringAfterLast('/'))
     if (target.isFile) return target
+    File(cacheDir, "tajweed-dark").takeIf { it.exists() }?.deleteRecursively()
     val bytes = assets.open(fontPath).use { it.readBytes() }
+    recolorTajweedFont(bytes, if (dark) DarkMushaf.ink.toArgb() else null)
+    folder.mkdirs()
+    val partial = File(folder, target.name + ".part")
+    partial.writeBytes(bytes)
+    check(partial.renameTo(target)) { "Could not cache $target" }
+    return target
+}
+
+/** CPAL entry the QCF V4 fonts use only for the outline boxes and ovals around small marks. */
+internal const val TajweedFrameColor = 14
+
+/**
+ * Recolors a QCF V4 font in place: hides [TajweedFrameColor], and with [darkInk] (an ARGB color) makes palette 1
+ * the default palette with [darkInk] as its base letter color.
+ */
+internal fun recolorTajweedFont(bytes: ByteArray, darkInk: Int?) {
     val font = ByteBuffer.wrap(bytes)
     val tables = font.getShort(4).toInt() and 0xFFFF
     val cpal = (0 until tables).map { 12 + it * 16 }
         .firstOrNull { font.getInt(it) == 0x4350414C } // 'CPAL'
         ?.let { font.getInt(it + 8) }
-        ?: error("No color palette in $fontPath")
-    check((font.getShort(cpal + 4).toInt() and 0xFFFF) >= 2) { "No dark palette in $fontPath" }
+        ?: error("No color palette in the font")
+    val entries = font.getShort(cpal + 2).toInt() and 0xFFFF
+    val palettes = font.getShort(cpal + 4).toInt() and 0xFFFF
     val records = cpal + font.getInt(cpal + 8)
-    val darkStart = font.getShort(cpal + 14).toInt() and 0xFFFF
-    font.putShort(cpal + 12, darkStart.toShort())
     // Color records are stored as blue, green, red, alpha.
-    val ink = DarkMushaf.ink
-    val base = records + darkStart * 4
-    font.put(base, (ink.blue * 255).toInt().toByte())
-    font.put(base + 1, (ink.green * 255).toInt().toByte())
-    font.put(base + 2, (ink.red * 255).toInt().toByte())
-    font.put(base + 3, 0xFF.toByte())
-    target.parentFile?.mkdirs()
-    val partial = File(target.parentFile, target.name + ".part")
-    partial.writeBytes(bytes)
-    check(partial.renameTo(target)) { "Could not cache $target" }
-    return target
+    fun record(palette: Int, entry: Int) =
+        records + ((font.getShort(cpal + 12 + palette * 2).toInt() and 0xFFFF) + entry) * 4
+    if (darkInk != null) {
+        check(palettes >= 2) { "No dark palette in the font" }
+        val darkStart = font.getShort(cpal + 14)
+        font.putShort(cpal + 12, darkStart)
+        val base = record(0, 0)
+        font.put(base, (darkInk and 0xFF).toByte())
+        font.put(base + 1, (darkInk shr 8 and 0xFF).toByte())
+        font.put(base + 2, (darkInk shr 16 and 0xFF).toByte())
+        font.put(base + 3, 0xFF.toByte())
+    }
+    if (TajweedFrameColor < entries) font.put(record(0, TajweedFrameColor) + 3, 0)
 }
