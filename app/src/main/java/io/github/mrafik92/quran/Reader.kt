@@ -10,11 +10,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -73,7 +78,7 @@ internal fun Reader(
         Picker(stringResource(R.string.translation), Edition.translations, edition, { stringResource(it.label) }) {
             onOptions(options.copy(translation = it))
         }
-        Picker(stringResource(R.string.reciter), Reciter.entries, reciter, { stringResource(it.label) }, onPick = onReciter)
+        Picker(stringResource(R.string.reciter), Reciter.entries, reciter, { stringResource(it.label) }, onReciter)
     }
     EditionSource(edition, Modifier.padding(horizontal = 8.dp))
     when (translation) {
@@ -123,7 +128,6 @@ private fun TafseerDialog(
 internal fun StudyNoteContent(surah: Surah, key: VerseKey, edition: Edition) {
     var retry by remember { mutableIntStateOf(0) }
     val notes = notesFor(edition, surah, retry)
-    EditionSource(edition)
     when (notes) {
         Notes.Loading -> CircularProgressIndicator()
         Notes.Unavailable -> TextButton(onClick = { retry++ }) {
@@ -131,14 +135,13 @@ internal fun StudyNoteContent(surah: Surah, key: VerseKey, edition: Edition) {
         }
         is Notes.Ready -> StudyNoteParagraphs(notes.values.getValue(key.ayah), edition)
     }
+    EditionCaption(edition)
 }
 
 @Composable
-internal fun EditionSource(edition: Edition, modifier: Modifier = Modifier) {
-    val uri = LocalUriHandler.current
+private fun editionAttribution(edition: Edition): String {
     val englishCredit = edition.englishCredit
-    val direction = if (edition.isTafseer) LayoutDirection.Rtl else LayoutDirection.Ltr
-    val attribution = if (englishCredit == null) {
+    return if (englishCredit == null) {
         stringResource(
             R.string.tafseer_attribution, stringResource(edition.label),
             arabicDigits(edition.version.replace('.', '٫'))
@@ -146,12 +149,39 @@ internal fun EditionSource(edition: Edition, modifier: Modifier = Modifier) {
     } else {
         stringResource(R.string.translation_attribution, stringResource(englishCredit), edition.version)
     }
+}
+
+@Composable
+internal fun EditionSource(edition: Edition, modifier: Modifier = Modifier) {
+    val uri = LocalUriHandler.current
+    val direction = if (edition.isTafseer) LayoutDirection.Rtl else LayoutDirection.Ltr
+    val attribution = editionAttribution(edition)
     CompositionLocalProvider(LocalLayoutDirection provides direction) {
         Box(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
             TextButton(onClick = { uri.openUri(edition.source) }) {
                 Text(attribution, style = MaterialTheme.typography.labelMedium)
             }
         }
+    }
+}
+
+/** The edition's attribution as a small caption link, set under its text in the text's direction. */
+@Composable
+private fun EditionCaption(edition: Edition) {
+    val attribution = editionAttribution(edition)
+    val link = LinkAnnotation.Url(
+        edition.source,
+        TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, textDecoration = TextDecoration.Underline))
+    )
+    val direction = if (edition.isTafseer) LayoutDirection.Rtl else LayoutDirection.Ltr
+    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+        Text(
+            buildAnnotatedString { withLink(link) { append(attribution) } },
+            Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+            style = MaterialTheme.typography.bodySmall.copy(
+                textDirection = if (edition.isTafseer) TextDirection.Rtl else TextDirection.Ltr
+            )
+        )
     }
 }
 
@@ -176,16 +206,11 @@ internal fun <T> Picker(
     options: List<T>,
     selected: T,
     name: @Composable (T) -> String,
-    icon: ImageVector? = null,
     onPick: (T) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        if (icon == null) {
-            TextButton(onClick = { expanded = true }) { Text(label) }
-        } else {
-            AyahAction(icon, label) { expanded = true }
-        }
+        TextButton(onClick = { expanded = true }) { Text(label) }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { option ->
                 DropdownMenuItem(

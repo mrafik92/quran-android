@@ -65,6 +65,8 @@
     <string name="reciter">القارئ</string>
     <string name="reciter_alafasy">مشاري راشد العفاسي</string>
     <string name="reciter_husary">محمود خليل الحصري</string>
+    <string name="reciter_alafasy_short">العفاسي</string>
+    <string name="reciter_husary_short">الحصري</string>
     <string name="audio_unavailable">تعذّرت التلاوة. تحقّق من الاتصال ثم أعد التشغيل.</string>
     <string name="audio_connect_failed">تعذّر الاتصال بمشغّل التلاوة.</string>
     <string name="audio_player_unavailable">مشغّل التلاوة غير متاح.</string>
@@ -74,8 +76,15 @@
     <string name="study_surah">دراسة السورة</string>
     <string name="tafseer">التفسير</string>
     <string name="translation">الترجمة</string>
-    <string name="study_both">التفسير والترجمة</string>
-    <string name="study_display">عرض: %1$s</string>
+    <string name="display_tafseer">تفسير</string>
+    <string name="display_translation">ترجمة</string>
+    <string name="display_both">كلاهما</string>
+    <string name="action_play">تشغيل</string>
+    <string name="action_repeat">تكرار</string>
+    <string name="action_bookmark">حفظ</string>
+    <string name="action_bookmarked">محفوظة</string>
+    <string name="action_study">دراسة</string>
+    <string name="current_choice">%1$s: %2$s</string>
     <string name="tafseer_edition">اختيار التفسير</string>
     <string name="translation_edition">اختيار الترجمة</string>
     <string name="tafseer_ayah">تفسير الآية %1$s</string>
