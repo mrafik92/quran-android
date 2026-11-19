@@ -5,6 +5,15 @@ import androidx.compose.ui.res.stringResource
 
 internal fun arabicNumber(number: Int) = arabicDigits(number.toString())
 
+/**
+ * Separates attributes in Arabic detail lines. A middle dot next to Arabic-Indic digits reads as the
+ * Arabic zero (٠), so lists use the Arabic comma. Format strings in strings.xml use the same separator.
+ */
+internal const val ArabicSeparator = "، "
+
+/** Joins the non-null [parts] of a detail line with [ArabicSeparator]. */
+internal fun arabicList(vararg parts: String?): String = parts.filterNotNull().joinToString(ArabicSeparator)
+
 internal fun arabicDigits(text: String): String = buildString(text.length) {
     text.forEach { character ->
         append(character.digitToIntOrNull()?.let { '٠' + it } ?: character)
