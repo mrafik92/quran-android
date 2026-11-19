@@ -39,11 +39,15 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -61,6 +65,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 private val PageFont = FontFamily(Font(R.font.amiri_quran))
+private val PauseMarkSpace = Regex(" (?=[\u06D6-\u06DC])")
 
 @Composable
 fun MushafReader(
@@ -216,55 +221,79 @@ private fun MushafPage(
                 )
             }
             val palette = LocalMushafPalette.current
-            val text = remember(entries, selectedAyah, shadedPassages, quarterStarts, palette) {
-                buildAnnotatedString {
-                    entries.forEachIndexed { position, verse ->
-                        if (position > 0) {
-                            val previous = entries[position - 1].key
-                            if (verse.key in shadedPassages && previous in shadedPassages) {
-                                withStyle(SpanStyle(background = palette.passage)) { append(' ') }
-                            } else {
-                                append(' ')
-                            }
-                        }
-                        val background = when (verse.key) {
-                            selectedAyah -> palette.selection
-                            in shadedPassages -> palette.passage
-                            else -> Color.Unspecified
-                        }
-                        if (verse.key in quarterStarts) {
-                            withStyle(SpanStyle(color = palette.gold)) { append("۞\u00A0") }
-                        }
-                        withLink(
-                            LinkAnnotation.Clickable(
-                                tag = verse.key.toString(),
-                                styles = TextLinkStyles(style = SpanStyle(background = background)),
-                                linkInteractionListener = { selectAyah(verse.key) }
-                            )
-                        ) {
-                            append(verse.text)
-                            append('\u00A0')
-                            withStyle(SpanStyle(color = palette.gold, fontSize = 19.sp)) {
-                                append("﴿${arabicNumber(verse.key.ayah)}﴾")
-                            }
-                        }
-                    }
-                }
+            val section = remember(entries, quarterStarts, palette) {
+                fallbackSection(entries, quarterStarts, palette) { selectAyah(it) }
             }
+            var layout by remember(section) { mutableStateOf<TextLayoutResult?>(null) }
+            val bands = remember(layout) { layout?.let { fallbackHighlightBands(section.ayat, it) }.orEmpty() }
+            val highlight = rememberAyahHighlight(bands, selectedAyah)
+            val fontSize = 26.sp * (zoom ?: 1f)
             Text(
-                text,
-                Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                section.text,
+                Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                    // Paint the selection and passage shading behind the whole section, so no line's background
+                    // covers the marks of the line above or below it.
+                    .drawBehind { drawMushafHighlights(bands, highlight.value, shadedPassages, palette) },
+                onTextLayout = { layout = it },
                 style = TextStyle(
                     color = MushafInk,
                     fontFamily = PageFont,
-                    fontSize = 26.sp * (zoom ?: 1f),
-                    lineHeight = 38.sp * (zoom ?: 1f),
-                    textAlign = TextAlign.Right,
+                    fontSize = fontSize,
+                    // Amiri Quran stacks marks well above and below the letters, so give each line room for them.
+                    lineHeight = fontSize * 1.9f,
+                    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+                    textAlign = TextAlign.Justify,
                     textDirection = TextDirection.Rtl
                 )
             )
         }
     }
+}
+
+private class FallbackSection(val text: AnnotatedString, val ayat: List<AyahRange>)
+
+private fun fallbackSection(
+    entries: List<Verse>,
+    quarterStarts: Set<VerseKey>,
+    palette: MushafPalette,
+    onAyah: (VerseKey) -> Unit
+): FallbackSection {
+    val ayat = mutableListOf<AyahRange>()
+    val text = buildAnnotatedString {
+        entries.forEachIndexed { position, verse ->
+            if (position > 0) append(' ')
+            val start = length
+            if (verse.key in quarterStarts) {
+                withStyle(SpanStyle(color = palette.gold)) { append("۞\u00A0") }
+            }
+            withLink(LinkAnnotation.Clickable(tag = verse.key.toString()) { onAyah(verse.key) }) {
+                // Keep each pause mark beside its word, so justification can't push it to the far end of a line.
+                append(verse.text.replace(PauseMarkSpace, "\u202F"))
+                append('\u00A0')
+                withStyle(SpanStyle(color = palette.gold, fontSize = 19.sp)) {
+                    append("﴿${arabicNumber(verse.key.ayah)}﴾")
+                }
+            }
+            ayat += AyahRange(verse.key, start, length)
+        }
+    }
+    return FallbackSection(text, ayat)
+}
+
+private fun fallbackHighlightBands(ayat: List<AyahRange>, layout: TextLayoutResult): List<SelectionArea> {
+    val text = layout.layoutInput.text.text
+    // Measure character by character: a range's selection path misplaces the ayah numbers, which run left to right.
+    val boxes = layout.multiParagraph.fillBoundingBoxes(TextRange(0, text.length), FloatArray(text.length * 4), 0)
+    val lines = (0 until layout.lineCount).map { layout.getLineStart(it) until layout.getLineEnd(it) }
+    val areas = ayahLineAreas(ayat, lines) { line, start, end ->
+        val ink = (start until end).filterNot { text[it].isWhitespace() }
+        if (ink.isEmpty()) return@ayahLineAreas null
+        Rect(
+            ink.minOf { boxes[it * 4] }, layout.getLineTop(line),
+            ink.maxOf { boxes[it * 4 + 2] }, layout.getLineBottom(line)
+        )
+    }
+    return fullWidthHighlightBands(joinAdjacentAreas(areas), layout.size.width.toFloat())
 }
 
 @Composable

@@ -13,6 +13,38 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.util.lerp
 
+/** An ayah's characters in a page section's text, from [start] up to but not including [end]. */
+internal data class AyahRange(val key: VerseKey, val start: Int, val end: Int)
+
+/**
+ * Splits each ayah's character range at the text's line breaks. [lines] holds each line's character range and
+ * [bounds] gives the area of one line's part of an ayah, or null when that part has nothing to draw. Areas come
+ * out in reading order.
+ */
+internal fun ayahLineAreas(
+    ayat: List<AyahRange>,
+    lines: List<IntRange>,
+    bounds: (line: Int, start: Int, end: Int) -> Rect?
+): List<SelectionArea> = ayat.flatMap { ayah ->
+    lines.mapIndexedNotNull { line, range ->
+        val start = maxOf(ayah.start, range.first)
+        val end = minOf(ayah.end, range.last + 1)
+        if (start < end) bounds(line, start, end)?.let { SelectionArea(ayah.key, it) } else null
+    }
+}
+
+/** Meets neighbouring ayat on a line halfway across the space between them, as on the Madani page. */
+internal fun joinAdjacentAreas(areas: List<SelectionArea>): List<SelectionArea> =
+    areas.mapIndexed { index, area ->
+        val bounds = area.bounds
+        // RTL order: the previous area on the line sits to the right, the next one to the left.
+        val right = areas.getOrNull(index - 1)?.bounds?.takeIf { it.top == bounds.top }
+            ?.let { (it.left + bounds.right) / 2 } ?: bounds.right
+        val left = areas.getOrNull(index + 1)?.bounds?.takeIf { it.top == bounds.top }
+            ?.let { (bounds.left + it.right) / 2 } ?: bounds.left
+        area.copy(bounds = Rect(left, bounds.top, right, bounds.bottom))
+    }
+
 internal fun fullWidthHighlightBands(selections: List<SelectionArea>, width: Float): List<SelectionArea> =
     selections.mapIndexed { index, area ->
         val bounds = area.bounds
