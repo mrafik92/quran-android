@@ -21,8 +21,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -135,7 +133,7 @@ internal fun WordMeaningDialog(word: MadaniWord, surah: Surah, onDismiss: () -> 
                     val meaning = result?.getOrNull()
                     when {
                         meaning != null -> {
-                            Text(meaning.arabic, fontFamily = FontFamily(Font(R.font.amiri_quran)), fontSize = 26.sp)
+                            Text(meaning.arabic, fontFamily = QuranCalligraphy, fontSize = 26.sp)
                             val gloss = meaning.gloss
                             if (gloss == null) {
                                 Text(stringResource(R.string.word_no_gloss))

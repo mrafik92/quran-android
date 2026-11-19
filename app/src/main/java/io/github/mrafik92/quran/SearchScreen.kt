@@ -28,8 +28,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -39,8 +37,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-
-private val ResultFont = FontFamily(Font(R.font.amiri_quran))
 
 /** Search box with surah and ayah results. Tapping a result opens the reader on it. */
 @Composable
@@ -130,9 +126,9 @@ internal fun SearchScreen(
                         Text(
                             verse.text,
                             Modifier.fillMaxWidth(),
-                            fontFamily = ResultFont,
+                            fontFamily = QuranCalligraphy,
                             fontSize = 20.sp,
-                            lineHeight = 34.sp,
+                            lineHeight = 20.sp * QuranLineHeight,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Right

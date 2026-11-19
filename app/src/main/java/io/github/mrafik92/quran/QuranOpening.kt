@@ -26,7 +26,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,7 +85,6 @@ internal fun QuranOpening(animate: Boolean, onFinished: () -> Unit) {
             Text(
                 stringResource(R.string.opening_title),
                 color = MushafInk,
-                fontFamily = FontFamily.Serif,
                 fontSize = 27.sp,
                 textAlign = TextAlign.Center
             )

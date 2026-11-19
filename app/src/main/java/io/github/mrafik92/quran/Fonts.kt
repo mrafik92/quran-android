@@ -1,0 +1,43 @@
+package io.github.mrafik92.quran
+
+import androidx.compose.material3.Typography
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+
+/**
+ * Mushaf calligraphy for Quran text drawn without the local QPC page fonts: the fallback page, the study view,
+ * the ayah sheet, search results and the word card.
+ */
+internal val QuranCalligraphy = FontFamily(Font(R.font.amiri_quran))
+
+/** Amiri Quran stacks marks well above and below the letters, so its lines need this much height per em. */
+internal const val QuranLineHeight = 1.9f
+
+/**
+ * The one face for interface Arabic: headings, the index, the opening title, dialogs, sheets and the player.
+ * It is the system's Arabic UI family, so the app matches the rest of the device and Latin text is unchanged.
+ */
+internal val InterfaceFont = FontFamily.SansSerif
+
+private fun TextStyle.inInterfaceFont() = copy(fontFamily = InterfaceFont)
+
+internal val AppTypography: Typography = Typography().run {
+    Typography(
+        displayLarge = displayLarge.inInterfaceFont(),
+        displayMedium = displayMedium.inInterfaceFont(),
+        displaySmall = displaySmall.inInterfaceFont(),
+        headlineLarge = headlineLarge.inInterfaceFont(),
+        headlineMedium = headlineMedium.inInterfaceFont(),
+        headlineSmall = headlineSmall.inInterfaceFont(),
+        titleLarge = titleLarge.inInterfaceFont(),
+        titleMedium = titleMedium.inInterfaceFont(),
+        titleSmall = titleSmall.inInterfaceFont(),
+        bodyLarge = bodyLarge.inInterfaceFont(),
+        bodyMedium = bodyMedium.inInterfaceFont(),
+        bodySmall = bodySmall.inInterfaceFont(),
+        labelLarge = labelLarge.inInterfaceFont(),
+        labelMedium = labelMedium.inInterfaceFont(),
+        labelSmall = labelSmall.inInterfaceFont()
+    )
+}
