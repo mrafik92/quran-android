@@ -41,15 +41,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-
-private val AyahFont = FontFamily(Font(R.font.amiri_quran))
 
 /**
  * Landscape reading: one ayah per screen, in the Madani page calligraphy when the local assets are present.
@@ -142,9 +140,9 @@ private fun AyahPage(
                     "${verse.text} ﴿${arabicNumber(key.ayah)}﴾",
                     Modifier.verticalScroll(rememberScrollState()),
                     color = MushafInk,
-                    fontFamily = AyahFont,
+                    fontFamily = QuranCalligraphy,
                     fontSize = 34.sp,
-                    lineHeight = 60.sp,
+                    lineHeight = 34.sp * QuranLineHeight,
                     textAlign = TextAlign.Center
                 )
             }
@@ -194,7 +192,9 @@ private fun MadaniAyah(
 }
 
 @Composable
-internal fun StudyAyahCalligraphy(verse: Verse, page: Int, tajweed: Boolean, modifier: Modifier = Modifier) {
+internal fun StudyAyahCalligraphy(
+    verse: Verse, page: Int, tajweed: Boolean, modifier: Modifier = Modifier, fontSize: TextUnit = 27.sp
+) {
     val source = rememberMadaniPage(page, tajweed)
     val words = remember(source, verse.key) {
         source?.lines?.filterIsInstance<MadaniLine.Text>()
@@ -207,8 +207,11 @@ internal fun StudyAyahCalligraphy(verse: Verse, page: Int, tajweed: Boolean, mod
             verse.text,
             modifier.fillMaxWidth(),
             style = TextStyle(
-                fontSize = 26.sp,
-                lineHeight = 48.sp,
+                color = MushafInk,
+                fontFamily = QuranCalligraphy,
+                fontSize = fontSize,
+                lineHeight = fontSize * QuranLineHeight,
+                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
                 textAlign = TextAlign.Right,
                 textDirection = TextDirection.Rtl
             )
@@ -218,7 +221,7 @@ internal fun StudyAyahCalligraphy(verse: Verse, page: Int, tajweed: Boolean, mod
     BoxWithConstraints(modifier.fillMaxWidth()) {
         val density = LocalDensity.current
         val width = with(density) { maxWidth.toPx() }
-        val size = with(density) { 27.sp.toPx() }
+        val size = with(density) { fontSize.toPx() }
         val palette = LocalMushafPalette.current
         val layout = remember(words, width, size, palette) {
             layoutAyah(words, width, Float.POSITIVE_INFINITY, size, size, palette)

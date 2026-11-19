@@ -17,10 +17,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -28,10 +29,31 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 
-private val IndexArabic = FontFamily.Serif
 private val indexLineHeight = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 private val verseOrder = compareBy(VerseKey::surah, VerseKey::ayah)
-private data class IndexEntry(val key: VerseKey, val juz: Int? = null)
+
+/** A surah or bookmarked ayah, or the juz that start at [key]. */
+internal data class IndexEntry(val key: VerseKey, val juz: IntRange? = null)
+
+/**
+ * Surahs in order, each juz heading placed where that juz starts. Juz that start one after another with no surah
+ * between them, such as 2 and 3 inside Al-Baqara, share one heading so neither reads as an empty section.
+ */
+internal fun surahIndexEntries(surahCount: Int, juzStarts: List<VerseKey>): List<IndexEntry> {
+    val headings = juzStarts.mapIndexed { index, key -> IndexEntry(key, index + 1..index + 1) }
+    val surahs = (1..surahCount).map { IndexEntry(VerseKey(it, 1)) }
+    // The sort is stable, so a juz that starts with a surah keeps its heading above that surah.
+    val entries = mutableListOf<IndexEntry>()
+    (headings + surahs).sortedWith(compareBy(verseOrder) { it.key }).forEach { entry ->
+        val previous = entries.lastOrNull()?.juz
+        if (previous != null && entry.juz != null) {
+            entries[entries.lastIndex] = entries.last().copy(juz = previous.first..entry.juz.last)
+        } else {
+            entries += entry
+        }
+    }
+    return entries
+}
 
 @Composable
 internal fun QuranIndex(
@@ -39,11 +61,8 @@ internal fun QuranIndex(
     bookmarks: Set<String>, savedAyah: VerseKey?, revealSurah: Int,
     onRevealed: () -> Unit, onOpen: (VerseKey) -> Unit
 ) {
-    val juzEntries = remember(quran) { quran.juzStarts.mapIndexed { index, key -> IndexEntry(key, index + 1) } }
-    val surahEntries = remember(quran) {
-        (juzEntries + quran.surahs.map { IndexEntry(VerseKey(it.number, 1)) })
-            .sortedWith(compareBy(verseOrder) { it.key })
-    }
+    val juzEntries = remember(quran) { quran.juzStarts.mapIndexed { index, key -> IndexEntry(key, index + 1..index + 1) } }
+    val surahEntries = remember(quran) { surahIndexEntries(quran.surahs.size, quran.juzStarts) }
     val savedEntries = remember(bookmarks) {
         bookmarks.map { value ->
             val (surah, ayah) = value.split(':')
@@ -70,19 +89,18 @@ internal fun QuranIndex(
                 if (tab == 2 && entries.isEmpty()) item {
                     Text(stringResource(R.string.bookmarks_empty), Modifier.padding(vertical = 24.dp), color = MushafGold)
                 }
-                items(entries, key = { (it.juz ?: 0).toString() + ":" + it.key }) { entry ->
+                items(entries, key = { (it.juz?.first ?: 0).toString() + ":" + it.key }) { entry ->
                     val key = entry.key
                     val surah = quran.surahs[key.surah - 1]
                     val juz = entry.juz
-                    val juzLabel = juz?.let { stringResource(R.string.juz_number, arabicNumber(it)) }
+                    val juzLabel = juz?.map { stringResource(R.string.juz_number, arabicNumber(it)) }?.joinToString(" · ")
                     if (tab == 0 && juzLabel != null) {
+                        // A small section label, clearly below the surah names it groups.
                         Text(
-                            juzLabel, Modifier.padding(top = 7.dp, bottom = 1.dp),
-                            color = MushafGold, fontFamily = IndexArabic, fontSize = 22.sp, lineHeight = 29.sp,
-                            style = MaterialTheme.typography.bodyLarge.copy(
-                                platformStyle = PlatformTextStyle(includeFontPadding = false),
-                                lineHeightStyle = indexLineHeight
-                            )
+                            juzLabel,
+                            Modifier.fillMaxWidth().padding(start = 4.dp, top = 14.dp, bottom = 4.dp).semantics { heading() },
+                            color = MushafGold,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
                         )
                     } else {
                         val resume = savedAyah?.takeIf { tab == 0 && it.surah == key.surah }
@@ -105,7 +123,7 @@ internal fun QuranIndex(
                         IndexEntryRow(
                             title = juzLabel ?: surah.arabic,
                             detail = detail,
-                            number = juz ?: if (tab == 2) key.ayah else key.surah,
+                            number = juz?.first ?: if (tab == 2) key.ayah else key.surah,
                             current = resume != null,
                             onClick = { onOpen(destination) }
                         )
@@ -166,7 +184,7 @@ private fun IndexEntryRow(title: String, detail: String, number: Int, current: B
         }
         Column(Modifier.weight(1f)) {
             Text(
-                title, color = MushafInk, fontFamily = IndexArabic, fontSize = 23.sp, lineHeight = 30.sp,
+                title, color = MushafInk, fontSize = 23.sp, lineHeight = 30.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     platformStyle = PlatformTextStyle(includeFontPadding = false),

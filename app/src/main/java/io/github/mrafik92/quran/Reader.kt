@@ -14,7 +14,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -51,6 +50,8 @@ internal fun Reader(
     surah: Surah,
     verses: List<Verse>,
     startAyah: Int,
+    page: (VerseKey) -> Int,
+    tajweed: Boolean,
     reciter: Reciter,
     options: StudyOptions,
     onOptions: (StudyOptions) -> Unit,
@@ -83,13 +84,7 @@ internal fun Reader(
     LazyColumn(state = state, contentPadding = PaddingValues(16.dp)) {
         items(verses, key = { it.key.toString() }) { verse ->
             Text(stringResource(R.string.ayah_number, arabicNumber(verse.key.ayah)), style = MaterialTheme.typography.labelMedium)
-            Text(
-                verse.text,
-                Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                fontSize = 30.sp,
-                lineHeight = 55.sp,
-                textAlign = TextAlign.Right
-            )
+            StudyAyahCalligraphy(verse, page(verse.key), tajweed, Modifier.padding(vertical = 8.dp), fontSize = 28.sp)
             val note = (translation as? Notes.Ready)?.values?.get(verse.key.ayah)
             if (note != null) StudyNoteParagraphs(note, edition)
             FlowRow {

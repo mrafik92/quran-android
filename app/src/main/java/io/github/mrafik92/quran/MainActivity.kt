@@ -110,7 +110,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val palette = if (darkTheme) DarkMushaf else LightMushaf
             CompositionLocalProvider(LocalMushafPalette provides palette) {
-                MaterialTheme(colorScheme = appColorScheme(palette)) {
+                MaterialTheme(colorScheme = appColorScheme(palette), typography = AppTypography) {
                     OpeningApp(animateOpening)
                 }
             }
@@ -590,7 +590,10 @@ class MainActivity : ComponentActivity() {
                     else -> key(surah.number, startAyah) {
                         val verses = content.verses.getValue(surah.number)
                         Reader(
-                            surah, verses, startAyah, reciter, studyOptions, ::updateStudyOptions, bookmarkKeys,
+                            surah, verses, startAyah,
+                            page = { content.pageIndex(it) + 1 },
+                            tajweed = showTajweed && content.hasTajweed,
+                            reciter, studyOptions, ::updateStudyOptions, bookmarkKeys,
                             onReciter = { reciter = it },
                             onPosition = { ayah ->
                                 saveReadingPosition(VerseKey(surah.number, ayah), highlight = true)

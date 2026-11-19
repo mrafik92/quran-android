@@ -3,6 +3,7 @@ package io.github.mrafik92.quran
 import android.content.res.AssetManager
 import android.graphics.Paint
 import android.graphics.Typeface
+import android.util.LruCache
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -109,14 +110,20 @@ internal data class MadaniPage(val lines: List<MadaniLine>, val font: Typeface, 
     }
 }
 
+// The study view shows several ayat from each page, so recently read pages are kept instead of parsed per ayah.
+private val recentPages = LruCache<String, MadaniPage>(8)
+
 @Composable
 internal fun rememberMadaniPage(page: Int, tajweed: Boolean): MadaniPage? {
     val context = LocalContext.current
     val assets = context.assets
     val dark = LocalMushafPalette.current.dark
+    val cacheKey = "$page:$tajweed:$dark"
     return key(page, tajweed, dark, assets) {
-        produceState<MadaniPage?>(null) {
-            value = withContext(Dispatchers.IO) { MadaniPage.read(assets, page, tajweed, dark, context.cacheDir) }
+        produceState(recentPages[cacheKey]) {
+            value = value ?: withContext(Dispatchers.IO) {
+                MadaniPage.read(assets, page, tajweed, dark, context.cacheDir)?.also { recentPages.put(cacheKey, it) }
+            }
         }.value
     }
 }

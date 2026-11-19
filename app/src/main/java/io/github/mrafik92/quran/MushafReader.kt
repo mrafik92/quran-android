@@ -51,8 +51,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
@@ -70,7 +68,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
-private val PageFont = FontFamily(Font(R.font.amiri_quran))
 private val PauseMarkSpace = Regex(" (?=[\u06D6-\u06DC])")
 private val ArabicPageDigits = VisualTransformation { text ->
     TransformedText(AnnotatedString(arabicDigits(text.text)), OffsetMapping.Identity)
@@ -223,10 +220,9 @@ private fun MushafPage(
             val fontSize = 26.sp * (zoom ?: 1f)
             val verseStyle = TextStyle(
                 color = MushafInk,
-                fontFamily = PageFont,
+                fontFamily = QuranCalligraphy,
                 fontSize = fontSize,
-                // Amiri Quran stacks marks well above and below the letters.
-                lineHeight = fontSize * 1.9f,
+                lineHeight = fontSize * QuranLineHeight,
                 lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
                 textAlign = TextAlign.Justify,
                 textDirection = TextDirection.Rtl
@@ -238,7 +234,7 @@ private fun MushafPage(
                         .border(1.dp, MushafGold, RoundedCornerShape(6.dp)).padding(vertical = 8.dp),
                     color = MushafGold,
                     textAlign = TextAlign.Center,
-                    fontFamily = PageFont,
+                    fontFamily = QuranCalligraphy,
                     fontSize = 24.sp
                 )
             }
