@@ -39,6 +39,19 @@
     <string name="hizb_three_quarters">ثلاثة أرباع الحزب %1$s</string>
     <string name="large_text">تكبير النص، قرّب إصبعين أو باعد بينهما لتغيير الحجم</string>
     <string name="passages">المقاطع الموضوعية</string>
+    <string name="large_text_on">تكبير النص مفعّل</string>
+    <string name="large_text_off">عاد النص إلى حجم الصفحة</string>
+    <string name="tajweed_on">ألوان التجويد ظاهرة</string>
+    <string name="tajweed_off">ألوان التجويد مخفيّة</string>
+    <string name="passages_on">تظليل المقاطع الموضوعية ظاهر، ويتبدّل لونه مع كل مقطع جديد</string>
+    <string name="passages_off">تظليل المقاطع الموضوعية مخفي</string>
+    <string name="dark_theme_on">المظهر الداكن مفعّل</string>
+    <string name="light_theme_on">المظهر الفاتح مفعّل</string>
+    <string name="hint_word_meaning">المس أي كلمة في الصفحة مطوّلًا لعرض معناها.</string>
+    <string name="hint_surah_name">المس اسم السورة في رأس الصفحة لفتح فهرس السور عندها.</string>
+    <string name="hint_tajweed_key">المس زر «تج» في الأعلى مطوّلًا لعرض دليل ألوان التجويد.</string>
+    <string name="hint_pinch">قرّب إصبعين أو باعد بينهما على الصفحة لتغيير حجم النص.</string>
+    <string name="hint_got_it">حسنًا</string>
     <string name="light_theme">التبديل إلى المظهر الفاتح</string>
     <string name="dark_theme">التبديل إلى المظهر الداكن</string>
     <string name="search">بحث</string>
@@ -114,6 +127,7 @@
     <string name="tajweed_toggle">تبديل ألوان التجويد</string>
     <string name="tajweed_open_legend">عرض دليل ألوان التجويد</string>
     <string name="tajweed_legend">دليل ألوان التجويد</string>
+    <string name="tajweed_legend_short">دليل الألوان</string>
     <string name="tajweed_example">مثال: %1$s</string>
     <string name="tajweed_legend_intro">يمتدّ الصوت «آ، أُو، إِي» بمقدار حركة لكلّ شرطة.</string>
     <string name="tajweed_madd_lazim">المدّ اللازم</string>

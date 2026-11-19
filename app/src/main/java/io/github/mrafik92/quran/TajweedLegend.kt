@@ -81,10 +81,13 @@ internal val ToggleRedDark = Color(0xFFFF8A7A)
 internal val ToggleGreenDark = Color(0xFF7FD08F)
 
 @Composable
-internal fun TajweedToggle(checked: Boolean, onChange: (Boolean) -> Unit) {
+internal fun TajweedToggle(checked: Boolean, onLegend: () -> Unit = {}, onChange: (Boolean) -> Unit) {
     var showLegend by rememberSaveable { mutableStateOf(false) }
     val toggle = { onChange(!checked) }
-    val openLegend = { showLegend = true }
+    val openLegend = {
+        showLegend = true
+        onLegend()
+    }
     val colorsLabel = stringResource(R.string.tajweed_colors)
     val toggleLabel = stringResource(R.string.tajweed_toggle)
     val legendLabel = stringResource(R.string.tajweed_open_legend)
@@ -126,7 +129,7 @@ internal fun TajweedToggle(checked: Boolean, onChange: (Boolean) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TajweedLegendDialog(onDismiss: () -> Unit) {
+internal fun TajweedLegendDialog(onDismiss: () -> Unit) {
     val dark = LocalMushafPalette.current.dark
     val context = LocalContext.current
     // Real mushaf words in the tajweed font, so each rule's color is seen as it appears on the page.
