@@ -81,7 +81,7 @@
     <string name="reciter_husary">محمود خليل الحصري</string>
     <string name="reciter_alafasy_short">العفاسي</string>
     <string name="reciter_husary_short">الحصري</string>
-    <string name="audio_unavailable">تعذّرت التلاوة. تحقّق من الاتصال ثم أعد التشغيل.</string>
+    <string name="audio_unavailable">تعذّر تشغيل التلاوة. تحقّق من الاتصال.</string>
     <string name="audio_connect_failed">تعذّر الاتصال بمشغّل التلاوة.</string>
     <string name="audio_player_unavailable">مشغّل التلاوة غير متاح.</string>
     <string name="quran_load_error">تعذّر فتح نص القرآن المحفوظ في التطبيق.</string>
@@ -102,8 +102,8 @@
     <string name="tafseer_edition">اختيار التفسير</string>
     <string name="translation_edition">اختيار الترجمة</string>
     <string name="tafseer_ayah">تفسير الآية %1$s</string>
-    <string name="tafseer_retry">تعذّر تحميل التفسير. أعد المحاولة.</string>
-    <string name="translation_retry">تعذّر تحميل الترجمة. أعد المحاولة.</string>
+    <string name="tafseer_load_error">تعذّر تحميل التفسير. تحقّق من الاتصال.</string>
+    <string name="translation_load_error">تعذّر تحميل الترجمة. تحقّق من الاتصال.</string>
     <string name="edition_rowwad">مركز روّاد الترجمة</string>
     <string name="edition_noor">مركز نور إنترناشيونال</string>
     <string name="edition_muyassar">التفسير الميسّر</string>

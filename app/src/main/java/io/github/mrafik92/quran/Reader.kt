@@ -92,7 +92,9 @@ internal fun Reader(
     EditionSource(edition, Modifier.padding(horizontal = 8.dp))
     when (translation) {
         Notes.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-        Notes.Unavailable -> TextButton(onClick = { retry++ }) { Text(stringResource(R.string.translation_retry)) }
+        Notes.Unavailable -> LoadErrorRow(
+            stringResource(R.string.translation_load_error), onRetry = { retry++ }, Modifier.padding(horizontal = 16.dp)
+        )
         is Notes.Ready -> Unit
     }
     LazyColumn(state = state, contentPadding = PaddingValues(16.dp)) {
@@ -148,9 +150,10 @@ internal fun StudyNoteContent(surah: Surah, key: VerseKey, edition: Edition) {
     val notes = notesFor(edition, surah, retry)
     when (notes) {
         Notes.Loading -> CircularProgressIndicator()
-        Notes.Unavailable -> TextButton(onClick = { retry++ }) {
-            Text(stringResource(if (edition.isTafseer) R.string.tafseer_retry else R.string.translation_retry))
-        }
+        Notes.Unavailable -> LoadErrorRow(
+            stringResource(if (edition.isTafseer) R.string.tafseer_load_error else R.string.translation_load_error),
+            onRetry = { retry++ }
+        )
         is Notes.Ready -> StudyNoteParagraphs(notes.values.getValue(key.ayah), edition)
     }
     EditionCaption(edition)
