@@ -19,6 +19,17 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -139,27 +150,53 @@ fun MushafReader(
         }
     }
     if (showPagePicker) {
-        var query by rememberSaveable { mutableStateOf((pager.settledPage + 1).toString()) }
-        val target = query.toIntOrNull()?.takeIf { it in 1..quran.pages.size }
+        // Open with the current page selected so typing replaces it, and accept Arabic-Indic digits too.
+        var query by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+            val current = (pager.settledPage + 1).toString()
+            mutableStateOf(TextFieldValue(current, TextRange(0, current.length)))
+        }
+        val target = pageNumberOrNull(query.text, quran.pages.size)
+        val go = {
+            if (target != null) {
+                scope.launch { pager.scrollToPage(target - 1) }
+                showPagePicker = false
+            }
+        }
+        val focus = remember { FocusRequester() }
         AlertDialog(
             onDismissRequest = { showPagePicker = false },
             title = { Text(stringResource(R.string.go_to_page)) },
             text = {
+                val keyboard = LocalSoftwareKeyboardController.current
+                LaunchedEffect(Unit) {
+                    focus.requestFocus()
+                    keyboard?.show()
+                }
                 OutlinedTextField(
                     value = query,
-                    onValueChange = { query = it.filter(Char::isDigit).take(3) },
+                    onValueChange = { value ->
+                        val digits = westernDigits(value.text)
+                        if (digits.length <= 3) {
+                            query = if (digits.length == value.text.length) value.copy(text = digits)
+                            else TextFieldValue(digits, TextRange(digits.length))
+                        }
+                    },
+                    modifier = Modifier.focusRequester(focus).onKeyEvent { event ->
+                        // A hardware Enter jumps like the keyboard's Go key.
+                        val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
+                        if (enter && event.type == KeyEventType.KeyUp) go()
+                        enter
+                    },
                     label = { Text(stringResource(R.string.page_range, arabicNumber(1), arabicNumber(quran.pages.size))) },
                     singleLine = true,
                     visualTransformation = ArabicPageDigits,
                     textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.Right),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = { go() })
                 )
             },
             confirmButton = {
-                TextButton(enabled = target != null, onClick = {
-                    target?.let { page -> scope.launch { pager.scrollToPage(page - 1) } }
-                    showPagePicker = false
-                }) { Text(stringResource(R.string.go)) }
+                TextButton(enabled = target != null, onClick = go) { Text(stringResource(R.string.go)) }
             },
             dismissButton = {
                 TextButton(onClick = { showPagePicker = false }) { Text(stringResource(R.string.cancel)) }
