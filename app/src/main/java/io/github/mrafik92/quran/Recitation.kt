@@ -1,6 +1,8 @@
 package io.github.mrafik92.quran
 
+import android.content.Context
 import android.content.Intent
+import androidx.annotation.StringRes
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -9,19 +11,19 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
-enum class Reciter(val label: String, private val directory: String) {
-    ALAFASY("Mishary Rashid Alafasy", "Alafasy_128kbps"),
-    HUSARY("Mahmoud Khalil Al-Hussary", "Husary_128kbps");
+enum class Reciter(@StringRes val label: Int, private val directory: String) {
+    ALAFASY(R.string.reciter_alafasy, "Alafasy_128kbps"),
+    HUSARY(R.string.reciter_husary, "Husary_128kbps");
 
-    fun item(surah: Surah, key: VerseKey): MediaItem {
+    fun item(context: Context, surah: Surah, key: VerseKey): MediaItem {
         val file = key.surah.toString().padStart(3, '0') + key.ayah.toString().padStart(3, '0')
         return MediaItem.Builder()
             .setMediaId(key.toString())
             .setUri("https://everyayah.com/data/$directory/$file.mp3")
             .setMediaMetadata(
                 MediaMetadata.Builder()
-                    .setTitle("${surah.arabic} · الآية ${arabicNumber(key.ayah)}")
-                    .setArtist(label)
+                    .setTitle(context.getString(R.string.surah_ayah, surah.arabic, arabicNumber(key.ayah)))
+                    .setArtist(context.getString(label))
                     .build()
             )
             .build()

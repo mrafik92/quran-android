@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -46,12 +47,16 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.TextStyle
@@ -66,6 +71,9 @@ import kotlinx.coroutines.launch
 
 private val PageFont = FontFamily(Font(R.font.amiri_quran))
 private val PauseMarkSpace = Regex(" (?=[\u06D6-\u06DC])")
+private val ArabicPageDigits = VisualTransformation { text ->
+    TransformedText(AnnotatedString(arabicDigits(text.text)), OffsetMapping.Identity)
+}
 
 @Composable
 fun MushafReader(
@@ -137,13 +145,15 @@ fun MushafReader(
         val target = query.toIntOrNull()?.takeIf { it in 1..quran.pages.size }
         AlertDialog(
             onDismissRequest = { showPagePicker = false },
-            title = { Text("Go to page") },
+            title = { Text(stringResource(R.string.go_to_page)) },
             text = {
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it.filter(Char::isDigit).take(3) },
-                    label = { Text("Page (1–${quran.pages.size})") },
+                    label = { Text(stringResource(R.string.page_range, arabicNumber(1), arabicNumber(quran.pages.size))) },
                     singleLine = true,
+                    visualTransformation = ArabicPageDigits,
+                    textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.Right),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
                 )
             },
@@ -151,10 +161,10 @@ fun MushafReader(
                 TextButton(enabled = target != null, onClick = {
                     target?.let { page -> scope.launch { pager.scrollToPage(page - 1) } }
                     showPagePicker = false
-                }) { Text("Go") }
+                }) { Text(stringResource(R.string.go)) }
             },
             dismissButton = {
-                TextButton(onClick = { showPagePicker = false }) { Text("Cancel") }
+                TextButton(onClick = { showPagePicker = false }) { Text(stringResource(R.string.cancel)) }
             }
         )
     }
@@ -177,8 +187,8 @@ private fun MushafPage(
     val juz = quran.juzStarts.indexOfLast {
         it.surah < first.surah || (it.surah == first.surah && it.ayah <= first.ayah)
     } + 1
-    val quarterStarts = remember(verses) { verses.map { it.key }.filter { quran.quarterLabel(it) != null }.toSet() }
-    val quarter = quarterStarts.mapNotNull(quran::quarterLabel).joinToString(" · ").ifEmpty { null }
+    val quarterStarts = remember(verses, quran) { verses.map { it.key }.filter { quran.quarterIndex(it) != null }.toSet() }
+    val quarter = quarterStarts.mapNotNull { quran.quarterLabel(it) }.joinToString(" · ").ifEmpty { null }
     val madani = rememberMadaniPage(index + 1, tajweed)
     if (madani != null) {
         var pressedWord by remember(madani) { mutableStateOf<MadaniWord?>(null) }
@@ -319,14 +329,15 @@ private fun PageHeading(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("الجزء ${arabicNumber(juz)}", color = MushafGold, fontSize = 16.sp)
+            Text(stringResource(R.string.juz_number, arabicNumber(juz)), color = MushafGold, fontSize = 16.sp)
+            val pageDescription = stringResource(R.string.open_page_picker, arabicNumber(page))
             Text(
                 arabicNumber(page),
                 Modifier.clip(RoundedCornerShape(12.dp))
-                    .clickable(onClickLabel = "Go to page") { onPagePicker() }
+                    .clickable(onClickLabel = stringResource(R.string.go_to_page)) { onPagePicker() }
                     .border(1.dp, MushafGold, RoundedCornerShape(12.dp))
                     .padding(horizontal = 12.dp, vertical = 2.dp)
-                    .semantics { contentDescription = "Page $page, go to page" },
+                    .semantics { contentDescription = pageDescription },
                 color = MushafGold,
                 fontSize = 15.sp
             )
@@ -334,12 +345,9 @@ private fun PageHeading(
         if (quarter != null) Text("۞ $quarter", color = MushafGold, fontSize = 15.sp)
         Text(
             surah,
-            Modifier.clickable(onClickLabel = "Open surah list") { onSurah() }.padding(vertical = 4.dp),
+            Modifier.clickable(onClickLabel = stringResource(R.string.open_surah_list)) { onSurah() }.padding(vertical = 4.dp),
             color = MushafGold,
             fontSize = 16.sp
         )
     }
 }
-
-internal fun arabicNumber(number: Int) =
-    number.toString().map { '٠' + (it - '0') }.joinToString("")

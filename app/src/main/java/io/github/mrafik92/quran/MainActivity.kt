@@ -1,6 +1,7 @@
 package io.github.mrafik92.quran
 
 import android.content.ComponentName
+import android.content.Context
 import android.content.res.Configuration
 import android.os.Bundle
 import android.view.WindowManager
@@ -24,8 +25,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -39,6 +42,7 @@ import androidx.media3.session.SessionToken
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private val preferences by lazy { getSharedPreferences("reader", MODE_PRIVATE) }
@@ -56,6 +60,12 @@ class MainActivity : ComponentActivity() {
     private var darkTheme by mutableStateOf(false)
     private var readerForeground by mutableStateOf(false)
 
+    override fun attachBaseContext(newBase: Context) {
+        // Select Arabic for both app resources and the Material controls supplied by libraries.
+        val arabic = Configuration().apply { setLocale(Locale.forLanguageTag("ar")) }
+        super.attachBaseContext(newBase.createConfigurationContext(arabic))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Light or dark only. An earlier build saved "theme" as SYSTEM, LIGHT or DARK.
@@ -72,12 +82,12 @@ class MainActivity : ComponentActivity() {
                         }
 
                         override fun onPlayerError(error: PlaybackException) {
-                            audioError = "Recitation unavailable. Check your connection and tap Play again."
+                            audioError = getString(R.string.audio_unavailable)
                         }
                     })
                 }
             } catch (_: Exception) {
-                audioError = "Could not connect to the recitation player."
+                audioError = getString(R.string.audio_connect_failed)
             }
         }, ContextCompat.getMainExecutor(this))
         setContent {
@@ -114,12 +124,12 @@ class MainActivity : ComponentActivity() {
     private fun play(reciter: Reciter, surah: Surah, range: IntRange, repeat: Boolean) {
         val player = controller
         if (player == null) {
-            audioError = "Recitation player is unavailable."
+            audioError = getString(R.string.audio_player_unavailable)
             return
         }
         audioError = null
         player.repeatMode = if (repeat) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
-        player.setMediaItems(range.map { reciter.item(surah, VerseKey(surah.number, it)) })
+        player.setMediaItems(range.map { reciter.item(this, surah, VerseKey(surah.number, it)) })
         player.prepare()
         player.play()
     }
@@ -155,7 +165,7 @@ class MainActivity : ComponentActivity() {
         }) {
             Icon(
                 if (darkTheme) PlayerIcons.Sun else PlayerIcons.Moon,
-                contentDescription = if (darkTheme) "Switch to light theme" else "Switch to dark theme",
+                contentDescription = if (darkTheme) stringResource(R.string.light_theme) else stringResource(R.string.dark_theme),
                 tint = tint
             )
         }
@@ -373,9 +383,9 @@ class MainActivity : ComponentActivity() {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        TextButton(onClick = { leaveReader() }) { Text("الفهرس", color = MushafGold) }
+                        TextButton(onClick = { leaveReader() }) { Text(stringResource(R.string.index), color = MushafGold) }
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ReaderToggle(largeText, PlayerIcons.Zoom, "Large text, pinch to resize") {
+                            ReaderToggle(largeText, PlayerIcons.Zoom, stringResource(R.string.large_text)) {
                                 largeText = it
                                 preferences.edit().putBoolean("largeText", it).apply()
                             }
@@ -386,7 +396,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             if (content?.shadedPassages != null) {
-                                ReaderToggle(showPassages, PlayerIcons.Passages, "المقاطع · Thematic passages") {
+                                ReaderToggle(showPassages, PlayerIcons.Passages, stringResource(R.string.passages)) {
                                     showPassages = it
                                     preferences.edit().putBoolean("thematicShading", it).apply()
                                 }
@@ -397,26 +407,26 @@ class MainActivity : ComponentActivity() {
                                 repeatSurah = 0
                                 chapter = 0
                             }) {
-                                Icon(PlayerIcons.Search, contentDescription = "Search", tint = MushafGold)
+                                Icon(PlayerIcons.Search, contentDescription = stringResource(R.string.search), tint = MushafGold)
                             }
                         }
                     }
                 } else {
                     TopAppBar(
-                        title = { Text(surah?.name ?: "Quran") },
+                        title = { Text(surah?.arabic ?: stringResource(R.string.app_name)) },
                         navigationIcon = {
-                            if (study) TextButton(onClick = { leaveReader() }) { Text("Page") }
+                            if (study) TextButton(onClick = { leaveReader() }) { Text(stringResource(R.string.back_to_page)) }
                         },
                         actions = {
                             if (chapter == 0) {
                                 IconButton(onClick = { searching = !searching }) {
                                     Icon(
                                         if (searching) PlayerIcons.Close else PlayerIcons.Search,
-                                        contentDescription = if (searching) "Close search" else "Search"
+                                        contentDescription = if (searching) stringResource(R.string.close_search) else stringResource(R.string.search)
                                     )
                                 }
                                 ThemeToggle(MaterialTheme.colorScheme.onSurface)
-                                TextButton(onClick = { showSources = true }) { Text("Sources") }
+                                TextButton(onClick = { showSources = true }) { Text(stringResource(R.string.sources)) }
                             }
                         }
                     )
@@ -428,28 +438,29 @@ class MainActivity : ComponentActivity() {
                 if (title != null || error != null) {
                     BottomAppBar {
                         Text(
-                            error ?: (title.orEmpty() + if (isRepeating) " · تكرار" else ""),
+                            error ?: if (isRepeating) stringResource(R.string.repeat_active, title.orEmpty()) else title.orEmpty(),
                             Modifier.weight(1f)
                                 .clickable(
                                     enabled = error == null && recitingAyah != null,
-                                    onClickLabel = "Go to the ayah being recited"
+                                    onClickLabel = stringResource(R.string.jump_to_recitation)
                                 ) { jumpToReciter() }
                                 .padding(start = 16.dp, top = 12.dp, bottom = 12.dp),
-                            maxLines = 1
+                            maxLines = if (error == null) 1 else 2
                         )
                         if (error != null) {
-                            TextButton(onClick = { audioError = null }) { Text("Dismiss") }
+                            TextButton(onClick = { audioError = null }) { Text(stringResource(R.string.dismiss)) }
                         } else {
                             Box {
                                 var choosingSpeed by remember { mutableStateOf(false) }
+                                val speedDescription = stringResource(R.string.playback_speed, speedLabel(speed))
                                 TextButton(
                                     onClick = { choosingSpeed = true },
-                                    modifier = Modifier.semantics { contentDescription = "Playback speed ${speedLabel(speed)}" }
-                                ) { Text(speedLabel(speed)) }
+                                    modifier = Modifier.semantics { contentDescription = speedDescription }
+                                ) { SpeedText(speed) }
                                 DropdownMenu(expanded = choosingSpeed, onDismissRequest = { choosingSpeed = false }) {
                                     listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f).forEach { option ->
                                         DropdownMenuItem(
-                                            text = { Text(if (option == speed) "${speedLabel(option)} ✓" else speedLabel(option)) },
+                                            text = { SpeedText(option, selected = option == speed) },
                                             onClick = {
                                                 changeSpeed(option)
                                                 choosingSpeed = false
@@ -461,14 +472,14 @@ class MainActivity : ComponentActivity() {
                             IconButton(onClick = { if (isPlaying) controller?.pause() else controller?.play() }) {
                                 Icon(
                                     if (isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
-                                    contentDescription = if (isPlaying) "Pause" else "Resume",
+                                    contentDescription = if (isPlaying) stringResource(R.string.pause) else stringResource(R.string.resume),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
                             IconButton(onClick = ::stopPlayback) {
                                 Icon(
                                     PlayerIcons.Stop,
-                                    contentDescription = if (isRepeating) "Stop repeat" else "Stop",
+                                    contentDescription = if (isRepeating) stringResource(R.string.stop_repeat) else stringResource(R.string.stop),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -478,18 +489,25 @@ class MainActivity : ComponentActivity() {
             }
         ) { insets ->
             Column(Modifier.fillMaxSize().padding(insets)) {
-                if (repeatSurah != 0) {
+                val repeatChapter = content?.surahs?.getOrNull(repeatSurah - 1)
+                if (repeatChapter != null) {
                     Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            if (repeatError) "Choose ayah $repeatAyah or later in the same surah."
-                            else "Repeat from $repeatSurah:$repeatAyah. Tap the last ayah.",
+                            if (repeatError) {
+                                stringResource(R.string.repeat_invalid, arabicNumber(repeatAyah))
+                            } else {
+                                stringResource(
+                                    R.string.repeat_range, arabicNumber(repeatAyah),
+                                    repeatChapter.arabic
+                                )
+                            },
                             Modifier.weight(1f)
                         )
-                        TextButton(onClick = { repeatSurah = 0 }) { Text("Cancel") }
+                        TextButton(onClick = { repeatSurah = 0 }) { Text(stringResource(R.string.cancel)) }
                     }
                 }
                 when {
-                    loadError -> Text("The bundled Quran could not be opened.", Modifier.padding(24.dp))
+                    loadError -> Text(stringResource(R.string.quran_load_error), Modifier.padding(24.dp))
                     content == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
                     surah == null && searching -> SearchScreen(
                         content,
@@ -606,37 +624,45 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun speedLabel(value: Float) =
-    (if (value % 1f == 0f) value.toInt().toString() else value.toString()) + "×"
+private fun speedLabel(value: Float): String {
+    val number = if (value % 1f == 0f) value.toInt().toString() else value.toString()
+    return arabicDigits(number.replace('.', '٫')) + "×"
+}
+
+@Composable
+private fun SpeedText(value: Float, selected: Boolean = false) {
+    val label = speedLabel(value)
+    Text(if (selected) "$label ✓" else label, style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr))
+}
 
 @Composable
 private fun SourcesDialog(onDismiss: () -> Unit) {
     val uri = LocalUriHandler.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Content sources") },
+        title = { Text(stringResource(R.string.content_sources)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Uthmani Quran text v1.1 · © 2007–2026 Tanzil Project")
-                TextButton(onClick = { uri.openUri("https://tanzil.net/") }) { Text("Tanzil Project") }
+                Text(stringResource(R.string.source_tanzil_text))
+                TextButton(onClick = { uri.openUri("https://tanzil.net/") }) { Text(stringResource(R.string.source_tanzil_link)) }
                 Edition.entries.forEach { edition ->
-                    TextButton(onClick = { uri.openUri(edition.source) }) { Text(edition.attribution) }
+                    EditionSource(edition)
                 }
                 TextButton(onClick = { uri.openUri("https://qul.tarteel.ai/resources/mushaf-layout/10") }) {
-                    Text("Madani layout and calligraphy · King Fahd Quran Printing Complex / QUL")
+                    Text(stringResource(R.string.source_madani))
                 }
                 TextButton(onClick = { uri.openUri("https://api-docs.quran.foundation/docs/tutorials/fonts/font-rendering/") }) {
-                    Text("Tajweed colors · QCF V4 · King Fahd Quran Printing Complex / Quran Foundation")
+                    Text(stringResource(R.string.source_tajweed))
                 }
                 TextButton(onClick = { uri.openUri("https://sites.google.com/view/quran-qa-2023/task-a/task-a-dataset") }) {
-                    Text("Thematic passages · Qur’an QA 2023")
+                    Text(stringResource(R.string.source_passages))
                 }
                 TextButton(onClick = { uri.openUri("https://aliftype.com/amiri/english.html") }) {
-                    Text("Amiri Quran · SIL Open Font License")
+                    Text(stringResource(R.string.source_amiri))
                 }
-                TextButton(onClick = { uri.openUri("https://everyayah.com/") }) { Text("Recitations · EveryAyah") }
+                TextButton(onClick = { uri.openUri("https://everyayah.com/") }) { Text(stringResource(R.string.source_recitations)) }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
     )
 }

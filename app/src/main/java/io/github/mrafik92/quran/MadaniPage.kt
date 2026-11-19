@@ -24,6 +24,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -223,6 +224,9 @@ internal fun MadaniPageBody(
             fullWidthHighlightBands(layout.selections, measured.width.toFloat())
         }
         val highlight = rememberAyahHighlight(bands, selectedAyah)
+        val selectionLabels = ayat.map { key ->
+            stringResource(R.string.select_ayah, arabicNumber(key.ayah), quran.surahs[key.surah - 1].arabic)
+        }
         Canvas(
             Modifier.fillMaxSize()
                 .pointerInput(layout) {
@@ -239,8 +243,8 @@ internal fun MadaniPageBody(
                 }
                 .semantics {
                     contentDescription = ayat.joinToString(" ") { quran.verses.getValue(it.surah)[it.ayah - 1].text }
-                    customActions = ayat.map { key ->
-                        CustomAccessibilityAction("Select ayah $key") {
+                    customActions = ayat.zip(selectionLabels).map { (key, label) ->
+                        CustomAccessibilityAction(label) {
                             nextAyah(key)
                             true
                         }

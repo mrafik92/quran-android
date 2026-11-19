@@ -8,11 +8,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
@@ -65,21 +69,20 @@ internal fun Reader(
         snapshotFlow { state.firstVisibleItemIndex }.collect { onPosition(it + 1) }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        Picker("Translation", Edition.translations, edition, { it.label }) { onOptions(options.copy(translation = it)) }
-        Picker("Reciter", Reciter.entries, reciter, { it.label }, onPick = onReciter)
+        Picker(stringResource(R.string.translation), Edition.translations, edition, { stringResource(it.label) }) {
+            onOptions(options.copy(translation = it))
+        }
+        Picker(stringResource(R.string.reciter), Reciter.entries, reciter, { stringResource(it.label) }, onPick = onReciter)
     }
-    val uri = LocalUriHandler.current
-    TextButton(onClick = { uri.openUri(edition.source) }, modifier = Modifier.padding(horizontal = 8.dp)) {
-        Text(edition.attribution, style = MaterialTheme.typography.labelMedium)
-    }
+    EditionSource(edition, Modifier.padding(horizontal = 8.dp))
     when (translation) {
         Notes.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
-        Notes.Unavailable -> TextButton(onClick = { retry++ }) { Text("Translation unavailable · Retry") }
+        Notes.Unavailable -> TextButton(onClick = { retry++ }) { Text(stringResource(R.string.translation_retry)) }
         is Notes.Ready -> Unit
     }
     LazyColumn(state = state, contentPadding = PaddingValues(16.dp)) {
         items(verses, key = { it.key.toString() }) { verse ->
-            Text("Ayah ${verse.key.ayah}", style = MaterialTheme.typography.labelMedium)
+            Text(stringResource(R.string.ayah_number, arabicNumber(verse.key.ayah)), style = MaterialTheme.typography.labelMedium)
             Text(
                 verse.text,
                 Modifier.fillMaxWidth().padding(vertical = 8.dp),
@@ -88,17 +91,12 @@ internal fun Reader(
                 textAlign = TextAlign.Right
             )
             val note = (translation as? Notes.Ready)?.values?.get(verse.key.ayah)
-            if (note != null) {
-                Text(note.text)
-                if (note.footnotes.isNotBlank()) {
-                    Text(note.footnotes, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 6.dp))
-                }
-            }
+            if (note != null) StudyNoteParagraphs(note, edition)
             FlowRow {
-                TextButton(onClick = { onPlay(verse.key) }) { Text("Play") }
-                TextButton(onClick = { studyAyah = verse.key }) { Text("Tafseer") }
+                TextButton(onClick = { onPlay(verse.key) }) { Text(stringResource(R.string.play)) }
+                TextButton(onClick = { studyAyah = verse.key }) { Text(stringResource(R.string.tafseer)) }
                 TextButton(onClick = { onBookmark(verse.key) }) {
-                    Text(if (verse.key.toString() in bookmarks) "Remove bookmark" else "Bookmark")
+                    Text(stringResource(if (verse.key.toString() in bookmarks) R.string.remove_bookmark else R.string.add_bookmark))
                 }
             }
             HorizontalDivider(Modifier.padding(bottom = 12.dp))
@@ -113,37 +111,66 @@ private fun TafseerDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Tafseer · $key") },
+        title = { Text(stringResource(R.string.tafseer_ayah, arabicNumber(key.ayah))) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Picker("Tafseer edition", Edition.tafseers, options.tafseer, { it.label }) {
+                Picker(stringResource(R.string.tafseer_edition), Edition.tafseers, options.tafseer, { stringResource(it.label) }) {
                     onOptions(options.copy(tafseer = it))
                 }
                 StudyNoteContent(surah, key, options.tafseer)
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
     )
 }
 
 @Composable
 internal fun StudyNoteContent(surah: Surah, key: VerseKey, edition: Edition) {
-    val uri = LocalUriHandler.current
     var retry by remember { mutableIntStateOf(0) }
     val notes = notesFor(edition, surah, retry)
-    val category = if (edition.isTafseer) "Tafseer" else "Translation"
-    val noteStyle = LocalTextStyle.current.copy(
-        textAlign = if (edition.isTafseer) TextAlign.Right else TextAlign.Start,
-        textDirection = if (edition.isTafseer) TextDirection.Rtl else TextDirection.ContentOrLtr
-    )
-    TextButton(onClick = { uri.openUri(edition.source) }) { Text(edition.attribution) }
+    EditionSource(edition)
     when (notes) {
         Notes.Loading -> CircularProgressIndicator()
-        Notes.Unavailable -> TextButton(onClick = { retry++ }) { Text("$category unavailable · Retry") }
-        is Notes.Ready -> {
-            val note = notes.values.getValue(key.ayah)
-            Text(note.text, Modifier.fillMaxWidth(), style = noteStyle)
-            if (note.footnotes.isNotBlank()) Text(note.footnotes, Modifier.fillMaxWidth(), style = noteStyle)
+        Notes.Unavailable -> TextButton(onClick = { retry++ }) {
+            Text(stringResource(if (edition.isTafseer) R.string.tafseer_retry else R.string.translation_retry))
+        }
+        is Notes.Ready -> StudyNoteParagraphs(notes.values.getValue(key.ayah), edition)
+    }
+}
+
+@Composable
+internal fun EditionSource(edition: Edition, modifier: Modifier = Modifier) {
+    val uri = LocalUriHandler.current
+    val englishCredit = edition.englishCredit
+    val direction = if (edition.isTafseer) LayoutDirection.Rtl else LayoutDirection.Ltr
+    val attribution = if (englishCredit == null) {
+        stringResource(
+            R.string.tafseer_attribution, stringResource(edition.label),
+            arabicDigits(edition.version.replace('.', '٫'))
+        )
+    } else {
+        stringResource(R.string.translation_attribution, stringResource(englishCredit), edition.version)
+    }
+    CompositionLocalProvider(LocalLayoutDirection provides direction) {
+        Box(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
+            TextButton(onClick = { uri.openUri(edition.source) }) {
+                Text(attribution, style = MaterialTheme.typography.labelMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudyNoteParagraphs(note: StudyNote, edition: Edition) {
+    val layoutDirection = if (edition.isTafseer) LayoutDirection.Rtl else LayoutDirection.Ltr
+    val textDirection = if (edition.isTafseer) TextDirection.Rtl else TextDirection.Ltr
+    CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
+        Text(note.text, Modifier.fillMaxWidth(), style = LocalTextStyle.current.copy(textDirection = textDirection))
+        if (note.footnotes.isNotBlank()) {
+            Text(
+                note.footnotes, Modifier.fillMaxWidth().padding(top = 6.dp),
+                style = MaterialTheme.typography.bodySmall.copy(textDirection = textDirection)
+            )
         }
     }
 }
@@ -153,7 +180,7 @@ internal fun <T> Picker(
     label: String,
     options: List<T>,
     selected: T,
-    name: (T) -> String,
+    name: @Composable (T) -> String,
     icon: ImageVector? = null,
     onPick: (T) -> Unit
 ) {
@@ -167,7 +194,10 @@ internal fun <T> Picker(
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { option ->
                 DropdownMenuItem(
-                    text = { Text(if (option == selected) "${name(option)} ✓" else name(option)) },
+                    text = {
+                        val optionName = name(option)
+                        Text(if (option == selected) "$optionName ✓" else optionName)
+                    },
                     onClick = {
                         onPick(option)
                         expanded = false

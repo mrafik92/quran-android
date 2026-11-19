@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -101,13 +102,13 @@ private fun AyahPage(
     val selectAyah by rememberUpdatedState(onAyah)
     Column(
         Modifier.fillMaxSize()
-            .clickable(onClickLabel = "Open ayah options") { selectAyah(key) }
+            .clickable(onClickLabel = stringResource(R.string.open_ayah_options)) { selectAyah(key) }
             .padding(horizontal = 28.dp, vertical = 8.dp)
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
-                "${quran.surahs[key.surah - 1].arabic} · ${arabicNumber(key.ayah)}",
-                Modifier.clickable(onClickLabel = "Open surah list") { onSurahIndex(key.surah) },
+                stringResource(R.string.surah_ayah, quran.surahs[key.surah - 1].arabic, arabicNumber(key.ayah)),
+                Modifier.clickable(onClickLabel = stringResource(R.string.open_surah_list)) { onSurahIndex(key.surah) },
                 color = MushafGold,
                 fontSize = 15.sp
             )
