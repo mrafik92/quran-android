@@ -14,6 +14,7 @@ internal data class MushafPalette(
     val ink: Color,
     val gold: Color,
     val selection: Color,
+    val selectionCue: Color,
     val passage: Color,
     val dark: Boolean
 )
@@ -22,19 +23,20 @@ internal val LightMushaf = MushafPalette(
     paper = Color(0xFFFBF6ED),
     ink = Color(0xFF211A13),
     gold = Color(0xFF795D34),
-    selection = Color(0xFFE4D0A9),
-    passage = Color(0xFFF0E5D6),
+    selection = Color(0xFFE7F1E8),
+    selectionCue = Color(0xFF285941),
+    passage = Color(0xFFEEE2D0),
     dark = false
 )
 
-// A warm night page: brown-black paper rather than pure black, parchment ink, muted gold ornaments,
-// and a deep amber highlight that keeps tajweed colors readable on top of it.
+// Brown-black paper, parchment ink, and a low-luminance selection fill for the tajweed colors.
 internal val DarkMushaf = MushafPalette(
     paper = Color(0xFF15130F),
     ink = Color(0xFFE6DDCB),
     gold = Color(0xFFCFAE6E),
-    selection = Color(0xFF4B3D24),
-    passage = Color(0xFF221E17),
+    selection = Color(0xFF18221C),
+    selectionCue = Color(0xFF9ED0AE),
+    passage = Color(0xFF2C2117),
     dark = true
 )
 
@@ -43,7 +45,6 @@ internal val LocalMushafPalette = staticCompositionLocalOf { LightMushaf }
 internal val MushafPaper: Color @Composable @ReadOnlyComposable get() = LocalMushafPalette.current.paper
 internal val MushafInk: Color @Composable @ReadOnlyComposable get() = LocalMushafPalette.current.ink
 internal val MushafGold: Color @Composable @ReadOnlyComposable get() = LocalMushafPalette.current.gold
-internal val MushafSelection: Color @Composable @ReadOnlyComposable get() = LocalMushafPalette.current.selection
 internal val MushafPassage: Color @Composable @ReadOnlyComposable get() = LocalMushafPalette.current.passage
 
 internal fun appColorScheme(palette: MushafPalette): ColorScheme = if (palette.dark) {

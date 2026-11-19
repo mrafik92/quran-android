@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
@@ -32,7 +33,7 @@ private const val LogoMotionMillis = 2_150
 @Composable
 internal fun QuranOpening(onFinished: () -> Unit) {
     val progress = remember { Animatable(0f) }
-    val backdrop = MushafSelection.copy(alpha = 0.42f)
+    val backdrop = if (LocalMushafPalette.current.dark) Color(0x6B4B3D24) else Color(0x6BE4D0A9)
     val logoBackground = colorResource(R.color.ic_launcher_background)
     val titleProgress = remember { Animatable(0f) }
 

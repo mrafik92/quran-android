@@ -1,10 +1,29 @@
 package io.github.mrafik92.quran
 
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MushafHighlightTest {
+    @Test
+    fun cueContrastsWithAllPageBackgroundsAndFillPreservesTextContrast() {
+        for (palette in listOf(LightMushaf, DarkMushaf)) {
+            val backgrounds = listOf(palette.paper, palette.passage, palette.selection)
+            assertTrue(backgrounds.all { contrastRatio(palette.selectionCue, it) >= 3f })
+            // This is the maximum contrast loss for any opaque color drawn on the selection fill.
+            assertTrue(1f - 1f / contrastRatio(palette.paper, palette.selection) <= 0.15f)
+        }
+    }
+
+    private fun contrastRatio(first: Color, second: Color): Float {
+        val a = first.luminance()
+        val b = second.luminance()
+        return (maxOf(a, b) + 0.05f) / (minOf(a, b) + 0.05f)
+    }
+
     @Test
     fun morphSplitsSingleLineToMatchTwoLineDestination() {
         val start = Rect(30f, 0f, 100f, 20f)
