@@ -1,6 +1,7 @@
 package io.github.mrafik92.quran
 
 import android.content.ComponentName
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -23,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -33,6 +35,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -287,10 +292,21 @@ class MainActivity : ComponentActivity() {
         LaunchedEffect(recitingAyah) {
             if (recitingAyah != null) showAyahHighlight = false
         }
+        // Landscape shows the reader one ayah at a time, full screen.
+        val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val ayahMode = landscape && content != null && surah != null && !study
+        LaunchedEffect(ayahMode) {
+            WindowCompat.getInsetsController(window, window.decorView).run {
+                systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                if (ayahMode) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.systemBars())
+            }
+        }
 
         Scaffold(
             topBar = {
-                if (chapter != 0 && !study) {
+                if (ayahMode) {
+                    // Full screen: the ayah alone, with the player bar while audio is loaded.
+                } else if (chapter != 0 && !study) {
                     Row(
                         Modifier.fillMaxWidth().background(MushafPaper).statusBarsPadding().padding(end = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -449,6 +465,32 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                    }
+                    ayahMode -> {
+                        // Start on the ayah the reader was showing: the reciter's if it is on this page,
+                        // then a tapped ayah, then the first ayah of the page.
+                        val reciting = recitingAyah
+                        val selected = VerseKey(chapter, startAyah)
+                        val initial = when {
+                            reciting != null && content.pageIndex(reciting) == pageIndex -> reciting
+                            showAyahHighlight && content.pageIndex(selected) == pageIndex -> selected
+                            else -> content.pages[pageIndex].first().key
+                        }
+                        key(jumpToken) { AyahReader(
+                            content,
+                            initial,
+                            followAyah = recitingAyah,
+                            tajweed = showTajweed && content.hasTajweed,
+                            onAyahShown = { key ->
+                                chapter = key.surah
+                                startAyah = key.ayah
+                                pageIndex = content.pageIndex(key)
+                                showAyahHighlight = key != content.pages[pageIndex].first().key
+                                preferences.edit().putInt("surah", chapter).putInt("ayah", startAyah).apply()
+                            },
+                            onAyah = ::selectAyah,
+                            onSurahIndex = ::openSurahIndex
+                        ) }
                     }
                     !study -> key(jumpToken) { MushafReader(
                         content,
