@@ -63,7 +63,7 @@ internal fun SearchScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(focus),
             singleLine = true,
             shape = RoundedCornerShape(28.dp),
-            placeholder = { Text(stringResource(R.string.search_hint)) },
+            placeholder = { Text(stringResource(R.string.search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(PlayerIcons.Search, contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {

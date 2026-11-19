@@ -279,11 +279,25 @@ class MainActivity : ComponentActivity() {
         var showTajweed by rememberSaveable { mutableStateOf(preferences.getBoolean("tajweed", true)) }
         var searching by rememberSaveable { mutableStateOf(false) }
         var query by rememberSaveable { mutableStateOf("") }
+        // The reader position search was opened from, restored when search is closed.
+        var searchReturn by rememberSaveable { mutableStateOf<String?>(null) }
+        var searchReturnHighlight by rememberSaveable { mutableStateOf(false) }
         // Normalizing all 6,236 ayat takes a moment, so the search index is built once in the background.
         val search by produceState<QuranSearch?>(null, quran) {
             quran?.let { value = withContext(Dispatchers.Default) { QuranSearch(it.surahs, it.verses) } }
         }
-        BackHandler(searching && chapter == 0) { searching = false }
+        fun closeSearch() {
+            searching = false
+            val key = searchReturn?.let(VerseKey::parse) ?: return
+            searchReturn = null
+            val content = quran ?: return
+            chapter = key.surah
+            startAyah = key.ayah
+            pageIndex = content.pageIndex(key)
+            showAyahHighlight = searchReturnHighlight
+            saveReadingPosition(key, searchReturnHighlight)
+        }
+        BackHandler(searching && chapter == 0) { closeSearch() }
         var largeText by rememberSaveable { mutableStateOf(preferences.getBoolean("largeText", false)) }
         var zoom by rememberSaveable { mutableFloatStateOf(preferences.getFloat("zoom", 1.5f)) }
         // Save the pinch size once the fingers settle rather than on every frame.
@@ -422,6 +436,8 @@ class MainActivity : ComponentActivity() {
                         }
                         ThemeToggle(MushafGold)
                         IconButton(onClick = {
+                            searchReturn = VerseKey(chapter, startAyah).toString()
+                            searchReturnHighlight = showAyahHighlight
                             searching = true
                             repeatSurah = 0
                             chapter = 0
@@ -437,7 +453,7 @@ class MainActivity : ComponentActivity() {
                         },
                         actions = {
                             if (chapter == 0) {
-                                IconButton(onClick = { searching = !searching }) {
+                                IconButton(onClick = { if (searching) closeSearch() else searching = true }) {
                                     Icon(
                                         if (searching) PlayerIcons.Close else PlayerIcons.Search,
                                         contentDescription = if (searching) stringResource(R.string.close_search) else stringResource(R.string.search)
