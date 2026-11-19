@@ -44,7 +44,7 @@
     <string name="search">بحث</string>
     <string name="close_search">إغلاق البحث</string>
     <string name="clear_search">مسح البحث</string>
-    <string name="search_hint">اسم السورة أو كلمات من آية</string>
+    <string name="search_hint">ابحث عن سورة أو آية</string>
     <string name="search_instructions">اكتب اسم سورة أو رقمها، أو كلمات من آية.</string>
     <string name="search_loading">جارٍ إعداد البحث…</string>
     <string name="search_no_results">لا توجد نتائج.</string>
