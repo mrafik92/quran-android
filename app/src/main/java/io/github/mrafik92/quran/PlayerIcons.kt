@@ -10,16 +10,20 @@ import androidx.compose.ui.unit.dp
 
 // Small Material-style 24dp icons, drawn here instead of pulling in the full extended icon set.
 internal object PlayerIcons {
-    val Play: ImageVector = icon("Play") {
-        moveTo(8f, 5f); lineTo(19f, 12f); lineTo(8f, 19f); close()
-    }
-    val Pause: ImageVector = icon("Pause") {
-        moveTo(6f, 5f); lineTo(10f, 5f); lineTo(10f, 19f); lineTo(6f, 19f); close()
-        moveTo(14f, 5f); lineTo(18f, 5f); lineTo(18f, 19f); lineTo(14f, 19f); close()
-    }
-    val Stop: ImageVector = icon("Stop") {
-        moveTo(6f, 6f); lineTo(18f, 6f); lineTo(18f, 18f); lineTo(6f, 18f); close()
-    }
+    // Rounded path data from the Material icons set (Apache 2.0): play_arrow, pause and stop.
+    val Play: ImageVector = material(
+        "Play",
+        "M8,6.82v10.36c0,0.79 0.87,1.27 1.54,0.84l8.14,-5.18c0.62,-0.39 0.62,-1.29 0,-1.69L9.54,5.98C8.87,5.55 8,6.03 8,6.82z"
+    )
+    val Pause: ImageVector = material(
+        "Pause",
+        "M8,19c1.1,0 2,-0.9 2,-2V7c0,-1.1 -0.9,-2 -2,-2s-2,0.9 -2,2v10c0,1.1 0.9,2 2,2z" +
+            "M14,7v10c0,1.1 0.9,2 2,2s2,-0.9 2,-2V7c0,-1.1 -0.9,-2 -2,-2s-2,0.9 -2,2z"
+    )
+    val Stop: ImageVector = material(
+        "Stop",
+        "M8,6h8c1.1,0 2,0.9 2,2v8c0,1.1 -0.9,2 -2,2H8c-1.1,0 -2,-0.9 -2,-2V8c0,-1.1 0.9,-2 2,-2z"
+    )
     val Repeat: ImageVector = material("Repeat", "M7,7h10v3l4,-4 -4,-4v3H5v6h2zM17,17H7v-3l-4,4 4,4v-3h12v-6h-2z")
     val Headphones: ImageVector = material(
         "Headphones",
@@ -36,18 +40,15 @@ internal object PlayerIcons {
         PathFillType.EvenOdd
     )
 
-    /** Magnifier with a plus, for large text. */
-    val Zoom: ImageVector = ImageVector.Builder("Zoom", 24.dp, 24.dp, 24f, 24f)
-        .path(fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd) {
-            moveTo(3.5f, 10f); arcTo(6.5f, 6.5f, 0f, true, true, 16.5f, 10f); arcTo(6.5f, 6.5f, 0f, true, true, 3.5f, 10f); close()
-            moveTo(5.5f, 10f); arcTo(4.5f, 4.5f, 0f, true, true, 14.5f, 10f); arcTo(4.5f, 4.5f, 0f, true, true, 5.5f, 10f); close()
-        }
-        .path(fill = SolidColor(Color.Black)) {
-            moveTo(14.2f, 15.6f); lineTo(15.6f, 14.2f); lineTo(20.8f, 19.4f); lineTo(19.4f, 20.8f); close()
-            moveTo(7.5f, 9.25f); lineTo(12.5f, 9.25f); lineTo(12.5f, 10.75f); lineTo(7.5f, 10.75f); close()
-            moveTo(9.25f, 7.5f); lineTo(10.75f, 7.5f); lineTo(10.75f, 12.5f); lineTo(9.25f, 12.5f); close()
-        }
-        .build()
+    /** A letter with a plus (Material text_increase, rounded, Apache 2.0), for large text. */
+    val Zoom: ImageVector = material(
+        "Zoom",
+        "M2.61,19c0.48,0 0.91,-0.3 1.06,-0.75l1.01,-2.83h5.65l0.99,2.82C11.48,18.7 11.91,19 12.39,19" +
+            "c0.79,0 1.33,-0.79 1.05,-1.52L9.19,6.17C8.93,5.47 8.25,5 7.5,5S6.07,5.47 5.81,6.17L1.56,17.48C1.28,18.21 1.83,19 2.61,19z" +
+            "M7.44,7.6h0.12l2.03,5.79H5.41L7.44,7.6z" +
+            "M15,12c0,-0.55 0.45,-1 1,-1h2V9c0,-0.55 0.45,-1 1,-1s1,0.45 1,1v2h2c0.55,0 1,0.45 1,1" +
+            "s-0.45,1 -1,1h-2v2c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1v-2h-2C15.45,13 15,12.55 15,12z"
+    )
 
     // Path data from the Material Symbols set (Apache 2.0): dark_mode, light_mode, search and close.
     val Moon: ImageVector = material(
