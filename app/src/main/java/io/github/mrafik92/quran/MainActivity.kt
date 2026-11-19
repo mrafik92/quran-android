@@ -33,10 +33,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -64,6 +66,8 @@ class MainActivity : ComponentActivity() {
     private var isPlaying by mutableStateOf(false)
     private var isRepeating by mutableStateOf(false)
     private var audioTitle by mutableStateOf<String?>(null)
+    private var audioReciter by mutableStateOf<Reciter?>(null)
+    private var audioRange by mutableStateOf<IntRange?>(null)
     private var recitingAyah by mutableStateOf<VerseKey?>(null)
     private var speed by mutableFloatStateOf(1f)
     private var darkTheme by mutableStateOf(false)
@@ -138,6 +142,13 @@ class MainActivity : ComponentActivity() {
         isRepeating = player.repeatMode == Player.REPEAT_MODE_ALL
         speed = player.playbackParameters.speed
         audioTitle = player.mediaMetadata.title?.toString()
+        // The queue's artist names the reciter actually playing, which can differ from the one now selected.
+        val artist = player.mediaMetadata.artist?.toString()
+        audioReciter = Reciter.entries.firstOrNull { getString(it.label) == artist }
+        val count = player.mediaItemCount
+        val first = if (count > 0) VerseKey.parse(player.getMediaItemAt(0).mediaId) else null
+        val last = if (count > 0) VerseKey.parse(player.getMediaItemAt(count - 1).mediaId) else null
+        audioRange = if (first != null && last != null) first.ayah..last.ayah else null
         // Keep the ayah marked while paused or buffering, and clear it once recitation ends or stops.
         recitingAyah = player.currentMediaItem?.mediaId?.let(VerseKey::parse)?.takeIf { active }
     }
@@ -470,16 +481,21 @@ class MainActivity : ComponentActivity() {
                 val error = audioError
                 val showPlayer = title != null || error != null
                 val playerControls: @Composable RowScope.() -> Unit = {
-                    Text(
-                        error ?: if (isRepeating) stringResource(R.string.repeat_active, title.orEmpty()) else title.orEmpty(),
-                        Modifier.weight(1f)
-                            .clickable(
-                                enabled = error == null && recitingAyah != null,
+                    if (error != null) {
+                        Text(
+                            error,
+                            Modifier.weight(1f).heightIn(min = 48.dp).wrapContentHeight().padding(start = 16.dp),
+                            maxLines = 2
+                        )
+                    } else {
+                        PlayerTitle(
+                            title.orEmpty(), audioReciter, audioRange.takeIf { isRepeating },
+                            Modifier.weight(1f).clickable(
+                                enabled = recitingAyah != null,
                                 onClickLabel = stringResource(R.string.jump_to_recitation)
                             ) { jumpToReciter() }
-                            .heightIn(min = 48.dp).wrapContentHeight().padding(start = 16.dp),
-                        maxLines = if (error == null) 1 else 2
-                    )
+                        )
+                    }
                     if (error != null) {
                         TextButton(onClick = { audioError = null }) { Text(stringResource(R.string.dismiss)) }
                     } else {
@@ -520,7 +536,15 @@ class MainActivity : ComponentActivity() {
                 }
                 when {
                     fixedReader -> ReaderFooter(repeatMessage, cancelRepeat, playerControls.takeIf { showPlayer })
-                    showPlayer -> BottomAppBar(content = playerControls)
+                    // Outside the mushaf reader the bar is as tall as the reader's slot rather than the default 80dp.
+                    showPlayer -> BottomAppBar(
+                        modifier = Modifier.height(
+                            playerSlotHeight() +
+                                BottomAppBarDefaults.windowInsets.asPaddingValues().calculateBottomPadding()
+                        ),
+                        contentPadding = PaddingValues(0.dp),
+                        content = playerControls
+                    )
                 }
             }
         ) { insets ->
@@ -688,13 +712,10 @@ private fun ReaderFooter(
     onCancelRepeat: () -> Unit,
     playerControls: (@Composable RowScope.() -> Unit)?
 ) {
-    // Room for two lines of body text, as the repeat prompt and audio errors wrap, and at least a touch target.
-    val lineHeight = MaterialTheme.typography.bodyLarge.lineHeight
-    val slotHeight = with(LocalDensity.current) { maxOf(ReaderControlSize, lineHeight.toDp() * 2) } + 8.dp
     Box(
         Modifier.fillMaxWidth().background(MushafPaper)
             .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
-            .height(slotHeight)
+            .height(playerSlotHeight())
     ) {
         when {
             repeatMessage != null -> RepeatPrompt(repeatMessage, onCancelRepeat, Modifier.fillMaxSize())
@@ -704,6 +725,61 @@ private fun ReaderFooter(
                 contentPadding = PaddingValues(0.dp),
                 content = playerControls
             )
+        }
+    }
+}
+
+/** Room for two lines of body text, as the repeat prompt, audio errors and player title wrap, and a touch target. */
+@Composable
+private fun playerSlotHeight(): Dp {
+    val lineHeight = MaterialTheme.typography.bodyLarge.lineHeight
+    return with(LocalDensity.current) { maxOf(ReaderControlSize, lineHeight.toDp() * 2) } + 8.dp
+}
+
+/**
+ * The ayah being recited, over the reciter's name and, while a range repeats, a repeat icon with the range.
+ * Both lines start on the reading side.
+ */
+@Composable
+private fun PlayerTitle(title: String, reciter: Reciter?, repeatRange: IntRange?, modifier: Modifier = Modifier) {
+    Column(
+        modifier.heightIn(min = ReaderControlSize).padding(start = 16.dp, end = 4.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val details = MaterialTheme.typography.bodySmall
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (reciter != null) {
+                val fullName = stringResource(reciter.label)
+                Text(
+                    stringResource(reciter.shortLabel),
+                    Modifier.weight(1f, fill = false).semantics { contentDescription = fullName },
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    style = details
+                )
+            }
+            if (repeatRange != null) {
+                val range = ayahRangeLabel(repeatRange.first, repeatRange.last)
+                val description = if (repeatRange.first == repeatRange.last) stringResource(R.string.repeat_active_ayah, range)
+                    else stringResource(R.string.repeat_active, range)
+                Row(
+                    Modifier.padding(start = if (reciter != null) 8.dp else 0.dp)
+                        .clearAndSetSemantics { contentDescription = description },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val size = with(LocalDensity.current) { details.lineHeight.toDp() }
+                    Icon(PlayerIcons.Repeat, contentDescription = null, Modifier.size(size), tint = MaterialTheme.colorScheme.primary)
+                    Text(
+                        range,
+                        Modifier.padding(start = 4.dp),
+                        color = MaterialTheme.colorScheme.primary,
+                        maxLines = 1,
+                        style = details
+                    )
+                }
+            }
         }
     }
 }

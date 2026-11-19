@@ -57,7 +57,8 @@
     <string name="stop">إيقاف التلاوة</string>
     <string name="stop_repeat">إيقاف التكرار</string>
     <string name="repeat_from_here">التكرار من هنا</string>
-    <string name="repeat_active">%1$s، تكرار</string>
+    <string name="repeat_active">تكرار الآيات %1$s</string>
+    <string name="repeat_active_ayah">تكرار الآية %1$s</string>
     <string name="repeat_range">التكرار من الآية %1$s في سورة %2$s. اختر آخر آية في المقطع.</string>
     <string name="repeat_invalid">اختر الآية %1$s أو آية بعدها في السورة نفسها.</string>
     <string name="jump_to_recitation">الانتقال إلى الآية التي تُتلى</string>

@@ -14,6 +14,10 @@ internal const val ArabicSeparator = "، "
 /** Joins the non-null [parts] of a detail line with [ArabicSeparator]. */
 internal fun arabicList(vararg parts: String?): String = parts.filterNotNull().joinToString(ArabicSeparator)
 
+/** An ayah range such as ٢٨٤–٢٨٥, or a single number when the range is one ayah. */
+internal fun ayahRangeLabel(first: Int, last: Int) =
+    if (first == last) arabicNumber(first) else arabicNumber(first) + "–" + arabicNumber(last)
+
 internal fun arabicDigits(text: String): String = buildString(text.length) {
     text.forEach { character ->
         append(character.digitToIntOrNull()?.let { '٠' + it } ?: character)
