@@ -32,7 +32,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -732,36 +731,4 @@ private fun speedLabel(value: Float): String {
 private fun SpeedText(value: Float, selected: Boolean = false) {
     val label = speedLabel(value)
     Text(if (selected) "$label ✓" else label, style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr))
-}
-
-@Composable
-private fun SourcesDialog(onDismiss: () -> Unit) {
-    val uri = LocalUriHandler.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.content_sources)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(stringResource(R.string.source_tanzil_text))
-                TextButton(onClick = { uri.openUri("https://tanzil.net/") }) { Text(stringResource(R.string.source_tanzil_link)) }
-                Edition.entries.forEach { edition ->
-                    EditionSource(edition)
-                }
-                TextButton(onClick = { uri.openUri("https://qul.tarteel.ai/resources/mushaf-layout/10") }) {
-                    Text(stringResource(R.string.source_madani))
-                }
-                TextButton(onClick = { uri.openUri("https://api-docs.quran.foundation/docs/tutorials/fonts/font-rendering/") }) {
-                    Text(stringResource(R.string.source_tajweed))
-                }
-                TextButton(onClick = { uri.openUri("https://sites.google.com/view/quran-qa-2023/task-a/task-a-dataset") }) {
-                    Text(stringResource(R.string.source_passages))
-                }
-                TextButton(onClick = { uri.openUri("https://aliftype.com/amiri/english.html") }) {
-                    Text(stringResource(R.string.source_amiri))
-                }
-                TextButton(onClick = { uri.openUri("https://everyayah.com/") }) { Text(stringResource(R.string.source_recitations)) }
-            }
-        },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
-    )
 }

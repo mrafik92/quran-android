@@ -121,6 +121,12 @@
     <string name="tajweed_qalqalah_hint">نبرة خفيفة للحرف الساكن.</string>
     <string name="sources">المصادر</string>
     <string name="content_sources">مصادر المحتوى</string>
+    <string name="source_group_text">نص القرآن</string>
+    <string name="source_group_translations">الترجمات</string>
+    <string name="source_group_tafseer">التفاسير</string>
+    <string name="source_group_fonts">الخطوط والرسم</string>
+    <string name="source_group_audio">الصوت</string>
+    <string name="open_website">فتح الموقع</string>
     <string name="source_tanzil_text">نص القرآن بالرسم العثماني، الإصدار ١٫١ · © ٢٠٠٧–٢٠٢٦، مشروع تنزيل</string>
     <string name="source_tanzil_link">مشروع تنزيل (Tanzil Project)</string>
     <string name="source_madani">تخطيط المصحف المدني وخطّه · مجمّع الملك فهد لطباعة المصحف الشريف / QUL</string>
