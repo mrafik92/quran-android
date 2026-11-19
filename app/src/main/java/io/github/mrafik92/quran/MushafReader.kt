@@ -79,9 +79,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -278,7 +280,9 @@ private fun MushafPage(
                 lineHeight = fontSize * QuranLineHeight,
                 lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
                 textAlign = TextAlign.Justify,
-                textDirection = TextDirection.Rtl
+                textDirection = TextDirection.Rtl,
+                // Read the ayat with an Arabic voice whatever the system language.
+                localeList = LocaleList("ar")
             )
             val palette = LocalMushafPalette.current
             if (entries.first().key.ayah == 1) {
@@ -398,7 +402,7 @@ private fun PageHeading(
             Text(
                 arabicNumber(page),
                 Modifier.clip(RoundedCornerShape(12.dp))
-                    .clickable(onClickLabel = stringResource(R.string.go_to_page)) { onPagePicker() }
+                    .clickable(onClickLabel = stringResource(R.string.go_to_page), role = Role.Button) { onPagePicker() }
                     .border(1.dp, MushafGold, RoundedCornerShape(12.dp))
                     .padding(horizontal = 12.dp, vertical = 2.dp)
                     .semantics { contentDescription = pageDescription },
@@ -427,7 +431,8 @@ private fun PageHeading(
         }
         Text(
             surah,
-            Modifier.clickable(onClickLabel = stringResource(R.string.open_surah_list)) { onSurah() }.padding(vertical = 4.dp),
+            Modifier.clickable(onClickLabel = stringResource(R.string.open_surah_list), role = Role.Button) { onSurah() }
+                .padding(vertical = 4.dp),
             color = MushafGold,
             fontSize = 16.sp,
             maxLines = 1,

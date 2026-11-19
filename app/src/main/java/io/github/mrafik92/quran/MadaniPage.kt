@@ -26,11 +26,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.core.content.res.ResourcesCompat
@@ -232,9 +228,6 @@ internal fun MadaniPageBody(
     val geometry = remember(page, measured) {
         if (measured != IntSize.Zero) layoutPage(page, measured) else null
     }
-    val ayat = remember(page) {
-        page.lines.filterIsInstance<MadaniLine.Text>().flatMap { it.words }.map { it.key }.distinct()
-    }
     Box(modifier.onSizeChanged { measured = it }) {
         val layout = geometry ?: return@Box
         val bands = remember(layout, measured.width) {
@@ -244,8 +237,15 @@ internal fun MadaniPageBody(
         val surahTitles = page.lines.filterIsInstance<MadaniLine.Heading>().associate { heading ->
             heading.surah to stringResource(R.string.surah_title, quran.surahs[heading.surah - 1].arabic)
         }
-        val selectionLabels = ayat.map { key ->
-            stringResource(R.string.select_ayah, arabicNumber(key.ayah), quran.surahs[key.surah - 1].arabic)
+        val readingNodes = remember(layout, bands) {
+            pageReadingNodes(bands, layout.lines.mapNotNull { row ->
+                val bounds = Rect(0f, row.top, measured.width.toFloat(), row.top + layout.lineHeight)
+                when (val line = row.line) {
+                    is MadaniLine.Heading -> PageReadingNode.Heading(line.surah, bounds)
+                    MadaniLine.Basmala -> PageReadingNode.Basmala(bounds)
+                    is MadaniLine.Text -> null
+                }
+            })
         }
         Canvas(
             Modifier.fillMaxSize()
@@ -261,15 +261,6 @@ internal fun MadaniPageBody(
                                 ?.let { showWord(it.word, placement[0]?.inWindow(it.bounds) ?: it.bounds) }
                         }
                     )
-                }
-                .semantics {
-                    contentDescription = ayat.joinToString(" ") { quran.verses.getValue(it.surah)[it.ayah - 1].text }
-                    customActions = ayat.zip(selectionLabels).map { (key, label) ->
-                        CustomAccessibilityAction(label) {
-                            nextAyah(key)
-                            true
-                        }
-                    }
                 }
         ) {
             // Keep the selection cue in the margin opposite the hizb markers.
@@ -325,6 +316,10 @@ internal fun MadaniPageBody(
                 }
             }
         }
+        PageReadingOverlay(readingNodes, page, quran, selectedAyah, nextAyah, { word ->
+            val bounds = layout.lines.firstNotNullOf { row -> row.words.firstOrNull { it.word == word } }.bounds
+            showWord(word, placement[0]?.inWindow(bounds) ?: bounds)
+        }, Modifier.matchParentSize())
     }
 }
 
