@@ -97,6 +97,7 @@
     <string name="tajweed_toggle">تبديل ألوان التجويد</string>
     <string name="tajweed_open_legend">عرض دليل ألوان التجويد</string>
     <string name="tajweed_legend">دليل ألوان التجويد</string>
+    <string name="tajweed_example">مثال: %1$s</string>
     <string name="tajweed_legend_intro">يمتدّ الصوت «آ، أُو، إِي» بمقدار حركة لكلّ شرطة.</string>
     <string name="tajweed_madd_lazim">المدّ اللازم</string>
     <string name="tajweed_madd_lazim_hint">يُمدّ ستّ حركات.</string>
