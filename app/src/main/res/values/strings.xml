@@ -6,7 +6,11 @@
     <string name="surahs">السور</string>
     <string name="juz_tab">الأجزاء</string>
     <string name="bookmarks">العلامات</string>
-    <string name="bookmarks_empty">ستظهر الآيات المحفوظة هنا.</string>
+    <string name="bookmarks_empty">لا توجد آيات محفوظة بعد</string>
+    <string name="bookmarks_empty_hint">المس أي آية في المصحف، ثم المس رمز العلامة لحفظها هنا.</string>
+    <string name="remove_bookmark_of">إزالة علامة %1$s</string>
+    <string name="bookmark_removed">أُزيلت علامة %1$s</string>
+    <string name="undo">تراجع</string>
     <string name="juz_number">الجزء %1$s</string>
     <string name="page_number">الصفحة %1$s</string>
     <string name="last_page">آخر موضع: الصفحة %1$s</string>
