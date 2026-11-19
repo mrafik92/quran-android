@@ -9,6 +9,8 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -96,7 +98,8 @@ fun MushafReader(
     onAyah: (VerseKey) -> Unit,
     onSurahIndex: (Int) -> Unit,
     zoom: Float?,
-    onZoom: (Float) -> Unit
+    onZoom: (Float) -> Unit,
+    overlay: @Composable BoxScope.() -> Unit = {}
 ) {
     val pager = rememberPagerState(initialPage = initialPage) { quran.pages.size }
     val scope = rememberCoroutineScope()
@@ -120,7 +123,7 @@ fun MushafReader(
         }
     }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        Column(Modifier.fillMaxSize().background(MushafPaper)) {
+        Box(Modifier.fillMaxSize().background(MushafPaper)) {
             val zoomBy by rememberUpdatedState(onZoom)
             // In large-text mode, two fingers resize the text. The gesture is taken before the pager and the
             // page scroll see it, so one-finger swipes and scrolling keep working.
@@ -139,7 +142,7 @@ fun MushafReader(
             }
             HorizontalPager(
                 state = pager,
-                modifier = Modifier.weight(1f).then(pinch),
+                modifier = Modifier.fillMaxSize().then(pinch),
                 verticalAlignment = Alignment.Top
             ) { index ->
                 // Pages turn by swiping. The page number in each page's heading opens Go to page.
@@ -147,6 +150,7 @@ fun MushafReader(
                     showPagePicker = true
                 }
             }
+            overlay()
         }
     }
     if (showPagePicker) {

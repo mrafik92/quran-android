@@ -55,6 +55,9 @@ internal data class MadaniPage(val lines: List<MadaniLine>, val font: Typeface, 
         // QCF V4 page fonts draw the same V2 glyph codes with the Complex's tajweed colors (COLR/CPAL).
         fun hasTajweed(assets: AssetManager) = exists(assets, "$BASE/tajweed/p1.ttf")
 
+        /** Whether the local page layout is present, so words can be long-pressed for their meaning. */
+        fun hasPages(assets: AssetManager) = exists(assets, "$BASE/page-001.json")
+
         private fun exists(assets: AssetManager, path: String) = try {
             assets.open(path).close()
             true

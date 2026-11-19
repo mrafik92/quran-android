@@ -190,11 +190,12 @@ class MainActivity : ComponentActivity() {
 
     /** Switches between the light and dark page. The moon offers dark, the sun offers light. */
     @Composable
-    private fun ThemeToggle(tint: Color) {
+    private fun ThemeToggle(tint: Color, onToggled: (Boolean) -> Unit = {}) {
         IconButton(onClick = {
             darkTheme = !darkTheme
             preferences.edit().putBoolean("darkTheme", darkTheme).apply()
             applyWindowTheme()
+            onToggled(darkTheme)
         }) {
             Icon(
                 if (darkTheme) PlayerIcons.Sun else PlayerIcons.Moon,
@@ -316,6 +317,7 @@ class MainActivity : ComponentActivity() {
             preferences.edit().putFloat("zoom", zoom).apply()
         }
         var showSources by rememberSaveable { mutableStateOf(false) }
+        val notices = rememberReaderNotices(preferences)
         var reciter by rememberSaveable { mutableStateOf(Reciter.ALAFASY) }
         var studyOptions by remember {
             mutableStateOf(StudyOptions(
@@ -362,6 +364,7 @@ class MainActivity : ComponentActivity() {
         // Tapping the surah name on a page returns to the surah list, scrolled to that surah.
         var revealSurah by rememberSaveable { mutableIntStateOf(preferences.getInt("surah", 0)) }
         fun openSurahIndex(number: Int) {
+            notices.learned(ReaderHint.SurahName)
             repeatSurah = 0
             study = false
             tab = 0
@@ -431,20 +434,34 @@ class MainActivity : ComponentActivity() {
                         ReaderToggle(largeText, PlayerIcons.Zoom, stringResource(R.string.large_text)) {
                             largeText = it
                             preferences.edit().putBoolean("largeText", it).apply()
+                            // The first time, the pinch hint says more than the confirmation would.
+                            if (!it || ReaderHint.Pinch in notices.dismissed) {
+                                notices.confirm(getString(if (it) R.string.large_text_on else R.string.large_text_off))
+                            }
                         }
                         if (hasTajweed) {
-                            TajweedToggle(showTajweed) {
+                            TajweedToggle(showTajweed, onLegend = { notices.learned(ReaderHint.TajweedKey) }) {
                                 showTajweed = it
                                 preferences.edit().putBoolean("tajweed", it).apply()
+                                if (it) {
+                                    notices.confirm(getString(R.string.tajweed_on), getString(R.string.tajweed_legend_short)) {
+                                        notices.showLegend = true
+                                    }
+                                } else {
+                                    notices.confirm(getString(R.string.tajweed_off))
+                                }
                             }
                         }
                         if (hasPassages) {
                             ReaderToggle(showPassages, PlayerIcons.Passages, stringResource(R.string.passages)) {
                                 showPassages = it
                                 preferences.edit().putBoolean("thematicShading", it).apply()
+                                notices.confirm(getString(if (it) R.string.passages_on else R.string.passages_off))
                             }
                         }
-                        ThemeToggle(MushafGold)
+                        ThemeToggle(MushafGold) {
+                            notices.confirm(getString(if (it) R.string.dark_theme_on else R.string.light_theme_on))
+                        }
                         IconButton(onClick = {
                             searchReturn = VerseKey(chapter, startAyah).toString()
                             searchReturnHighlight = showAyahHighlight
@@ -652,8 +669,11 @@ class MainActivity : ComponentActivity() {
                         onAyah = ::selectAyah,
                         onSurahIndex = ::openSurahIndex,
                         zoom = if (largeText) zoom else null,
-                        onZoom = { change -> zoom = (zoom * change).coerceIn(MinZoom, MaxZoom) }
-                    ) }
+                        onZoom = { change ->
+                            zoom = (zoom * change).coerceIn(MinZoom, MaxZoom)
+                            notices.learned(ReaderHint.Pinch, pageIndex)
+                        }
+                    ) { ReaderMessages(notices, pageIndex, largeText, content.hasTajweed) } }
                     else -> key(surah.number, startAyah) {
                         val verses = content.verses.getValue(surah.number)
                         Reader(
