@@ -26,10 +26,6 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -384,20 +380,9 @@ class MainActivity : ComponentActivity() {
                                 preferences.edit().putBoolean("largeText", it).apply()
                             }
                             if (content?.hasTajweed == true) {
-                                ReaderToggle(showTajweed, onChange = {
+                                TajweedToggle(showTajweed) {
                                     showTajweed = it
                                     preferences.edit().putBoolean("tajweed", it).apply()
-                                }) {
-                                    // تج in two tajweed colors while on, plain gold while off.
-                                    Text(
-                                        buildAnnotatedString {
-                                            withStyle(SpanStyle(color = if (showTajweed) Color(0xFFD03A2B) else MushafGold)) { append("ت") }
-                                            withStyle(SpanStyle(color = if (showTajweed) Color(0xFF2E9E44) else MushafGold)) { append("ج") }
-                                        },
-                                        Modifier.semantics { contentDescription = "التجويد · Tajweed colors" },
-                                        fontSize = 19.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
                                 }
                             }
                             if (content?.shadedPassages != null) {
