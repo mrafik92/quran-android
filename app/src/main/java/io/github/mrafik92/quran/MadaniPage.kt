@@ -16,9 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -229,6 +227,10 @@ internal fun MadaniPageBody(
     }
     Box(modifier.onSizeChanged { measured = it }) {
         val layout = geometry ?: return@Box
+        val bands = remember(layout, measured.width) {
+            fullWidthHighlightBands(layout.selections, measured.width.toFloat())
+        }
+        val highlight = rememberAyahHighlight(bands, selectedAyah)
         Canvas(
             Modifier.fillMaxSize()
                 .pointerInput(layout) {
@@ -251,18 +253,7 @@ internal fun MadaniPageBody(
                     }
                 }
         ) {
-            layout.selections.forEach { area ->
-                val color = when (area.key) {
-                    selectedAyah -> palette.selection
-                    in shadedPassages -> palette.passage
-                    else -> return@forEach
-                }
-                drawRect(
-                    color,
-                    Offset(area.bounds.left, area.bounds.top),
-                    Size(area.bounds.width, area.bounds.height)
-                )
-            }
+            drawMushafHighlights(bands, highlight.value, shadedPassages, palette)
             val paint = layout.paint
             val decoration = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = amiri

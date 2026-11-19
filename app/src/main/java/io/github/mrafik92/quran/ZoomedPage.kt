@@ -14,9 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -71,6 +69,8 @@ internal fun ZoomedMadaniPage(
         val width = with(density) { maxWidth.toPx() }
         val viewport = with(density) { maxHeight.toPx() }
         val layout = remember(page, width, zoom) { layoutZoomed(page, width, zoom) }
+        val bands = remember(layout, width) { fullWidthHighlightBands(layout.selections, width) }
+        val highlight = rememberAyahHighlight(bands, selectedAyah)
         // Keep the whole selected or reciting ayah in view, every line of it, with a line of room around it.
         LaunchedEffect(selectedAyah, layout) {
             val areas = layout.selections.filter { it.key == selectedAyah }
@@ -101,14 +101,7 @@ internal fun ZoomedMadaniPage(
                         .joinToString(" ") { quran.verses.getValue(it.surah)[it.ayah - 1].text }
                 }
         ) {
-            layout.selections.forEach { area ->
-                val color = when (area.key) {
-                    selectedAyah -> palette.selection
-                    in shadedPassages -> palette.passage
-                    else -> return@forEach
-                }
-                drawRect(color, Offset(area.bounds.left, area.bounds.top), Size(area.bounds.width, area.bounds.height))
-            }
+            drawMushafHighlights(bands, highlight.value, shadedPassages, palette)
             val paint = layout.paint
             val decoration = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = amiri
