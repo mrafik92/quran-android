@@ -19,7 +19,7 @@
     <string name="surah_ayah">%1$s، الآية %2$s</string>
     <string name="meccan">مكية</string>
     <string name="medinan">مدنية</string>
-    <string name="back_to_page">المصحف</string>
+    <string name="back_to_page">العودة إلى المصحف</string>
     <string name="go_to_page">انتقال إلى صفحة</string>
     <string name="page_range">رقم الصفحة (من %1$s إلى %2$s)</string>
     <string name="open_page_picker">الصفحة %1$s، اضغط للانتقال إلى صفحة أخرى</string>

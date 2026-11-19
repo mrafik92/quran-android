@@ -40,6 +40,22 @@ internal object PlayerIcons {
         PathFillType.EvenOdd
     )
 
+    /** Rounded arrow_back. It mirrors in RTL, so it points right toward where the reader came from. */
+    val Back: ImageVector = material(
+        "Back",
+        "M19,11H7.83l4.88,-4.88c0.39,-0.39 0.39,-1.03 0,-1.42 -0.39,-0.39 -1.02,-0.39 -1.41,0l-6.59,6.59" +
+            "c-0.39,0.39 -0.39,1.02 0,1.41l6.59,6.59c0.39,0.39 1.02,0.39 1.41,0 0.39,-0.39 0.39,-1.02 0,-1.41L7.83,13H19" +
+            "c0.55,0 1,-0.45 1,-1s-0.45,-1 -1,-1z",
+        autoMirror = true
+    )
+    /** Material translate, for the translation choice. */
+    val Translate: ImageVector = material(
+        "Translate",
+        "M12.87,15.07l-2.54,-2.51 0.03,-0.03c1.74,-1.94 2.98,-4.17 3.71,-6.53H17V4h-7V2H8v2H1v1.99h11.17" +
+            "C11.5,7.92 10.44,9.75 9,11.35 8.07,10.32 7.3,9.19 6.69,8h-2c0.73,1.63 1.73,3.17 2.98,4.56l-5.09,5.02L4,19" +
+            "l5,-5 3.11,3.11 0.76,-2.04zM18.5,10h-2L12,22h2l1.12,-3h4.75L21,22h2l-4.5,-12zM15.88,17l1.62,-4.32L19.12,17h-3.24z"
+    )
+
     val Check: ImageVector = material("Check", "M9,16.2L4.8,12l-1.4,1.4L9,19 21,7l-1.4,-1.4z")
     val ExpandMore: ImageVector = material("ExpandMore", "M16.6,8.6L12,13.2 7.4,8.6 6,10l6,6 6,-6z")
 
@@ -100,8 +116,13 @@ internal object PlayerIcons {
         moveTo(3f, 14.5f); lineTo(21f, 14.5f); lineTo(21f, 20f); lineTo(3f, 20f); close()
     }
 
-    private fun material(name: String, pathData: String, fillType: PathFillType = PathFillType.NonZero) =
-        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
+    private fun material(
+        name: String,
+        pathData: String,
+        fillType: PathFillType = PathFillType.NonZero,
+        autoMirror: Boolean = false
+    ) =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f, autoMirror = autoMirror)
             .addPath(addPathNodes(pathData), fill = SolidColor(Color.Black), pathFillType = fillType)
             .build()
 
