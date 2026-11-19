@@ -9,10 +9,7 @@ class QuranSearchTest {
     // Unit tests run from the app module, so the bundled Tanzil text is a plain file here.
     private val verses: Map<Int, List<Verse>> = File("src/main/assets/quran-uthmani.txt").readLines()
         .filter { it.isNotEmpty() && it[0].isDigit() }
-        .map { line ->
-            val (surah, ayah, text) = line.split('|', limit = 3)
-            Verse(VerseKey(surah.toInt(), ayah.toInt()), text)
-        }
+        .map(Verse::fromTanzilLine)
         .groupBy { it.key.surah }
 
     private val surahs = (1..114).map { number ->
@@ -28,6 +25,12 @@ class QuranSearchTest {
         val results = search.search("الرحمن الرحيم")
         assertTrue(VerseKey(1, 1) in results.ayat.map { it.key })
         assertTrue(VerseKey(1, 3) in results.ayat.map { it.key })
+    }
+
+    @Test
+    fun basmalaSearchFindsOnlyAyatContainingThePhrase() {
+        val results = search.search("بسم الله الرحمن الرحيم")
+        assertEquals(listOf(VerseKey(1, 1), VerseKey(27, 30)), results.ayat.map { it.key })
     }
 
     @Test

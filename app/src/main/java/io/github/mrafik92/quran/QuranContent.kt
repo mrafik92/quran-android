@@ -11,6 +11,8 @@ import java.net.URI
 data class VerseKey(val surah: Int, val ayah: Int) {
     override fun toString() = "$surah:$ayah"
 
+    val hasStandaloneBasmala get() = ayah == 1 && surah != 1 && surah != 9
+
     companion object {
         fun parse(value: String): VerseKey? {
             val (surah, ayah) = value.split(':').takeIf { it.size == 2 } ?: return null
@@ -19,7 +21,19 @@ data class VerseKey(val surah: Int, val ayah: Int) {
     }
 }
 
-data class Verse(val key: VerseKey, val text: String)
+private val TanzilBasmalaPrefix = Regex("^بّ?ِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ ")
+
+data class Verse(val key: VerseKey, val text: String) {
+    companion object {
+        internal fun fromTanzilLine(line: String): Verse {
+            val (surah, ayah, sourceText) = line.split('|', limit = 3)
+            val key = VerseKey(surah.toInt(), ayah.toInt())
+            // Tanzil prepends the opening basmala to ayah 1, with a shadda on the first letter in two surahs.
+            val text = if (key.hasStandaloneBasmala) sourceText.replaceFirst(TanzilBasmalaPrefix, "") else sourceText
+            return Verse(key, text)
+        }
+    }
+}
 data class Surah(val number: Int, val name: String, val arabic: String, val count: Int, val revelation: String = "")
 data class Quran(
     val surahs: List<Surah>,
@@ -82,10 +96,9 @@ data class Quran(
                 }
             }
             val verses = assets.open("quran-uthmani.txt").bufferedReader().useLines { lines ->
-                lines.filter { it.firstOrNull()?.isDigit() == true }.map { line ->
-                    val (surah, ayah, text) = line.split('|', limit = 3)
-                    Verse(VerseKey(surah.toInt(), ayah.toInt()), text)
-                }.groupBy { it.key.surah }
+                lines.filter { it.firstOrNull()?.isDigit() == true }
+                    .map(Verse::fromTanzilLine)
+                    .groupBy { it.key.surah }
             }
             check(chapters.size == 114 && juzStarts.size == 30 && quarters.size == 240)
             check(chapters.all { surah ->
