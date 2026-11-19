@@ -57,6 +57,7 @@ internal fun ZoomedMadaniPage(
     shadedPassages: Set<VerseKey>,
     zoom: Float,
     onAyah: (VerseKey) -> Unit,
+    onWord: (MadaniWord) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -64,6 +65,7 @@ internal fun ZoomedMadaniPage(
     val palette = LocalMushafPalette.current
     val amiri = remember(context) { ResourcesCompat.getFont(context, R.font.amiri_quran) }
     val selectAyah by rememberUpdatedState(onAyah)
+    val showWord by rememberUpdatedState(onWord)
     val scroll = rememberScrollState()
     BoxWithConstraints(modifier) {
         val width = with(density) { maxWidth.toPx() }
@@ -91,9 +93,16 @@ internal fun ZoomedMadaniPage(
                 .verticalScroll(scroll)
                 .height(with(density) { layout.height.toDp() })
                 .pointerInput(layout) {
-                    detectTapGestures { point ->
-                        layout.selections.firstOrNull { it.bounds.contains(point) }?.let { selectAyah(it.key) }
-                    }
+                    detectTapGestures(
+                        onTap = { point ->
+                            layout.selections.firstOrNull { it.bounds.contains(point) }?.let { selectAyah(it.key) }
+                        },
+                        onLongPress = { point ->
+                            layout.rows.asSequence().filterIsInstance<ZoomRow.Words>().flatMap { it.words.asSequence() }
+                                .firstOrNull { !it.word.marker && it.bounds.contains(point) }
+                                ?.let { showWord(it.word) }
+                        }
+                    )
                 }
                 .semantics {
                     contentDescription = page.lines.filterIsInstance<MadaniLine.Text>()

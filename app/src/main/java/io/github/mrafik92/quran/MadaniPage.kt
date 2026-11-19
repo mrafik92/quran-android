@@ -212,11 +212,13 @@ internal fun MadaniPageBody(
     quarterStarts: Set<VerseKey>,
     outerMarginRight: Boolean,
     onAyah: (VerseKey) -> Unit,
+    onWord: (MadaniWord) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var measured by remember { mutableStateOf(IntSize.Zero) }
     val context = LocalContext.current
     val nextAyah by rememberUpdatedState(onAyah)
+    val showWord by rememberUpdatedState(onWord)
     val palette = LocalMushafPalette.current
     val amiri = remember(context) { ResourcesCompat.getFont(context, R.font.amiri_quran) }
     val geometry = remember(page, measured) {
@@ -239,7 +241,9 @@ internal fun MadaniPageBody(
                             layout.selections.firstOrNull { it.bounds.contains(point) }?.let { nextAyah(it.key) }
                         },
                         onLongPress = { point ->
-                            layout.selections.firstOrNull { it.bounds.contains(point) }?.let { nextAyah(it.key) }
+                            layout.lines.asSequence().flatMap { it.words.asSequence() }
+                                .firstOrNull { !it.word.marker && it.bounds.contains(point) }
+                                ?.let { showWord(it.word) }
                         }
                     )
                 }

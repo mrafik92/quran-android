@@ -24,6 +24,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -129,7 +131,11 @@ private fun AyahPage(
                 }.takeIf { it.isNotEmpty() }
             }
             if (words != null) {
-                MadaniAyah(words, onAyah = { selectAyah(key) })
+                var pressedWord by remember(key) { mutableStateOf<MadaniWord?>(null) }
+                MadaniAyah(words, onAyah = { selectAyah(key) }, onWord = { pressedWord = it })
+                pressedWord?.let { word ->
+                    WordMeaningDialog(word, quran.surahs[word.key.surah - 1]) { pressedWord = null }
+                }
             } else if (first == null) {
                 Text(
                     "${verse.text} ﴿${arabicNumber(key.ayah)}﴾",
@@ -150,9 +156,11 @@ private data class PlacedRun(val word: MadaniWord, val paint: Paint, val x: Floa
 @Composable
 private fun MadaniAyah(
     words: List<Pair<MadaniWord, MadaniPage>>,
-    onAyah: () -> Unit
+    onAyah: () -> Unit,
+    onWord: (MadaniWord) -> Unit
 ) {
     val selectAyah by rememberUpdatedState(onAyah)
+    val showWord by rememberUpdatedState(onWord)
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val width = with(density) { maxWidth.toPx() }
@@ -168,7 +176,15 @@ private fun MadaniAyah(
                 .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .height(with(density) { layout.height.toDp() })
                 .pointerInput(layout) {
-                    detectTapGestures(onTap = { selectAyah() })
+                    detectTapGestures(
+                        onTap = { selectAyah() },
+                        onLongPress = { point ->
+                            val line = (point.y / layout.lineHeight).toInt()
+                            layout.runs.firstOrNull {
+                                it.line == line && !it.word.marker && point.x >= it.x && point.x < it.x + it.width
+                            }?.let { showWord(it.word) }
+                        }
+                    )
                 }
         ) {
             drawAyah(layout)
