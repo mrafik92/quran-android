@@ -24,6 +24,21 @@ internal fun arabicDigits(text: String): String = buildString(text.length) {
     }
 }
 
+/** Keeps the Western (0–9), Arabic-Indic (٠–٩) and Eastern Arabic-Indic (۰–۹) digits in [text] as Western digits. */
+internal fun westernDigits(text: String): String = buildString(text.length) {
+    text.forEach { character ->
+        when (character) {
+            in '0'..'9' -> append(character)
+            in '٠'..'٩' -> append('0' + (character - '٠'))
+            in '۰'..'۹' -> append('0' + (character - '۰'))
+        }
+    }
+}
+
+/** Reads a typed page number in any of the accepted digit sets, or null when it isn't a page from 1 to [pageCount]. */
+internal fun pageNumberOrNull(text: String, pageCount: Int): Int? =
+    westernDigits(text).takeIf { it.length == text.trim().length }?.toIntOrNull()?.takeIf { it in 1..pageCount }
+
 /** Names the hizb division that starts at [key], as printed in the Madani mushaf margin. */
 @Composable
 internal fun Quran.quarterLabel(key: VerseKey): String? {
