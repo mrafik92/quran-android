@@ -1,5 +1,6 @@
 package io.github.mrafik92.quran
 
+import android.content.Intent
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
@@ -44,6 +45,15 @@ class RecitationService : MediaSessionService() {
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
+
+    // Swiping the app away from Recents ends recitation instead of leaving it playing in the background.
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        session.player.run {
+            stop()
+            clearMediaItems()
+        }
+        stopSelf()
+    }
 
     override fun onDestroy() {
         session.player.release()

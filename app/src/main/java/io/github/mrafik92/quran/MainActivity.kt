@@ -180,6 +180,12 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        // Leaving the app with Back ends recitation too. Locking the screen or going Home does not
+        // finish the activity, so playback and the lock-screen controls continue there.
+        if (isFinishing) controller?.run {
+            stop()
+            clearMediaItems()
+        }
         MediaController.releaseFuture(controllerFuture)
         super.onDestroy()
     }
