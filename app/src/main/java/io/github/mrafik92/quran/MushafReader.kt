@@ -209,6 +209,17 @@ private fun MushafPage(
     ) {
         PageHeading(quran.surahs[first.surah - 1].arabic, juz, index + 1, quarter, onPagePicker) { onSurahIndex(first.surah) }
         sections.forEach { (surah, entries) ->
+            val fontSize = 26.sp * (zoom ?: 1f)
+            val verseStyle = TextStyle(
+                color = MushafInk,
+                fontFamily = PageFont,
+                fontSize = fontSize,
+                // Amiri Quran stacks marks well above and below the letters.
+                lineHeight = fontSize * 1.9f,
+                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+                textAlign = TextAlign.Justify,
+                textDirection = TextDirection.Rtl
+            )
             if (entries.first().key.ayah == 1) {
                 Text(
                     quran.surahs[surah - 1].arabic,
@@ -220,6 +231,13 @@ private fun MushafPage(
                     fontSize = 24.sp
                 )
             }
+            if (entries.first().key.hasStandaloneBasmala) {
+                Text(
+                    quran.verses.getValue(1).first().text,
+                    Modifier.fillMaxWidth(),
+                    style = verseStyle.copy(textAlign = TextAlign.Center)
+                )
+            }
             val palette = LocalMushafPalette.current
             val section = remember(entries, quarterStarts, palette) {
                 fallbackSection(entries, quarterStarts, palette) { selectAyah(it) }
@@ -227,7 +245,6 @@ private fun MushafPage(
             var layout by remember(section) { mutableStateOf<TextLayoutResult?>(null) }
             val bands = remember(layout) { layout?.let { fallbackHighlightBands(section.ayat, it) }.orEmpty() }
             val highlight = rememberAyahHighlight(bands, selectedAyah)
-            val fontSize = 26.sp * (zoom ?: 1f)
             Text(
                 section.text,
                 Modifier.fillMaxWidth().padding(bottom = 12.dp)
@@ -235,16 +252,7 @@ private fun MushafPage(
                     // covers the marks of the line above or below it.
                     .drawBehind { drawMushafHighlights(bands, highlight.value, shadedPassages, palette) },
                 onTextLayout = { layout = it },
-                style = TextStyle(
-                    color = MushafInk,
-                    fontFamily = PageFont,
-                    fontSize = fontSize,
-                    // Amiri Quran stacks marks well above and below the letters, so give each line room for them.
-                    lineHeight = fontSize * 1.9f,
-                    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-                    textAlign = TextAlign.Justify,
-                    textDirection = TextDirection.Rtl
-                )
+                style = verseStyle
             )
         }
     }
