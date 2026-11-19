@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -43,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,6 +56,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.core.content.res.ResourcesCompat
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
@@ -80,6 +87,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
+
+/** Side padding of a Madani page. The outer side also holds the hizb marks. */
+internal val MushafPagePadding = 12.dp
 
 private val PauseMarkSpace = Regex(" (?=[\u06D6-\u06DC])")
 private val ArabicPageDigits = VisualTransformation { text ->
@@ -232,7 +242,7 @@ private fun MushafPage(
     if (madani != null) {
         var pressedWord by remember(madani) { mutableStateOf<PressedWord?>(null) }
         val showWord = { word: MadaniWord, anchor: Rect -> pressedWord = PressedWord(word, madani.font, anchor) }
-        Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+        Column(Modifier.fillMaxSize().padding(horizontal = MushafPagePadding)) {
             PageHeading(quran.surahs[first.surah - 1].arabic, juz, index + 1, quarter, onPagePicker) { onSurahIndex(first.surah) }
             if (zoom != null) {
                 ZoomedMadaniPage(
@@ -270,15 +280,25 @@ private fun MushafPage(
                 textAlign = TextAlign.Justify,
                 textDirection = TextDirection.Rtl
             )
+            val palette = LocalMushafPalette.current
             if (entries.first().key.ayah == 1) {
+                var titleWidth by remember(surah) { mutableFloatStateOf(0f) }
+                val context = LocalContext.current
+                val amiri = remember(context) { ResourcesCompat.getFont(context, R.font.amiri_quran) }
                 Text(
-                    quran.surahs[surah - 1].arabic,
+                    stringResource(R.string.surah_title, quran.surahs[surah - 1].arabic),
                     Modifier.fillMaxWidth().padding(vertical = 6.dp)
-                        .border(1.dp, MushafGold, RoundedCornerShape(6.dp)).padding(vertical = 8.dp),
-                    color = MushafGold,
+                        .drawBehind {
+                            drawIntoCanvas {
+                                drawSurahFrame(it.nativeCanvas, 0f, 0f, size.width, size.height, titleWidth, amiri, palette)
+                            }
+                        }
+                        .padding(vertical = 4.dp),
+                    color = MushafInk,
                     textAlign = TextAlign.Center,
                     fontFamily = QuranCalligraphy,
-                    fontSize = 24.sp
+                    fontSize = 22.sp,
+                    onTextLayout = { titleWidth = it.getLineRight(0) - it.getLineLeft(0) }
                 )
             }
             if (entries.first().key.hasStandaloneBasmala) {
@@ -288,7 +308,6 @@ private fun MushafPage(
                     style = verseStyle.copy(textAlign = TextAlign.Center)
                 )
             }
-            val palette = LocalMushafPalette.current
             val section = remember(entries, quarterStarts, palette) {
                 fallbackSection(entries, quarterStarts, palette) { selectAyah(it) }
             }
@@ -390,15 +409,21 @@ private fun PageHeading(
         }
         if (quarter != null) {
             // The page and surah are navigation controls. Give the hizb label only the space they leave.
-            Text(
-                "۞ $quarter",
+            Row(
                 Modifier.weight(1f).padding(horizontal = 4.dp),
-                color = MushafGold,
-                fontSize = 15.sp,
-                textAlign = TextAlign.Center,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+                horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HizbMarkIcon(Modifier.size(with(LocalDensity.current) { 14.sp.toDp() }))
+                Text(
+                    quarter,
+                    Modifier.weight(1f, fill = false),
+                    color = MushafGold,
+                    fontSize = 15.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
         Text(
             surah,

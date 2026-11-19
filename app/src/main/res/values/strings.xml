@@ -17,6 +17,8 @@
     <string name="ayah_number">الآية %1$s</string>
     <string name="ayah_count">عدد الآيات: %1$s</string>
     <string name="surah_ayah">%1$s، الآية %2$s</string>
+    <!-- The title in a surah's heading frame on the mushaf page. -->
+    <string name="surah_title">سورة %1$s</string>
     <string name="meccan">مكية</string>
     <string name="medinan">مدنية</string>
     <string name="back_to_page">العودة إلى المصحف</string>

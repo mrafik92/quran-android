@@ -146,6 +146,8 @@ private data class PageGeometry(
     val lines: List<LinePosition>,
     val selections: List<SelectionArea>,
     val lineHeight: Float,
+    /** Blank space kept inside each side of the canvas beside full lines. */
+    val edge: Float,
     val paint: Paint
 )
 
@@ -203,7 +205,7 @@ private fun layoutPage(page: MadaniPage, size: IntSize): PageGeometry {
         }
         LinePosition(line, top, words, scale)
     }
-    return PageGeometry(lines, selections, lineHeight, paint)
+    return PageGeometry(lines, selections, lineHeight, edge, paint)
 }
 
 @Composable
@@ -239,6 +241,9 @@ internal fun MadaniPageBody(
             fullWidthHighlightBands(layout.selections, measured.width.toFloat())
         }
         val highlight = rememberAyahHighlight(bands, selectedAyah)
+        val surahTitles = page.lines.filterIsInstance<MadaniLine.Heading>().associate { heading ->
+            heading.surah to stringResource(R.string.surah_title, quran.surahs[heading.surah - 1].arabic)
+        }
         val selectionLabels = ayat.map { key ->
             stringResource(R.string.select_ayah, arabicNumber(key.ayah), quran.surahs[key.surah - 1].arabic)
         }
@@ -278,21 +283,21 @@ internal fun MadaniPageBody(
                     drawPressedWord(placed.x, row.top, placed.x + width, row.top + layout.lineHeight, palette)
                 }
             }
-            val decoration = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = amiri
-                textAlign = Paint.Align.CENTER
-                textSize = layout.lineHeight * 0.49f
-                color = palette.gold.toArgb()
-            }
             drawIntoCanvas { canvas ->
-                // Mark each hizb quarter in the outer margin beside the line where its ayah begins.
-                val ornament = Paint(decoration).apply { textSize = 15.dp.toPx() }
-                val marginX = if (outerMarginRight) size.width + 6.dp.toPx() else -6.dp.toPx()
+                // Mark each hizb quarter in the outer margin beside the line where its ayah begins, centered in
+                // the gap between the line's end and the screen edge.
+                val gap = MushafPagePadding.toPx() + layout.edge
+                val offset = (MushafPagePadding.toPx() - layout.edge) / 2
+                val marginX = if (outerMarginRight) size.width + offset else -offset
+                val markSize = min(12.dp.toPx(), gap - 4.dp.toPx())
                 layout.lines.flatMap { row -> row.words.map { row to it.word.key } }
                     .distinctBy { it.second }
                     .filter { it.second in quarterStarts }
                     .forEach { (row, _) ->
-                        drawInkCentered(canvas.nativeCanvas, "۞", marginX, row.top + layout.lineHeight / 2, ornament)
+                        drawHizbMark(
+                            canvas.nativeCanvas, marginX, row.top + layout.lineHeight / 2, markSize, amiri,
+                            palette.gold.toArgb()
+                        )
                     }
                 layout.lines.forEach { row ->
                     val center = row.top + layout.lineHeight / 2
@@ -308,11 +313,13 @@ internal fun MadaniPageBody(
                             }
                         }
                         // Amiri's line metrics are far taller than these short lines, so center the drawn letters instead.
-                        is MadaniLine.Heading -> drawInkCentered(
-                            canvas.nativeCanvas, quran.surahs[line.surah - 1].arabic, size.width / 2, center, decoration
+                        is MadaniLine.Heading -> drawSurahHeading(
+                            canvas.nativeCanvas, surahTitles.getValue(line.surah), layout.edge, size.width - layout.edge,
+                            center, layout.lineHeight, paint.textSize, amiri, palette
                         )
-                        MadaniLine.Basmala -> drawInkCentered(
-                            canvas.nativeCanvas, quran.verses.getValue(1).first().text, size.width / 2, center, decoration
+                        MadaniLine.Basmala -> drawBasmala(
+                            canvas.nativeCanvas, quran.verses.getValue(1).first().text, size.width / 2, center,
+                            layout.lineHeight, paint.textSize, size.width - layout.edge * 2, amiri, palette
                         )
                     }
                 }

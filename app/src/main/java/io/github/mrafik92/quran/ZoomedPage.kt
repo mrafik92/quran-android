@@ -23,6 +23,7 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.core.content.res.ResourcesCompat
@@ -77,6 +78,9 @@ internal fun ZoomedMadaniPage(
         val layout = remember(page, width, zoom) { layoutZoomed(page, width, zoom) }
         val bands = remember(layout, width) { fullWidthHighlightBands(layout.selections, width) }
         val highlight = rememberAyahHighlight(bands, selectedAyah)
+        val surahTitles = page.lines.filterIsInstance<MadaniLine.Heading>().associate { heading ->
+            heading.surah to stringResource(R.string.surah_title, quran.surahs[heading.surah - 1].arabic)
+        }
         // Keep the whole selected or reciting ayah in view, every line of it, with a line of room around it.
         LaunchedEffect(selectedAyah, layout) {
             val areas = layout.selections.filter { it.key == selectedAyah }
@@ -125,12 +129,6 @@ internal fun ZoomedMadaniPage(
                     drawPressedWord(placed.x, row.top, placed.x + width, row.top + layout.lineHeight, palette)
                 }
             }
-            val decoration = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = amiri
-                textAlign = Paint.Align.CENTER
-                textSize = layout.lineHeight * 0.45f
-                color = palette.gold.toArgb()
-            }
             drawIntoCanvas { canvas ->
                 layout.rows.forEach { row ->
                     val center = row.top + layout.lineHeight / 2
@@ -142,11 +140,13 @@ internal fun ZoomedMadaniPage(
                                 canvas.nativeCanvas.drawText(placed.word.glyphs, placed.x, baseline, paint)
                             }
                         }
-                        is ZoomRow.Heading -> drawInkCentered(
-                            canvas.nativeCanvas, quran.surahs[row.surah - 1].arabic, size.width / 2, center, decoration
+                        is ZoomRow.Heading -> drawSurahHeading(
+                            canvas.nativeCanvas, surahTitles.getValue(row.surah), 0f, size.width,
+                            center, layout.lineHeight, paint.textSize, amiri, palette
                         )
-                        is ZoomRow.Basmala -> drawInkCentered(
-                            canvas.nativeCanvas, quran.verses.getValue(1).first().text, size.width / 2, center, decoration
+                        is ZoomRow.Basmala -> drawBasmala(
+                            canvas.nativeCanvas, quran.verses.getValue(1).first().text, size.width / 2, center,
+                            layout.lineHeight, paint.textSize, size.width, amiri, palette
                         )
                     }
                 }
