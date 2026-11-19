@@ -22,6 +22,8 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -212,11 +214,14 @@ internal fun MadaniPageBody(
     shadedPassages: Set<VerseKey>,
     quarterStarts: Set<VerseKey>,
     outerMarginRight: Boolean,
+    pressedWord: MadaniWord?,
     onAyah: (VerseKey) -> Unit,
-    onWord: (MadaniWord) -> Unit,
+    onWord: (MadaniWord, Rect) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var measured by remember { mutableStateOf(IntSize.Zero) }
+    // Read only when a word is pressed, to give the card the word's place in the window.
+    val placement = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val context = LocalContext.current
     val nextAyah by rememberUpdatedState(onAyah)
     val showWord by rememberUpdatedState(onWord)
@@ -239,6 +244,7 @@ internal fun MadaniPageBody(
         }
         Canvas(
             Modifier.fillMaxSize()
+                .onGloballyPositioned { placement[0] = it }
                 .pointerInput(layout) {
                     detectTapGestures(
                         onTap = { point ->
@@ -247,7 +253,7 @@ internal fun MadaniPageBody(
                         onLongPress = { point ->
                             layout.lines.asSequence().flatMap { it.words.asSequence() }
                                 .firstOrNull { !it.word.marker && it.bounds.contains(point) }
-                                ?.let { showWord(it.word) }
+                                ?.let { showWord(it.word, placement[0]?.inWindow(it.bounds) ?: it.bounds) }
                         }
                     )
                 }
@@ -264,6 +270,14 @@ internal fun MadaniPageBody(
             // Keep the selection cue in the margin opposite the hizb markers.
             drawMushafHighlights(bands, highlight.value, shadedPassages, palette, cueOnRight = !outerMarginRight)
             val paint = layout.paint
+            if (pressedWord != null) {
+                layout.lines.firstNotNullOfOrNull { row ->
+                    row.words.firstOrNull { it.word == pressedWord }?.let { row to it }
+                }?.let { (row, placed) ->
+                    val width = paint.measureText(placed.word.glyphs) * row.scale
+                    drawPressedWord(placed.x, row.top, placed.x + width, row.top + layout.lineHeight, palette)
+                }
+            }
             val decoration = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = amiri
                 textAlign = Paint.Align.CENTER
@@ -306,6 +320,10 @@ internal fun MadaniPageBody(
         }
     }
 }
+
+/** [bounds] in this layout's coordinates, moved into the window's. */
+internal fun LayoutCoordinates.inWindow(bounds: Rect): Rect =
+    Rect(localToWindow(bounds.topLeft), localToWindow(bounds.bottomRight))
 
 internal fun drawInkCentered(canvas: android.graphics.Canvas, text: String, x: Float, centerY: Float, paint: Paint) {
     val bounds = android.graphics.Rect()

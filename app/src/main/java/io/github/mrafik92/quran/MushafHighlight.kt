@@ -130,3 +130,20 @@ internal fun DrawScope.drawMushafHighlights(
         )
     }
 }
+
+/**
+ * Marks the word whose meaning card is open with a soft rounded fill behind its glyphs, spanning [left] to
+ * [right] on the line from [top] to [bottom].
+ */
+internal fun DrawScope.drawPressedWord(left: Float, top: Float, right: Float, bottom: Float, palette: MushafPalette) {
+    val height = bottom - top
+    val padX = height * 0.08f
+    val inset = height * 0.05f
+    drawRoundRect(
+        palette.selectionCue,
+        Offset(left - padX, top + inset),
+        Size(right - left + padX * 2, height - inset * 2),
+        CornerRadius(height * 0.2f),
+        alpha = if (palette.dark) 0.22f else 0.16f
+    )
+}

@@ -113,7 +113,7 @@ private fun editionCredit(edition: Edition): String {
 }
 
 /** Material rounded "open in new", like the other app icons, mirrored in right-to-left layouts. */
-private val OpenInNew: ImageVector = ImageVector.Builder("OpenInNew", 24.dp, 24.dp, 24f, 24f, autoMirror = true)
+internal val OpenInNew: ImageVector = ImageVector.Builder("OpenInNew", 24.dp, 24.dp, 24f, 24f, autoMirror = true)
     .addPath(
         addPathNodes(
             "M18,19H6c-0.55,0 -1,-0.45 -1,-1V6c0,-0.55 0.45,-1 1,-1h5c0.55,0 1,-0.45 1,-1s-0.45,-1 -1,-1H5" +

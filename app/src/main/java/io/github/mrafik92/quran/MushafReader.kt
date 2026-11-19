@@ -230,24 +230,26 @@ private fun MushafPage(
     val quarter = quarterStarts.mapNotNull { quran.quarterLabel(it) }.joinToString(ArabicSeparator).ifEmpty { null }
     val madani = rememberMadaniPage(index + 1, tajweed)
     if (madani != null) {
-        var pressedWord by remember(madani) { mutableStateOf<MadaniWord?>(null) }
+        var pressedWord by remember(madani) { mutableStateOf<PressedWord?>(null) }
+        val showWord = { word: MadaniWord, anchor: Rect -> pressedWord = PressedWord(word, madani.font, anchor) }
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
             PageHeading(quran.surahs[first.surah - 1].arabic, juz, index + 1, quarter, onPagePicker) { onSurahIndex(first.surah) }
             if (zoom != null) {
                 ZoomedMadaniPage(
-                    madani, quran, selectedAyah, shadedPassages, zoom, onAyah, { pressedWord = it }, Modifier.weight(1f).fillMaxWidth()
+                    madani, quran, selectedAyah, shadedPassages, zoom, pressedWord?.word, onAyah, showWord,
+                    Modifier.weight(1f).fillMaxWidth()
                 )
             } else {
                 MadaniPageBody(
                     madani, quran, selectedAyah, shadedPassages, quarterStarts,
                     // The mushaf opens right to left, so odd pages sit on the right with their outer margin on the right.
                     outerMarginRight = index % 2 == 0,
-                    onAyah, { pressedWord = it }, Modifier.weight(1f).fillMaxWidth()
+                    pressedWord?.word, onAyah, showWord, Modifier.weight(1f).fillMaxWidth()
                 )
             }
         }
-        pressedWord?.let { word ->
-            WordMeaningDialog(word, quran.surahs[word.key.surah - 1]) { pressedWord = null }
+        pressedWord?.let { pressed ->
+            WordMeaningDialog(pressed, quran.surahs[pressed.word.key.surah - 1]) { pressedWord = null }
         }
         return
     }
