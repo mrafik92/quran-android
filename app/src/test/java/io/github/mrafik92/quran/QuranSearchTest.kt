@@ -13,9 +13,10 @@ class QuranSearchTest {
         .groupBy { it.key.surah }
 
     private val surahs = (1..114).map { number ->
+        // Tanzil's tname spellings for the surahs the tests search by name.
         val names = mapOf(1 to ("Al-Faatiha" to "الفاتحة"), 2 to ("Al-Baqara" to "البقرة"), 112 to ("Al-Ikhlaas" to "الإخلاص"))
-        val (english, arabic) = names[number] ?: ("Surah $number" to "سورة")
-        Surah(number, english, arabic, verses.getValue(number).size)
+        val (tanzil, arabic) = names[number] ?: ("Surah $number" to "سورة")
+        Surah(number, SurahTransliterations[number - 1], arabic, verses.getValue(number).size, tanzilName = tanzil)
     }
 
     private val search = QuranSearch(surahs, verses)
@@ -52,6 +53,25 @@ class QuranSearchTest {
         assertEquals(listOf(2), search.search("البقرة").surahs.map { it.number })
         assertEquals(listOf(112), search.search("الاخلاص").surahs.map { it.number })
         assertEquals(listOf(2), search.search("2").surahs.map { it.number })
+    }
+
+    @Test
+    fun surahsMatchDisplayAndTanzilSpellings() {
+        for (query in listOf("fatiha", "fatihah", "faatiha", "al fatihah")) {
+            assertEquals(query, listOf(1), search.search(query).surahs.map { it.number })
+        }
+        for (query in listOf("baqara", "baqarah")) assertEquals(query, listOf(2), search.search(query).surahs.map { it.number })
+        for (query in listOf("ikhlas", "ikhlaas")) assertEquals(query, listOf(112), search.search(query).surahs.map { it.number })
+    }
+
+    @Test
+    fun transliterationsCoverEverySurahInOneStyle() {
+        assertEquals(114, SurahTransliterations.size)
+        assertEquals(114, SurahTransliterations.toSet().size)
+        assertEquals("Al-Fatihah", SurahTransliterations[0])
+        assertEquals("Al-Baqarah", SurahTransliterations[1])
+        assertEquals("Al-Ikhlas", SurahTransliterations[111])
+        assertEquals("An-Nas", SurahTransliterations[113])
     }
 
     @Test
