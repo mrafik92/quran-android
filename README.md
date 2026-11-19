@@ -1,6 +1,6 @@
 # Quran Android
 
-Native Android reader for the Uthmani Quran. All 114 surahs, juz entry points, bookmarks and reading position work offline. With a connection, choose one of two English translations, open Arabic Al-Muyassar tafseer for an ayah, or stream a surah from a selected ayah with Mishary Alafasy or Mahmoud Khalil Al-Hussary.
+Native Android reader for the Uthmani Quran. All 114 surahs, 604 mushaf pages, juz entry points, bookmarks and reading position work offline. Swipe to turn pages, tap the page number to jump, and tap an ayah for immediate tafseer and playback controls. To loop a passage, choose Repeat from here on its first ayah, then tap the last ayah in the same surah. The loop continues until you tap the stop button. With a connection, choose one of two English translations, open Arabic Al-Muyassar tafseer for an ayah, or stream a surah from a selected ayah with Mishary Alafasy or Mahmoud Khalil Al-Hussary.
 
 ## Build and install
 
@@ -17,5 +17,7 @@ The debug APK is available as the `quran-debug` artifact of a successful [Androi
 ## Content sources
 
 - [Tanzil](https://tanzil.net/docs/Text_License) supplies the Uthmani text v1.1 and Quran navigation metadata. The bundled text retains Tanzil’s original copyright notice and is checked against its pinned digest.
+- The local layout preview uses [KFGQPC 1421H page layouts and QPC V2 calligraphy](https://qul.tarteel.ai/resources/mushaf-layout/10). See [AGENTS.md](AGENTS.md) for the local asset workflow.
+- [Amiri Quran](https://aliftype.com/amiri/english.html) provides the page typeface under the SIL Open Font License. The app bundles its license.
 - [QuranEnc](https://quranenc.com/en/home/api/) supplies English translations from the Rowwad Translation Center and Noor International Center and the Arabic At-Tafsir Al-Muyassar. Study requests use the QuranEnc API. Edition credits and links appear in the app.
 - [EveryAyah](https://everyayah.com/) serves both reciters over HTTPS. The app streams files on demand. The distribution review is tracked in GitHub Issues.

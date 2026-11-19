@@ -19,7 +19,7 @@ enum class Reciter(val label: String, private val directory: String) {
             .setUri("https://everyayah.com/data/$directory/$file.mp3")
             .setMediaMetadata(
                 MediaMetadata.Builder()
-                    .setTitle("${surah.name} · Ayah ${key.ayah}")
+                    .setTitle("${surah.arabic} · الآية ${arabicNumber(key.ayah)}")
                     .setArtist(label)
                     .build()
             )

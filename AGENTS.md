@@ -13,6 +13,63 @@
 - Branch from main, keep changes scoped to the issue, and put `Closes #N` in the PR body when it completes the work. Review accessibility, RTL, content accuracy, and failure handling as applicable. Attach device verification notes or screenshots for reader and playback changes.
 - CI runs on pushes to main and pull requests and stores a debug APK. To distribute an internal preview, run the release workflow against main with a new version tag after CI passes and the device smoke tests are complete. If no runner is available, check the Actions job annotation and link the blocker in the release ticket. A locally verified debug APK can be attached to a private draft release for review. Use separate signing credentials for production distribution and keep them outside git.
 
+## Local APK signing and Taildrop
+
+The direct-install release uses the `quran-release` alias in a PKCS#12 keystore. Keep the keystore and password file outside the repo, with owner-only permissions and a secure backup. Reuse the same key for updates to this package and increase `versionCode` for each distributed update. Android requires a matching signing key to update an installed app, so an existing debug install with the same package ID must be removed before installing this release. Uninstalling the debug app removes its local reading state.
+
+The Proton Pass **Personal** vault contains **Quran Android Release Signing Key** (alias and password) and **Quran Android Release Keystore Backup** (base64-encoded PKCS#12). To restore, decode the note's base64 block to `quran-release.keystore` and save the password as `quran-release.pass` in the local signing directory. Set both files to mode 600 and verify the signing certificate against the fingerprint below.
+
+### First-time key setup
+
+On the original signing machine the key already exists. When moving to a new machine, restore the existing key and password from backup. The following setup is only for a package that has never been signed for distribution.
+
+```sh
+signing_dir="$HOME/.local/share/quran-android/signing"
+(
+  set -eu
+  umask 077
+  mkdir -p "$signing_dir"
+  test ! -e "$signing_dir/quran-release.keystore"
+  test ! -e "$signing_dir/quran-release.pass"
+  openssl rand -hex 32 > "$signing_dir/quran-release.pass"
+  "$JAVA_HOME/bin/keytool" -genkeypair -storetype PKCS12 \
+    -keystore "$signing_dir/quran-release.keystore" \
+    -storepass:file "$signing_dir/quran-release.pass" \
+    -alias quran-release -keyalg RSA -keysize 3072 -validity 10000 \
+    -dname 'CN=Quran Android Release'
+)
+```
+
+### Build, verify, and send
+
+Set `JAVA_HOME` and `ANDROID_HOME` as described above. Set `version` to the app's `versionName` and check that the target is the intended Android device before sending. Only the signed APK goes to the recipient.
+
+```sh
+(
+  set -eu
+  python3 scripts/check_quran.py
+  ./gradlew :app:assembleRelease
+
+  version=0.1.0
+  signing_dir="$HOME/.local/share/quran-android/signing"
+  tools="$ANDROID_HOME/build-tools/35.0.0"
+  out=app/build/outputs/apk/release
+  signed="$out/quran-android-$version-release.apk"
+
+  "$tools/zipalign" -P 16 -f 4 "$out/app-release-unsigned.apk" "$out/app-release-aligned.apk"
+  "$tools/apksigner" sign --ks "$signing_dir/quran-release.keystore" \
+    --ks-key-alias quran-release --ks-pass "file:$signing_dir/quran-release.pass" \
+    --out "$signed" "$out/app-release-aligned.apk"
+  "$tools/zipalign" -c -P 16 4 "$signed"
+  "$tools/apksigner" verify --verbose --print-certs "$signed"
+  shasum -a 256 "$signed"
+)
+```
+
+The release certificate SHA-256 is `b12a323549cd1c1a584336b3c8ea46f04849335ea7e94fe2644e647312097f7c`. Compare this against the certificate digest printed by `apksigner verify` before sending updates.
+
+List receivers with `tailscale file cp --targets`, then send the verified APK with `tailscale file cp <signed-apk> <android-device>:`.
+
 ## Content and playback
 
 - Keep the Tanzil Uthmani file byte-for-byte with its original notice. On content updates, fetch from the primary provider, update the checksum after review, run the asset check, and spot-check surahs 1, 2, 9 and 114.
@@ -20,6 +77,18 @@
 - EveryAyah serves ayah audio over HTTPS. Verify usage rights before expanding distribution or adding downloads. Keep the ayah-to-file mapping keyed by surah and ayah. Check both reciters, first and last ayat, interruptions, and lock-screen controls on a device.
 - Keep bookmarks, reading position, playback and future practice references keyed on `VerseKey`. The [memorization epic](https://github.com/mrafik92/quran-android/issues/10) tracks passage selection, repeat loops, hide/reveal recall, and local review scheduling. Keep practice progress independent of bookmarks.
 
+## Local Madani page assets
+
+The local reader preview uses the [KFGQPC 1421H layout](https://qul.tarteel.ai/resources/mushaf-layout/10) and matching [QPC V2 page fonts](https://qul.tarteel.ai/resources/font/249). The page JSON came from the public KFGQPC mirror at revision `dad9cf67588ab66c914c155924d8a3699704a03d`. Keep the downloaded assets in the ignored `app/src/main/assets/madani-local/` directory for local evaluation. Confirm the applicable terms before including these assets in a distributed build.
+
+To reproduce the preview, copy the mirror's `data/pages/page-*.json` and the matching QUL version 3.2 TTFs (`p1.ttf` through `p604.ttf`) to that directory. Run `uv run --with fonttools python scripts/check_madani.py` to validate glyph coverage and ayah order and generate the Madani page index. A checkout without the local assets uses Tanzil's page starts and the bundled Amiri Quran font.
+
+For tajweed colors, place the QCF V4 tajweed page fonts (`https://verses.quran.foundation/fonts/quran/hafs/v4/colrv1/ttf/p{1..604}.ttf`) in `app/src/main/assets/madani-local/tajweed/`. They use the same glyph codes as the V2 page JSON and carry the Complex's tajweed colors in COLR/CPAL tables. The reader measures each word at runtime, so line justification adapts to their widths. The **التجويد** (Tajweed) toggle is available when `tajweed/p1.ttf` is present and falls back to the plain V2 font for any missing page. Quran Foundation's terms require an active Developer Console account to bundle these fonts and an in-app credit. QUL lists the V4 font as withdrawn pending proofreading, so keep it to local builds until both are resolved.
+
+## Thematic passage shading
+
+For local previews, place the unmodified [Qur’an QA 2023 Task A passage collection](https://gitlab.com/bigirqu/quran-qa-2023/-/blob/main/Task-A/data/Thematic_QPC/QQA23_TaskA_QPC_v1.1.tsv) at `app/src/main/assets/thematic-local/QQA23_TaskA_QPC_v1.1.tsv`. The reader uses its verse ranges to alternate shading by passage, starting plain in each surah. Earlier ranges take precedence where published boundaries overlap. The **المقاطع** (Passages) toggle is available when the source asset is present. Keep the local dataset out of git and verify the source terms before distributing it.
+
 ## Smoke test
 
-Open a surah and a juz offline. Scroll, leave, and use Continue reading. Toggle a bookmark and restart. With connectivity, switch between both translations, open tafseer and check footnotes, then play from a non-first ayah with each reciter. Lock the screen and verify pause and resume. Disable connectivity and confirm the reader stays usable and study/audio errors are visible.
+Open a surah and a juz offline. Verify page 49 starts at 2:283, turn a page, and tap an ayah to open tafseer directly. Choose Repeat from here, tap the same ayah or a later ayah in the same surah, and verify the player loops only that range. Tap the stop button, then verify regular Play runs without a loop. Leave and use Continue reading. Toggle a bookmark and restart. With connectivity, switch between both translations, open tafseer and check footnotes, then play from a non-first ayah with each reciter. Lock the screen and verify pause and resume. Disable connectivity and confirm the reader stays usable and study/audio errors are visible.

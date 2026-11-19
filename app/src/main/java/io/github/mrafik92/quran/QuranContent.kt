@@ -4,20 +4,59 @@ import android.content.res.AssetManager
 import android.util.Xml
 import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
+import java.io.FileNotFoundException
 import java.net.HttpURLConnection
 import java.net.URI
 
 data class VerseKey(val surah: Int, val ayah: Int) {
     override fun toString() = "$surah:$ayah"
+
+    companion object {
+        fun parse(value: String): VerseKey? {
+            val (surah, ayah) = value.split(':').takeIf { it.size == 2 } ?: return null
+            return VerseKey(surah.toIntOrNull() ?: return null, ayah.toIntOrNull() ?: return null)
+        }
+    }
 }
 
 data class Verse(val key: VerseKey, val text: String)
 data class Surah(val number: Int, val name: String, val arabic: String, val count: Int)
-data class Quran(val surahs: List<Surah>, val juzStarts: List<VerseKey>, val verses: Map<Int, List<Verse>>) {
+data class Quran(
+    val surahs: List<Surah>,
+    val juzStarts: List<VerseKey>,
+    val verses: Map<Int, List<Verse>>,
+    val pages: List<List<Verse>>,
+    val shadedPassages: Set<VerseKey>?,
+    val hasTajweed: Boolean,
+    /** The 240 hizb quarter starts, in order. Index 0 is 1:1. */
+    val quarters: List<VerseKey>
+) {
+    private val quarterNumbers = quarters.withIndex().associate { (index, key) -> key to index }
+
+    /** Names the hizb division that starts at [key], as printed in the Madani mushaf margin. */
+    fun quarterLabel(key: VerseKey): String? {
+        val index = quarterNumbers[key]?.takeIf { it > 0 } ?: return null
+        val hizb = arabicNumber(index / 4 + 1)
+        return when (index % 4) {
+            0 -> "الحزب $hizb"
+            1 -> "ربع الحزب $hizb"
+            2 -> "نصف الحزب $hizb"
+            else -> "ثلاثة أرباع الحزب $hizb"
+        }
+    }
+
+    private val pageNumbers = buildMap {
+        pages.forEachIndexed { index, page -> page.forEach { put(it.key, index) } }
+    }
+
+    fun pageIndex(key: VerseKey) = pageNumbers.getValue(key)
+
     companion object {
         fun load(assets: AssetManager): Quran {
             val chapters = mutableListOf<Surah>()
             val juzStarts = mutableListOf<VerseKey>()
+            val pageStarts = mutableListOf<VerseKey>()
+            val quarters = mutableListOf<VerseKey>()
             assets.open("quran-data.xml").use { input ->
                 val xml = Xml.newPullParser()
                 xml.setInput(input, "UTF-8")
@@ -30,7 +69,11 @@ data class Quran(val surahs: List<Surah>, val juzStarts: List<VerseKey>, val ver
                             xml.getAttributeValue(null, "name"),
                             xml.getAttributeValue(null, "ayas").toInt()
                         )
-                        "juz" -> juzStarts += VerseKey(
+                        "juz", "page", "quarter" -> when (xml.name) {
+                            "juz" -> juzStarts
+                            "page" -> pageStarts
+                            else -> quarters
+                        } += VerseKey(
                             xml.getAttributeValue(null, "sura").toInt(),
                             xml.getAttributeValue(null, "aya").toInt()
                         )
@@ -43,11 +86,29 @@ data class Quran(val surahs: List<Surah>, val juzStarts: List<VerseKey>, val ver
                     Verse(VerseKey(surah.toInt(), ayah.toInt()), text)
                 }.groupBy { it.key.surah }
             }
-            check(chapters.size == 114 && juzStarts.size == 30)
+            check(chapters.size == 114 && juzStarts.size == 30 && quarters.size == 240)
             check(chapters.all { surah ->
                 verses[surah.number]?.map { it.key.ayah } == (1..surah.count).toList()
             })
-            return Quran(chapters, juzStarts, verses)
+            val orderedVerses = chapters.flatMap { verses.getValue(it.number) }
+            val offsets = orderedVerses.mapIndexed { index, verse -> verse.key to index }.toMap()
+            val activePageStarts = try {
+                assets.open("madani-local/page-starts.txt").bufferedReader().useLines { lines ->
+                    lines.map { line ->
+                        val (surah, ayah) = line.split(':')
+                        VerseKey(surah.toInt(), ayah.toInt())
+                    }.toList()
+                }
+            } catch (_: FileNotFoundException) {
+                pageStarts
+            }
+            val boundaries = activePageStarts.map(offsets::getValue) + orderedVerses.size
+            check(activePageStarts.size == 604 && boundaries.first() == 0)
+            val pages = boundaries.zipWithNext { start, end ->
+                check(end > start)
+                orderedVerses.subList(start, end)
+            }
+            return Quran(chapters, juzStarts, verses, pages, readPassageShading(assets), MadaniPage.hasTajweed(assets), quarters)
         }
     }
 }

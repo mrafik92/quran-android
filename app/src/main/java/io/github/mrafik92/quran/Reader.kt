@@ -106,25 +106,12 @@ fun Reader(
 
 @Composable
 private fun TafseerDialog(surah: Surah, key: VerseKey, onDismiss: () -> Unit) {
-    val edition = Edition.MUYASSAR
-    val uri = LocalUriHandler.current
-    var retry by remember { mutableIntStateOf(0) }
-    val tafseer = notesFor(edition, surah, retry)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Tafseer · $key") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                TextButton(onClick = { uri.openUri(edition.source) }) { Text(edition.attribution) }
-                when (tafseer) {
-                    Notes.Loading -> CircularProgressIndicator()
-                    Notes.Unavailable -> TextButton(onClick = { retry++ }) { Text("Tafseer unavailable · Retry") }
-                    is Notes.Ready -> {
-                        val note = tafseer.values.getValue(key.ayah)
-                        Text(note.text, Modifier.fillMaxWidth(), textAlign = TextAlign.Right)
-                        if (note.footnotes.isNotBlank()) Text(note.footnotes, textAlign = TextAlign.Right)
-                    }
-                }
+                TafseerContent(surah, key)
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
@@ -132,7 +119,25 @@ private fun TafseerDialog(surah: Surah, key: VerseKey, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun <T> Picker(label: String, options: List<T>, selected: T, name: (T) -> String, onPick: (T) -> Unit) {
+internal fun TafseerContent(surah: Surah, key: VerseKey) {
+    val edition = Edition.MUYASSAR
+    val uri = LocalUriHandler.current
+    var retry by remember { mutableIntStateOf(0) }
+    val tafseer = notesFor(edition, surah, retry)
+    TextButton(onClick = { uri.openUri(edition.source) }) { Text(edition.attribution) }
+    when (tafseer) {
+        Notes.Loading -> CircularProgressIndicator()
+        Notes.Unavailable -> TextButton(onClick = { retry++ }) { Text("Tafseer unavailable · Retry") }
+        is Notes.Ready -> {
+            val note = tafseer.values.getValue(key.ayah)
+            Text(note.text, Modifier.fillMaxWidth(), textAlign = TextAlign.Right)
+            if (note.footnotes.isNotBlank()) Text(note.footnotes, textAlign = TextAlign.Right)
+        }
+    }
+}
+
+@Composable
+internal fun <T> Picker(label: String, options: List<T>, selected: T, name: (T) -> String, onPick: (T) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         TextButton(onClick = { expanded = true }) { Text(label) }
