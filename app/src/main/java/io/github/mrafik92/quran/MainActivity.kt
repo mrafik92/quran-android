@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -378,37 +379,33 @@ class MainActivity : ComponentActivity() {
                 if (ayahMode) {
                     // Full screen: the ayah alone, with the player bar while audio is loaded.
                 } else if (chapter != 0 && !study) {
-                    Row(
-                        Modifier.fillMaxWidth().background(MushafPaper).statusBarsPadding().padding(end = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        TextButton(onClick = { leaveReader() }) { Text(stringResource(R.string.index), color = MushafGold) }
-                        Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
-                            ReaderToggle(largeText, PlayerIcons.Zoom, stringResource(R.string.large_text)) {
-                                largeText = it
-                                preferences.edit().putBoolean("largeText", it).apply()
+                    val hasTajweed = content?.hasTajweed == true
+                    val hasPassages = content?.shadedPassages != null
+                    val actionCount = 3 + listOf(hasTajweed, hasPassages).count { it }
+                    ReaderToolbar(actionCount, onIndex = { leaveReader() }) {
+                        ReaderToggle(largeText, PlayerIcons.Zoom, stringResource(R.string.large_text)) {
+                            largeText = it
+                            preferences.edit().putBoolean("largeText", it).apply()
+                        }
+                        if (hasTajweed) {
+                            TajweedToggle(showTajweed) {
+                                showTajweed = it
+                                preferences.edit().putBoolean("tajweed", it).apply()
                             }
-                            if (content?.hasTajweed == true) {
-                                TajweedToggle(showTajweed) {
-                                    showTajweed = it
-                                    preferences.edit().putBoolean("tajweed", it).apply()
-                                }
+                        }
+                        if (hasPassages) {
+                            ReaderToggle(showPassages, PlayerIcons.Passages, stringResource(R.string.passages)) {
+                                showPassages = it
+                                preferences.edit().putBoolean("thematicShading", it).apply()
                             }
-                            if (content?.shadedPassages != null) {
-                                ReaderToggle(showPassages, PlayerIcons.Passages, stringResource(R.string.passages)) {
-                                    showPassages = it
-                                    preferences.edit().putBoolean("thematicShading", it).apply()
-                                }
-                            }
-                            ThemeToggle(MushafGold)
-                            IconButton(onClick = {
-                                searching = true
-                                repeatSurah = 0
-                                chapter = 0
-                            }) {
-                                Icon(PlayerIcons.Search, contentDescription = stringResource(R.string.search), tint = MushafGold)
-                            }
+                        }
+                        ThemeToggle(MushafGold)
+                        IconButton(onClick = {
+                            searching = true
+                            repeatSurah = 0
+                            chapter = 0
+                        }) {
+                            Icon(PlayerIcons.Search, contentDescription = stringResource(R.string.search), tint = MushafGold)
                         }
                     }
                 } else {
@@ -621,6 +618,50 @@ class MainActivity : ComponentActivity() {
             )
         }
         if (showSources) SourcesDialog { showSources = false }
+    }
+}
+
+private val ReaderControlSize = 48.dp
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ReaderToolbar(actionCount: Int, onIndex: () -> Unit, actions: @Composable () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth().background(MushafPaper).statusBarsPadding()) {
+        val minimumRowWidth = ReaderControlSize * (actionCount + 1)
+        val compact = maxWidth < minimumRowWidth + 48.dp
+        val indexButton: @Composable () -> Unit = {
+            TextButton(
+                onClick = onIndex,
+                modifier = Modifier.widthIn(min = ReaderControlSize),
+                contentPadding = if (compact) PaddingValues(horizontal = 4.dp, vertical = 8.dp)
+                    else ButtonDefaults.TextButtonContentPadding
+            ) {
+                Text(
+                    stringResource(R.string.index),
+                    color = MushafGold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (maxWidth >= minimumRowWidth) {
+            Row(
+                Modifier.fillMaxWidth().padding(end = if (compact) 0.dp else 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // Measure the icons first. The index button can take up the remaining width.
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { indexButton() }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) { actions() }
+            }
+        } else {
+            FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically) {
+                indexButton()
+                actions()
+            }
+        }
     }
 }
 
