@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -383,6 +384,17 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        val fixedReader = surah != null && !study && !ayahMode
+        val repeatChapter = content?.surahs?.getOrNull(repeatSurah - 1)
+        val repeatMessage = repeatChapter?.let {
+            if (repeatError) {
+                stringResource(R.string.repeat_invalid, arabicNumber(repeatAyah))
+            } else {
+                stringResource(R.string.repeat_range, arabicNumber(repeatAyah), it.arabic)
+            }
+        }
+        val cancelRepeat = { repeatSurah = 0 }
+
         Scaffold(
             topBar = {
                 if (ayahMode) {
@@ -441,76 +453,65 @@ class MainActivity : ComponentActivity() {
             bottomBar = {
                 val title = audioTitle
                 val error = audioError
-                if (title != null || error != null) {
-                    BottomAppBar {
-                        Text(
-                            error ?: if (isRepeating) stringResource(R.string.repeat_active, title.orEmpty()) else title.orEmpty(),
-                            Modifier.weight(1f)
-                                .clickable(
-                                    enabled = error == null && recitingAyah != null,
-                                    onClickLabel = stringResource(R.string.jump_to_recitation)
-                                ) { jumpToReciter() }
-                                .padding(start = 16.dp, top = 12.dp, bottom = 12.dp),
-                            maxLines = if (error == null) 1 else 2
-                        )
-                        if (error != null) {
-                            TextButton(onClick = { audioError = null }) { Text(stringResource(R.string.dismiss)) }
-                        } else {
-                            Box {
-                                var choosingSpeed by remember { mutableStateOf(false) }
-                                val speedDescription = stringResource(R.string.playback_speed, speedLabel(speed))
-                                TextButton(
-                                    onClick = { choosingSpeed = true },
-                                    modifier = Modifier.semantics { contentDescription = speedDescription }
-                                ) { SpeedText(speed) }
-                                DropdownMenu(expanded = choosingSpeed, onDismissRequest = { choosingSpeed = false }) {
-                                    listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f).forEach { option ->
-                                        DropdownMenuItem(
-                                            text = { SpeedText(option, selected = option == speed) },
-                                            onClick = {
-                                                changeSpeed(option)
-                                                choosingSpeed = false
-                                            }
-                                        )
-                                    }
+                val showPlayer = title != null || error != null
+                val playerControls: @Composable RowScope.() -> Unit = {
+                    Text(
+                        error ?: if (isRepeating) stringResource(R.string.repeat_active, title.orEmpty()) else title.orEmpty(),
+                        Modifier.weight(1f)
+                            .clickable(
+                                enabled = error == null && recitingAyah != null,
+                                onClickLabel = stringResource(R.string.jump_to_recitation)
+                            ) { jumpToReciter() }
+                            .heightIn(min = 48.dp).wrapContentHeight().padding(start = 16.dp),
+                        maxLines = if (error == null) 1 else 2
+                    )
+                    if (error != null) {
+                        TextButton(onClick = { audioError = null }) { Text(stringResource(R.string.dismiss)) }
+                    } else {
+                        Box {
+                            var choosingSpeed by remember { mutableStateOf(false) }
+                            val speedDescription = stringResource(R.string.playback_speed, speedLabel(speed))
+                            TextButton(
+                                onClick = { choosingSpeed = true },
+                                modifier = Modifier.semantics { contentDescription = speedDescription }
+                            ) { SpeedText(speed) }
+                            DropdownMenu(expanded = choosingSpeed, onDismissRequest = { choosingSpeed = false }) {
+                                listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f).forEach { option ->
+                                    DropdownMenuItem(
+                                        text = { SpeedText(option, selected = option == speed) },
+                                        onClick = {
+                                            changeSpeed(option)
+                                            choosingSpeed = false
+                                        }
+                                    )
                                 }
                             }
-                            IconButton(onClick = { if (isPlaying) controller?.pause() else controller?.play() }) {
-                                Icon(
-                                    if (isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
-                                    contentDescription = if (isPlaying) stringResource(R.string.pause) else stringResource(R.string.resume),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            IconButton(onClick = ::stopPlayback) {
-                                Icon(
-                                    PlayerIcons.Stop,
-                                    contentDescription = if (isRepeating) stringResource(R.string.stop_repeat) else stringResource(R.string.stop),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
+                        }
+                        IconButton(onClick = { if (isPlaying) controller?.pause() else controller?.play() }) {
+                            Icon(
+                                if (isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
+                                contentDescription = if (isPlaying) stringResource(R.string.pause) else stringResource(R.string.resume),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                        IconButton(onClick = ::stopPlayback) {
+                            Icon(
+                                PlayerIcons.Stop,
+                                contentDescription = if (isRepeating) stringResource(R.string.stop_repeat) else stringResource(R.string.stop),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
                         }
                     }
+                }
+                when {
+                    fixedReader -> ReaderFooter(repeatMessage, cancelRepeat, playerControls.takeIf { showPlayer })
+                    showPlayer -> BottomAppBar(content = playerControls)
                 }
             }
         ) { insets ->
             Column(Modifier.fillMaxSize().padding(insets)) {
-                val repeatChapter = content?.surahs?.getOrNull(repeatSurah - 1)
-                if (repeatChapter != null) {
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            if (repeatError) {
-                                stringResource(R.string.repeat_invalid, arabicNumber(repeatAyah))
-                            } else {
-                                stringResource(
-                                    R.string.repeat_range, arabicNumber(repeatAyah),
-                                    repeatChapter.arabic
-                                )
-                            },
-                            Modifier.weight(1f)
-                        )
-                        TextButton(onClick = { repeatSurah = 0 }) { Text(stringResource(R.string.cancel)) }
-                    }
+                if (!fixedReader && repeatMessage != null) {
+                    RepeatPrompt(repeatMessage, cancelRepeat)
                 }
                 when {
                     loadError -> Text(stringResource(R.string.quran_load_error), Modifier.padding(24.dp))
@@ -631,6 +632,50 @@ class MainActivity : ComponentActivity() {
 }
 
 private val ReaderControlSize = 48.dp
+
+/**
+ * The mushaf reader's bottom slot. It keeps one height whether it is idle, shows the player, or asks for the
+ * end of a repeat range, so the page above never reflows. Choosing a repeat range takes the slot from the
+ * player until the range is chosen or cancelled.
+ */
+@Composable
+private fun ReaderFooter(
+    repeatMessage: String?,
+    onCancelRepeat: () -> Unit,
+    playerControls: (@Composable RowScope.() -> Unit)?
+) {
+    // Room for two lines of body text, as the repeat prompt and audio errors wrap, and at least a touch target.
+    val lineHeight = MaterialTheme.typography.bodyLarge.lineHeight
+    val slotHeight = with(LocalDensity.current) { maxOf(ReaderControlSize, lineHeight.toDp() * 2) } + 8.dp
+    Box(
+        Modifier.fillMaxWidth().background(MushafPaper)
+            .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
+            .height(slotHeight)
+    ) {
+        when {
+            repeatMessage != null -> RepeatPrompt(repeatMessage, onCancelRepeat, Modifier.fillMaxSize())
+            playerControls != null -> BottomAppBar(
+                modifier = Modifier.fillMaxSize(),
+                windowInsets = WindowInsets(0, 0, 0, 0),
+                contentPadding = PaddingValues(0.dp),
+                content = playerControls
+            )
+        }
+    }
+}
+
+@Composable
+private fun RepeatPrompt(message: String, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    Row(
+        modifier.fillMaxWidth().padding(start = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        key(message) {
+            Text(message, Modifier.weight(1f).verticalScroll(rememberScrollState()))
+        }
+        TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
