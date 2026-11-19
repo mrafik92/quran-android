@@ -74,11 +74,20 @@ internal fun Reader(
     LaunchedEffect(state) {
         snapshotFlow { state.firstVisibleItemIndex }.collect { onPosition(it + 1) }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        Picker(stringResource(R.string.translation), Edition.translations, edition, { stringResource(it.label) }) {
-            onOptions(options.copy(translation = it))
-        }
-        Picker(stringResource(R.string.reciter), Reciter.entries, reciter, { stringResource(it.label) }, onReciter)
+    // The chips name the current translation and reciter, like the ayah sheet's pickers.
+    FlowRow(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        ChoiceChip(
+            stringResource(R.string.translation), Edition.translations, edition, { stringResource(it.label) },
+            icon = PlayerIcons.Translate
+        ) { onOptions(options.copy(translation = it)) }
+        ChoiceChip(
+            stringResource(R.string.reciter), Reciter.entries, reciter, { stringResource(it.label) },
+            icon = PlayerIcons.Headphones, label = stringResource(reciter.shortLabel), onPick = onReciter
+        )
     }
     EditionSource(edition, Modifier.padding(horizontal = 8.dp))
     when (translation) {
@@ -92,12 +101,21 @@ internal fun Reader(
             StudyAyahCalligraphy(verse, page(verse.key), tajweed, Modifier.padding(vertical = 8.dp), fontSize = 28.sp)
             val note = (translation as? Notes.Ready)?.values?.get(verse.key.ayah)
             if (note != null) StudyNoteParagraphs(note, edition)
-            FlowRow {
-                TextButton(onClick = { onPlay(verse.key) }) { Text(stringResource(R.string.play)) }
-                TextButton(onClick = { studyAyah = verse.key }) { Text(stringResource(R.string.tafseer)) }
-                TextButton(onClick = { onBookmark(verse.key) }) {
-                    Text(stringResource(if (verse.key.toString() in bookmarks) R.string.remove_bookmark else R.string.add_bookmark))
+            // The ayah sheet's captioned icons, for the actions that apply to one ayah here.
+            val bookmarked = verse.key.toString() in bookmarks
+            Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                SheetAction(PlayerIcons.Play, stringResource(R.string.action_play), stringResource(R.string.play)) {
+                    onPlay(verse.key)
                 }
+                SheetAction(
+                    PlayerIcons.Study, stringResource(R.string.display_tafseer),
+                    stringResource(R.string.tafseer_ayah, arabicNumber(verse.key.ayah))
+                ) { studyAyah = verse.key }
+                SheetAction(
+                    if (bookmarked) PlayerIcons.Bookmark else PlayerIcons.BookmarkOutline,
+                    stringResource(if (bookmarked) R.string.action_bookmarked else R.string.action_bookmark),
+                    stringResource(if (bookmarked) R.string.remove_bookmark else R.string.add_bookmark)
+                ) { onBookmark(verse.key) }
             }
             HorizontalDivider(Modifier.padding(bottom = 12.dp))
         }
@@ -114,7 +132,7 @@ private fun TafseerDialog(
         title = { Text(stringResource(R.string.tafseer_ayah, arabicNumber(key.ayah))) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Picker(stringResource(R.string.tafseer_edition), Edition.tafseers, options.tafseer, { stringResource(it.label) }) {
+                ChoiceChip(stringResource(R.string.tafseer_edition), Edition.tafseers, options.tafseer, { stringResource(it.label) }) {
                     onOptions(options.copy(tafseer = it))
                 }
                 StudyNoteContent(surah, key, options.tafseer)
@@ -196,28 +214,6 @@ private fun StudyNoteParagraphs(note: StudyNote, edition: Edition) {
                 note.footnotes, Modifier.fillMaxWidth().padding(top = 6.dp),
                 style = MaterialTheme.typography.bodySmall.copy(textDirection = textDirection)
             )
-        }
-    }
-}
-
-@Composable
-internal fun <T> Picker(
-    label: String,
-    options: List<T>,
-    selected: T,
-    name: @Composable (T) -> String,
-    onPick: (T) -> Unit
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        TextButton(onClick = { expanded = true }) { Text(label) }
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            options.forEach { option ->
-                CheckedMenuItem(text = { Text(name(option)) }, selected = option == selected) {
-                    onPick(option)
-                    expanded = false
-                }
-            }
         }
     }
 }

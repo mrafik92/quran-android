@@ -459,9 +459,14 @@ class MainActivity : ComponentActivity() {
                     TopAppBar(
                         title = { Text(surah?.arabic ?: stringResource(R.string.app_name)) },
                         navigationIcon = {
-                            if (study) TextButton(onClick = { leaveReader() }) { Text(stringResource(R.string.back_to_page)) }
+                            if (study) {
+                                IconButton(onClick = { leaveReader() }) {
+                                    Icon(PlayerIcons.Back, contentDescription = stringResource(R.string.back_to_page))
+                                }
+                            }
                         },
                         actions = {
+                            if (study) ThemeToggle(MaterialTheme.colorScheme.onSurface)
                             if (chapter == 0) {
                                 IconButton(onClick = { if (searching) closeSearch() else searching = true }) {
                                     Icon(

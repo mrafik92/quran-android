@@ -170,7 +170,7 @@ private fun Modifier.fillMaxHeightBelow(inset: Int) = layout { measurable, const
 
 /** A 48dp icon with a short caption under it. The whole column is one touch target that reads as [description]. */
 @Composable
-private fun SheetAction(
+internal fun SheetAction(
     icon: ImageVector,
     caption: String,
     description: String,
@@ -223,25 +223,42 @@ private fun StudySectionHeader(
     selected: Edition,
     onPick: (Edition) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val name = stringResource(selected.label)
     FlowRow(
         Modifier.fillMaxWidth().padding(top = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
         Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-        Box {
-            AssistChip(
-                onClick = { expanded = true },
-                label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                modifier = Modifier.semantics { contentDescription = "$pickerLabel: $name" },
-                trailingIcon = {
-                    Icon(PlayerIcons.ExpandMore, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize))
-                }
-            )
-            ChoiceMenu(expanded, { expanded = false }, editions, selected, { stringResource(it.label) }, onPick)
-        }
+        ChoiceChip(pickerLabel, editions, selected, { stringResource(it.label) }, onPick = onPick)
+    }
+}
+
+/** A dropdown chip that names the selected option and reads as "[pickerLabel]: name". */
+@Composable
+internal fun <T> ChoiceChip(
+    pickerLabel: String,
+    options: List<T>,
+    selected: T,
+    name: @Composable (T) -> String,
+    icon: ImageVector? = null,
+    label: String = name(selected),
+    onPick: (T) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val description = stringResource(R.string.current_choice, pickerLabel, name(selected))
+    Box {
+        AssistChip(
+            onClick = { expanded = true },
+            label = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            modifier = Modifier.semantics { contentDescription = description },
+            leadingIcon = icon?.let {
+                { Icon(it, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize)) }
+            },
+            trailingIcon = {
+                Icon(PlayerIcons.ExpandMore, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize))
+            }
+        )
+        ChoiceMenu(expanded, { expanded = false }, options, selected, name, onPick)
     }
 }
 
