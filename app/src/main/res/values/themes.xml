@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Quran.Window" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowBackground">#15130F</item>
+    </style>
+    <style name="Theme.Quran.Launch" parent="Theme.Quran.Window" />
+</resources>
