@@ -256,22 +256,27 @@ private fun <T> ChoiceMenu(
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         options.forEach { option ->
-            val isSelected = option == selected
-            DropdownMenuItem(
-                text = { Text(name(option)) },
-                onClick = {
-                    onPick(option)
-                    onDismiss()
-                },
-                modifier = Modifier.semantics { this.selected = isSelected },
-                leadingIcon = {
-                    if (isSelected) {
-                        Icon(PlayerIcons.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                    } else {
-                        Box(Modifier.size(24.dp))
-                    }
-                }
-            )
+            CheckedMenuItem(text = { Text(name(option)) }, selected = option == selected) {
+                onPick(option)
+                onDismiss()
+            }
         }
     }
+}
+
+/** A menu item that marks the current choice with a leading check icon and selected semantics. */
+@Composable
+internal fun CheckedMenuItem(text: @Composable () -> Unit, selected: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = text,
+        onClick = onClick,
+        modifier = Modifier.semantics { this.selected = selected },
+        leadingIcon = {
+            if (selected) {
+                Icon(PlayerIcons.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            } else {
+                Box(Modifier.size(24.dp))
+            }
+        }
+    )
 }

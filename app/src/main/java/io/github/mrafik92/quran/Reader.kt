@@ -213,16 +213,10 @@ internal fun <T> Picker(
         TextButton(onClick = { expanded = true }) { Text(label) }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { option ->
-                DropdownMenuItem(
-                    text = {
-                        val optionName = name(option)
-                        Text(if (option == selected) "$optionName ✓" else optionName)
-                    },
-                    onClick = {
-                        onPick(option)
-                        expanded = false
-                    }
-                )
+                CheckedMenuItem(text = { Text(name(option)) }, selected = option == selected) {
+                    onPick(option)
+                    expanded = false
+                }
             }
         }
     }

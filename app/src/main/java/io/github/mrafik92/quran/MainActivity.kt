@@ -508,13 +508,10 @@ class MainActivity : ComponentActivity() {
                             ) { SpeedText(speed) }
                             DropdownMenu(expanded = choosingSpeed, onDismissRequest = { choosingSpeed = false }) {
                                 listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f).forEach { option ->
-                                    DropdownMenuItem(
-                                        text = { SpeedText(option, selected = option == speed) },
-                                        onClick = {
-                                            changeSpeed(option)
-                                            choosingSpeed = false
-                                        }
-                                    )
+                                    CheckedMenuItem(text = { SpeedText(option) }, selected = option == speed) {
+                                        changeSpeed(option)
+                                        choosingSpeed = false
+                                    }
                                 }
                             }
                         }
@@ -845,7 +842,6 @@ private fun speedLabel(value: Float): String {
 }
 
 @Composable
-private fun SpeedText(value: Float, selected: Boolean = false) {
-    val label = speedLabel(value)
-    Text(if (selected) "$label ✓" else label, style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr))
+private fun SpeedText(value: Float) {
+    Text(speedLabel(value), style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr))
 }
