@@ -59,6 +59,7 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
@@ -329,7 +330,12 @@ private fun PageHeading(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(stringResource(R.string.juz_number, arabicNumber(juz)), color = MushafGold, fontSize = 16.sp)
+            Text(
+                stringResource(R.string.juz_number, arabicNumber(juz)),
+                color = MushafGold,
+                fontSize = 16.sp,
+                maxLines = 1
+            )
             val pageDescription = stringResource(R.string.open_page_picker, arabicNumber(page))
             Text(
                 arabicNumber(page),
@@ -339,15 +345,29 @@ private fun PageHeading(
                     .padding(horizontal = 12.dp, vertical = 2.dp)
                     .semantics { contentDescription = pageDescription },
                 color = MushafGold,
-                fontSize = 15.sp
+                fontSize = 15.sp,
+                maxLines = 1
             )
         }
-        if (quarter != null) Text("۞ $quarter", color = MushafGold, fontSize = 15.sp)
+        if (quarter != null) {
+            // The page and surah are navigation controls. Give the hizb label only the space they leave.
+            Text(
+                "۞ $quarter",
+                Modifier.weight(1f).padding(horizontal = 4.dp),
+                color = MushafGold,
+                fontSize = 15.sp,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         Text(
             surah,
             Modifier.clickable(onClickLabel = stringResource(R.string.open_surah_list)) { onSurah() }.padding(vertical = 4.dp),
             color = MushafGold,
-            fontSize = 16.sp
+            fontSize = 16.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

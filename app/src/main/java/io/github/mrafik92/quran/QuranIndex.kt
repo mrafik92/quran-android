@@ -1,11 +1,14 @@
 package io.github.mrafik92.quran
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -14,19 +17,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 
 private val IndexArabic = FontFamily.Serif
 private val indexLineHeight = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 private val verseOrder = compareBy(VerseKey::surah, VerseKey::ayah)
 private data class IndexEntry(val key: VerseKey, val juz: Int? = null)
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun QuranIndex(
     quran: Quran, tab: Int, onTab: (Int) -> Unit, listState: LazyListState,
@@ -58,14 +64,7 @@ internal fun QuranIndex(
     }
 
     Column(Modifier.fillMaxSize().background(MushafPaper)) {
-        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-            listOf(R.string.surahs, R.string.juz_tab, R.string.bookmarks).forEachIndexed { index, label ->
-                SegmentedButton(
-                    selected = tab == index, onClick = { onTab(index) },
-                    shape = SegmentedButtonDefaults.itemShape(index, 3), icon = {}
-                ) { Text(stringResource(label), fontSize = 15.sp) }
-            }
-        }
+        IndexTabs(tab, onTab)
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             LazyColumn(state = listState, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 2.dp)) {
                 if (tab == 2 && entries.isEmpty()) item {
@@ -117,6 +116,39 @@ internal fun QuranIndex(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun IndexTabs(tab: Int, onTab: (Int) -> Unit) {
+    val labels = listOf(R.string.surahs, R.string.juz_tab, R.string.bookmarks)
+    val colors = SegmentedButtonDefaults.colors()
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+        // Preserve the full labels if the row becomes wider than the viewport.
+        SingleChoiceSegmentedButtonRow(Modifier.horizontalScroll(rememberScrollState()).widthIn(min = maxWidth)) {
+            labels.forEachIndexed { index, label ->
+                val selected = tab == index
+                Surface(
+                    selected = selected,
+                    onClick = { onTab(index) },
+                    modifier = Modifier.weight(1f).defaultMinSize(minHeight = 40.dp)
+                        .zIndex(if (selected) 1f else 0f)
+                        .semantics { role = Role.Tab },
+                    shape = SegmentedButtonDefaults.itemShape(index, labels.size),
+                    color = if (selected) colors.activeContainerColor else colors.inactiveContainerColor,
+                    contentColor = if (selected) colors.activeContentColor else colors.inactiveContentColor,
+                    border = BorderStroke(1.dp, if (selected) colors.activeBorderColor else colors.inactiveBorderColor)
+                ) {
+                    Box(Modifier.padding(horizontal = 8.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
+                        Text(
+                            stringResource(label), fontSize = 15.sp, maxLines = 1, softWrap = false,
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun IndexEntryRow(title: String, detail: String, number: Int, current: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
@@ -135,6 +167,7 @@ private fun IndexEntryRow(title: String, detail: String, number: Int, current: B
         Column(Modifier.weight(1f)) {
             Text(
                 title, color = MushafInk, fontFamily = IndexArabic, fontSize = 23.sp, lineHeight = 30.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                     lineHeightStyle = indexLineHeight
