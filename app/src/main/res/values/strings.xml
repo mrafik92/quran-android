@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">القرآن</string>
     <string name="opening_title">الْقُرْآنُ الْكَرِيمُ</string>
+    <string name="skip_opening_animation">تخطّي حركة الشعار</string>
     <string name="index">الفهرس</string>
     <string name="surahs">السور</string>
     <string name="juz_tab">الأجزاء</string>

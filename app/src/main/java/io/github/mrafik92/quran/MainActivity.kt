@@ -1,15 +1,21 @@
 package io.github.mrafik92.quran
 
+import android.animation.ValueAnimator
 import android.content.ComponentName
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Color as AndroidColor
+import android.graphics.drawable.ColorDrawable
+import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -21,6 +27,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -46,6 +53,7 @@ import kotlinx.coroutines.withContext
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
+    private val quranLoader: QuranLoader by viewModels()
     private val preferences by lazy { getSharedPreferences("reader", MODE_PRIVATE) }
     private val controllerFuture by lazy {
         MediaController.Builder(this, SessionToken(this, ComponentName(this, RecitationService::class.java)))
@@ -61,6 +69,10 @@ class MainActivity : ComponentActivity() {
     private var darkTheme by mutableStateOf(false)
     private var readerForeground by mutableStateOf(false)
 
+    private companion object {
+        var openedInProcess = false
+    }
+
     override fun attachBaseContext(newBase: Context) {
         // Select Arabic for both app resources and the Material controls supplied by libraries.
         val arabic = Configuration().apply { setLocale(Locale.forLanguageTag("ar")) }
@@ -71,7 +83,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Light or dark only. An earlier build saved "theme" as SYSTEM, LIGHT or DARK.
         darkTheme = preferences.getBoolean("darkTheme", preferences.getString("theme", null) == "DARK")
-        enableEdgeToEdge()
+        applyWindowTheme()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setTranslucent(false)
+        val animateOpening = !openedInProcess && savedInstanceState == null && launchAnimationsEnabled()
+        openedInProcess = true
         controllerFuture.addListener({
             try {
                 controller = controllerFuture.get().also { player ->
@@ -92,21 +107,26 @@ class MainActivity : ComponentActivity() {
             }
         }, ContextCompat.getMainExecutor(this))
         setContent {
-            val dark = darkTheme
-            val palette = if (dark) DarkMushaf else LightMushaf
-            // System bar icons follow the chosen theme, not the phone's, so they stay readable on the page.
-            LaunchedEffect(dark) {
-                val transparent = android.graphics.Color.TRANSPARENT
-                val bars = if (dark) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
-                enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
-            }
+            val palette = if (darkTheme) DarkMushaf else LightMushaf
             CompositionLocalProvider(LocalMushafPalette provides palette) {
                 MaterialTheme(colorScheme = appColorScheme(palette)) {
-                    OpeningApp(skipIntro = savedInstanceState != null)
+                    OpeningApp(animateOpening)
                 }
             }
         }
     }
+
+    private fun applyWindowTheme() {
+        val palette = if (darkTheme) DarkMushaf else LightMushaf
+        val transparent = AndroidColor.TRANSPARENT
+        val bars = if (darkTheme) SystemBarStyle.dark(transparent) else SystemBarStyle.light(transparent, transparent)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+        window.setBackgroundDrawable(ColorDrawable(palette.paper.toArgb()))
+    }
+
+    private fun launchAnimationsEnabled(): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ValueAnimator.areAnimatorsEnabled()
+        else Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
 
     private fun updatePlaybackState(player: Player) {
         isPlaying = player.isPlaying
@@ -163,6 +183,7 @@ class MainActivity : ComponentActivity() {
         IconButton(onClick = {
             darkTheme = !darkTheme
             preferences.edit().putBoolean("darkTheme", darkTheme).apply()
+            applyWindowTheme()
         }) {
             Icon(
                 if (darkTheme) PlayerIcons.Sun else PlayerIcons.Moon,
@@ -209,26 +230,14 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun OpeningApp(skipIntro: Boolean) {
-        var quran by remember { mutableStateOf<Quran?>(null) }
-        var loadError by remember { mutableStateOf(false) }
-        LaunchedEffect(Unit) {
-            try {
-                quran = withContext(Dispatchers.IO) { Quran.load(assets) }
-            } catch (_: java.io.IOException) {
-                loadError = true
-            } catch (_: IllegalStateException) {
-                loadError = true
-            }
-        }
-
-        var opening by remember { mutableStateOf(!skipIntro) }
-        when {
-            opening -> QuranOpening(onFinished = { opening = false })
-            quran == null && !loadError -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-            else -> App(quran, loadError)
+    private fun OpeningApp(animateOpening: Boolean) {
+        var animating by remember { mutableStateOf(animateOpening) }
+        val quran = quranLoader.quran
+        val loadError = quranLoader.loadError
+        if (!loadError && (animating || quran == null)) {
+            QuranOpening(animate = animating, onFinished = { animating = false })
+        } else {
+            App(quran, loadError)
         }
     }
 

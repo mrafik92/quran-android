@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.Quran.Launch" parent="Theme.Quran.Window">
+        <!-- The launcher cannot choose a window color from the app's saved theme. MainActivity
+             sets that color before making the window opaque. -->
+        <item name="android:windowIsTranslucent">true</item>
+    </style>
+</resources>
