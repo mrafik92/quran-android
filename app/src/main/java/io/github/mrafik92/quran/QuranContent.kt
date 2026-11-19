@@ -35,7 +35,15 @@ data class Verse(val key: VerseKey, val text: String) {
         }
     }
 }
-data class Surah(val number: Int, val name: String, val arabic: String, val count: Int, val revelation: String = "")
+/** [name] is the display transliteration; [tanzilName] keeps Tanzil's `tname` spelling for search. */
+data class Surah(
+    val number: Int,
+    val name: String,
+    val arabic: String,
+    val count: Int,
+    val revelation: String = "",
+    val tanzilName: String = name
+)
 data class Quran(
     val surahs: List<Surah>,
     val juzStarts: List<VerseKey>,
@@ -68,13 +76,17 @@ data class Quran(
                 while (xml.next() != XmlPullParser.END_DOCUMENT) {
                     if (xml.eventType != XmlPullParser.START_TAG) continue
                     when (xml.name) {
-                        "sura" -> chapters += Surah(
-                            xml.getAttributeValue(null, "index").toInt(),
-                            xml.getAttributeValue(null, "tname"),
-                            xml.getAttributeValue(null, "name"),
-                            xml.getAttributeValue(null, "ayas").toInt(),
-                            xml.getAttributeValue(null, "type").orEmpty()
-                        )
+                        "sura" -> {
+                            val number = xml.getAttributeValue(null, "index").toInt()
+                            chapters += Surah(
+                                number,
+                                SurahTransliterations[number - 1],
+                                xml.getAttributeValue(null, "name"),
+                                xml.getAttributeValue(null, "ayas").toInt(),
+                                xml.getAttributeValue(null, "type").orEmpty(),
+                                tanzilName = xml.getAttributeValue(null, "tname")
+                            )
+                        }
                         "juz", "page", "quarter" -> when (xml.name) {
                             "juz" -> juzStarts
                             "page" -> pageStarts

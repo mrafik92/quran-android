@@ -11,7 +11,8 @@ package io.github.mrafik92.quran
 internal class QuranSearch(private val surahs: List<Surah>, verseMap: Map<Int, List<Verse>>) {
     private val verses = (1..surahs.size).flatMap { verseMap.getValue(it) }
     private val plain = verses.map { normalizeArabic(it.text) }
-    private val surahNames = surahs.map { latinKey(it.name) to normalizeArabic(it.arabic) }
+    // Both the display name and Tanzil's spelling match, so "fatiha", "fatihah" and "faatiha" all work.
+    private val surahNames = surahs.map { setOf(latinKey(it.name), latinKey(it.tanzilName)) to normalizeArabic(it.arabic) }
 
     class Results(val surahs: List<Surah>, val ayat: List<Verse>, val totalAyat: Int)
 
@@ -24,7 +25,7 @@ internal class QuranSearch(private val surahs: List<Surah>, verseMap: Map<Int, L
         val surahMatches = surahs.filterIndexed { index, surah ->
             val (english, arabicName) = surahNames[index]
             surah.number == number ||
-                (latin.isNotEmpty() && english.contains(latin)) ||
+                (latin.isNotEmpty() && english.any { it.contains(latin) }) ||
                 (arabic.isNotBlank() && alefOptional(arabic).containsMatchIn(arabicName))
         }
         if (arabic.length < 2 || arabic.none { it in 'ء'..'ي' }) return Results(surahMatches, emptyList(), 0)
