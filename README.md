@@ -1,6 +1,6 @@
 # Quran Android
 
-Native Android reader for the Uthmani Quran. All 114 surahs, 604 mushaf pages, juz entry points, bookmarks and reading position work offline. Swipe to turn pages, tap the page number to jump, and tap an ayah for immediate tafseer and playback controls. To loop a passage, choose Repeat from here on its first ayah, then tap the last ayah in the same surah. The loop continues until you tap the stop button. With a connection, choose one of two English translations, open Arabic Al-Muyassar tafseer for an ayah, or stream a surah from a selected ayah with Mishary Alafasy or Mahmoud Khalil Al-Hussary.
+Native Android reader for the Uthmani Quran. All 114 surahs, 604 mushaf pages, juz entry points, bookmarks and reading position work offline. Search surah names and Arabic words from the index. Swipe to turn pages, tap the page number to jump, and tap an ayah for immediate tafseer and playback controls. To loop a passage, choose Repeat from here on its first ayah, then tap the last ayah in the same surah. The loop continues until you tap the stop button. With a connection, choose one of two English translations, open Arabic Al-Muyassar tafseer for an ayah, or stream a surah from a selected ayah with Mishary Alafasy or Mahmoud Khalil Al-Hussary.
 
 ## Build and install
 

@@ -34,7 +34,7 @@ internal object PlayerIcons {
         }
         .build()
 
-    // Path data from the Material Symbols set (Apache 2.0): dark_mode and light_mode.
+    // Path data from the Material Symbols set (Apache 2.0): dark_mode, light_mode, search and close.
     val Moon: ImageVector = material(
         "Moon",
         "M12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9s9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36c-0.98,1.37 -2.58,2.26 -4.4,2.26" +
@@ -56,6 +56,17 @@ internal object PlayerIcons {
             "M7.05,18.36c0.39,-0.39 0.39,-1.03 0,-1.41c-0.39,-0.39 -1.03,-0.39 -1.41,0l-1.06,1.06c-0.39,0.39 -0.39,1.03 0,1.41" +
             "s1.03,0.39 1.41,0L7.05,18.36z"
     )
+    val Search: ImageVector = material(
+        "Search",
+        "M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16" +
+            "c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5z" +
+            "M9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z"
+    )
+    val Close: ImageVector = material(
+        "Close",
+        "M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z"
+    )
+
     /** Alternating shaded and plain bands, for thematic passages. */
     val Passages: ImageVector = icon("Passages") {
         moveTo(3f, 4f); lineTo(21f, 4f); lineTo(21f, 9.5f); lineTo(3f, 9.5f); close()

@@ -215,6 +215,13 @@ class MainActivity : ComponentActivity() {
         val bookmarkList = rememberLazyListState()
         var showPassages by rememberSaveable { mutableStateOf(preferences.getBoolean("thematicShading", true)) }
         var showTajweed by rememberSaveable { mutableStateOf(preferences.getBoolean("tajweed", true)) }
+        var searching by rememberSaveable { mutableStateOf(false) }
+        var query by rememberSaveable { mutableStateOf("") }
+        // Normalizing all 6,236 ayat takes a moment, so the search index is built once in the background.
+        val search by produceState<QuranSearch?>(null, quran) {
+            quran?.let { value = withContext(Dispatchers.Default) { QuranSearch(it.surahs, it.verses) } }
+        }
+        BackHandler(searching && chapter == 0) { searching = false }
         var largeText by rememberSaveable { mutableStateOf(preferences.getBoolean("largeText", false)) }
         var zoom by rememberSaveable { mutableFloatStateOf(preferences.getFloat("zoom", 1.5f)) }
         // Save the pinch size once the fingers settle rather than on every frame.
@@ -342,6 +349,13 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             ThemeToggle(MushafGold)
+                            IconButton(onClick = {
+                                searching = true
+                                repeatSurah = 0
+                                chapter = 0
+                            }) {
+                                Icon(PlayerIcons.Search, contentDescription = "Search", tint = MushafGold)
+                            }
                         }
                     }
                 } else {
@@ -352,6 +366,12 @@ class MainActivity : ComponentActivity() {
                         },
                         actions = {
                             if (chapter == 0) {
+                                IconButton(onClick = { searching = !searching }) {
+                                    Icon(
+                                        if (searching) PlayerIcons.Close else PlayerIcons.Search,
+                                        contentDescription = if (searching) "Close search" else "Search"
+                                    )
+                                }
                                 ThemeToggle(MaterialTheme.colorScheme.onSurface)
                                 TextButton(onClick = { showSources = true }) { Text("Sources") }
                             }
@@ -428,6 +448,19 @@ class MainActivity : ComponentActivity() {
                 when {
                     loadError -> Text("The bundled Quran could not be opened.", Modifier.padding(24.dp))
                     content == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                    surah == null && searching -> SearchScreen(
+                        content,
+                        search,
+                        query,
+                        onQuery = { query = it },
+                        onOpen = { key ->
+                            open(key.surah, key.ayah)
+                            // Highlight the result even at the top of a page, and rebuild the reader so it lands
+                            // there. Large text scrolls to the highlighted ayah.
+                            showAyahHighlight = true
+                            jumpToken++
+                        }
+                    )
                     surah == null -> {
                         val savedSurah = preferences.getInt("surah", 0)
                         if (savedSurah != 0) {
