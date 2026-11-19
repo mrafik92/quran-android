@@ -7,10 +7,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 
 /** An ayah's characters in a page section's text, from [start] up to but not including [end]. */
@@ -102,7 +104,8 @@ internal fun DrawScope.drawMushafHighlights(
     bands: List<SelectionArea>,
     highlight: List<Rect>,
     shadedPassages: Set<VerseKey>,
-    palette: MushafPalette
+    palette: MushafPalette,
+    cueOnRight: Boolean = true
 ) {
     bands.forEach { area ->
         val bounds = area.bounds
@@ -112,5 +115,18 @@ internal fun DrawScope.drawMushafHighlights(
     }
     highlight.forEach { bounds ->
         drawRect(palette.selection, Offset(bounds.left, bounds.top), Size(bounds.width, bounds.height))
+    }
+    // Draw in the reader's horizontal padding so the high-contrast cue sits clear of the glyphs.
+    val cueWidth = 3.dp.toPx()
+    val cueGap = 2.dp.toPx()
+    val cueX = if (cueOnRight) size.width + cueGap else -cueGap - cueWidth
+    highlight.forEach { bounds ->
+        val inset = minOf(3.dp.toPx(), bounds.height * 0.15f)
+        drawRoundRect(
+            palette.selectionCue,
+            Offset(cueX, bounds.top + inset),
+            Size(cueWidth, bounds.height - 2 * inset),
+            CornerRadius(cueWidth / 2)
+        )
     }
 }

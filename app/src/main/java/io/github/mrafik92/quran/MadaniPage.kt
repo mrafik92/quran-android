@@ -251,7 +251,8 @@ internal fun MadaniPageBody(
                     }
                 }
         ) {
-            drawMushafHighlights(bands, highlight.value, shadedPassages, palette)
+            // Keep the selection cue in the margin opposite the hizb markers.
+            drawMushafHighlights(bands, highlight.value, shadedPassages, palette, cueOnRight = !outerMarginRight)
             val paint = layout.paint
             val decoration = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = amiri
