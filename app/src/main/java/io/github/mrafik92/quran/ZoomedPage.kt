@@ -191,7 +191,7 @@ private fun layoutZoomed(page: MadaniPage, width: Float, zoom: Float): ZoomLayou
                     selections += SelectionArea(word.key, area)
                 }
                 right = left - gap
-                WordPosition(word, left)
+                WordPosition(word, left, area)
             }
             rows += ZoomRow.Words(top, placed)
             top += lineHeight

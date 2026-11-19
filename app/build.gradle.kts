@@ -12,8 +12,8 @@ android {
         applicationId = "io.github.mrafik92.quran"
         minSdk = 24
         targetSdk = 35
-        versionCode = 12
-        versionName = "0.7.1"
+        versionCode = 24
+        versionName = "0.7.13"
     }
 
     buildFeatures { compose = true }

@@ -20,7 +20,7 @@ data class VerseKey(val surah: Int, val ayah: Int) {
 }
 
 data class Verse(val key: VerseKey, val text: String)
-data class Surah(val number: Int, val name: String, val arabic: String, val count: Int)
+data class Surah(val number: Int, val name: String, val arabic: String, val count: Int, val revelation: String = "")
 data class Quran(
     val surahs: List<Surah>,
     val juzStarts: List<VerseKey>,
@@ -67,7 +67,8 @@ data class Quran(
                             xml.getAttributeValue(null, "index").toInt(),
                             xml.getAttributeValue(null, "tname"),
                             xml.getAttributeValue(null, "name"),
-                            xml.getAttributeValue(null, "ayas").toInt()
+                            xml.getAttributeValue(null, "ayas").toInt(),
+                            xml.getAttributeValue(null, "type").orEmpty()
                         )
                         "juz", "page", "quarter" -> when (xml.name) {
                             "juz" -> juzStarts
@@ -113,10 +114,18 @@ data class Quran(
     }
 }
 
-enum class Edition(val label: String, val key: String, val version: String) {
+enum class Edition(val label: String, val key: String, val version: String, val isTafseer: Boolean = false) {
     ROWWAD("Rowwad Translation Center", "english_rwwad", "1.0.21"),
     NOOR("Noor International Center", "english_saheeh", "1.1.2"),
-    MUYASSAR("At-Tafsir Al-Muyassar", "arabic_moyassar", "1.0.0");
+    MUYASSAR("At-Tafsir Al-Muyassar", "arabic_moyassar", "1.0.1", true),
+    MUKHTASAR("Al-Mukhtasar", "arabic_mokhtasar", "1.0.0", true),
+    YASEER("Al-Yaseer", "arabic_yaseer", "1.0.22", true),
+    NAFAHAT("Al-Nafahāt Al-Makkiyyah", "arabic_nafahat", "1.0.0", true);
+
+    companion object {
+        val tafseers get() = entries.filter { it.isTafseer }
+        val translations get() = entries.filterNot { it.isTafseer }
+    }
 
     val attribution get() = "$label · QuranEnc · v$version"
     val source get() = "https://quranenc.com/en/browse/$key"

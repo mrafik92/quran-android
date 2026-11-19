@@ -43,7 +43,7 @@ import kotlin.math.min
 /** Outline width for tajweed pages, as a fraction of the text size. Plain V2 pages are not outlined. */
 internal const val TajweedStroke = 0.035f
 
-internal data class MadaniWord(val key: VerseKey, val glyphs: String, val marker: Boolean)
+internal data class MadaniWord(val key: VerseKey, val position: Int, val glyphs: String, val marker: Boolean)
 
 internal sealed interface MadaniLine {
     data class Text(val words: List<MadaniWord>, val centered: Boolean) : MadaniLine
@@ -86,9 +86,10 @@ internal data class MadaniPage(val lines: List<MadaniLine>, val font: Typeface, 
                                 add(MadaniLine.Text(
                                     words = List(words.length()) { index ->
                                         val word = words.getJSONObject(index)
-                                        val (surah, ayah) = word.getString("location").split(':')
+                                        val (surah, ayah, position) = word.getString("location").split(':')
                                         MadaniWord(
                                             VerseKey(surah.toInt(), ayah.toInt()),
+                                            position.toInt(),
                                             word.getString("qpcV2"),
                                             word.optString("kind") == "marker"
                                         )
@@ -124,7 +125,7 @@ internal fun rememberMadaniPage(page: Int, tajweed: Boolean): MadaniPage? {
     }
 }
 
-internal data class WordPosition(val word: MadaniWord, val x: Float)
+internal data class WordPosition(val word: MadaniWord, val x: Float, val bounds: Rect)
 internal data class SelectionArea(val key: VerseKey, val bounds: Rect)
 private data class LinePosition(
     val line: MadaniLine,
@@ -197,7 +198,7 @@ private fun layoutPage(page: MadaniPage, size: IntSize): PageGeometry {
                 selections += SelectionArea(word.key, area)
             }
             right = left - gap
-            WordPosition(word, left)
+            WordPosition(word, left, area)
         }
         LinePosition(line, top, words, scale)
     }

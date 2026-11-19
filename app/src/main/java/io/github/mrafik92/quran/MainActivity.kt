@@ -12,8 +12,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -60,6 +58,7 @@ class MainActivity : ComponentActivity() {
     private var recitingAyah by mutableStateOf<VerseKey?>(null)
     private var speed by mutableFloatStateOf(1f)
     private var darkTheme by mutableStateOf(false)
+    private var readerForeground by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,7 +94,9 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
             }
             CompositionLocalProvider(LocalMushafPalette provides palette) {
-                MaterialTheme(colorScheme = appColorScheme(palette)) { App() }
+                MaterialTheme(colorScheme = appColorScheme(palette)) {
+                    OpeningApp(skipIntro = savedInstanceState != null)
+                }
             }
         }
     }
@@ -179,6 +180,16 @@ class MainActivity : ComponentActivity() {
         audioError = null
     }
 
+    override fun onResume() {
+        super.onResume()
+        readerForeground = true
+    }
+
+    override fun onPause() {
+        readerForeground = false
+        super.onPause()
+    }
+
     override fun onDestroy() {
         // Leaving the app with Back ends recitation too. Locking the screen or going Home does not
         // finish the activity, so playback and the lock-screen controls continue there.
@@ -190,9 +201,8 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
-    private fun App() {
+    private fun OpeningApp(skipIntro: Boolean) {
         var quran by remember { mutableStateOf<Quran?>(null) }
         var loadError by remember { mutableStateOf(false) }
         LaunchedEffect(Unit) {
@@ -205,15 +215,44 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        var chapter by rememberSaveable { mutableIntStateOf(0) }
-        var startAyah by rememberSaveable { mutableIntStateOf(1) }
-        var pageIndex by rememberSaveable { mutableIntStateOf(0) }
+        var opening by remember { mutableStateOf(!skipIntro) }
+        when {
+            opening -> QuranOpening(onFinished = { opening = false })
+            quran == null && !loadError -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
+            }
+            else -> App(quran, loadError)
+        }
+    }
+
+    private fun savedReadingPosition(quran: Quran): VerseKey? =
+        quran.verses[preferences.getInt("surah", 0)]
+            ?.getOrNull(preferences.getInt("ayah", 1) - 1)?.key
+
+    private fun saveReadingPosition(key: VerseKey, highlight: Boolean) {
+        preferences.edit()
+            .putInt("surah", key.surah)
+            .putInt("ayah", key.ayah)
+            .putBoolean("highlightReadingPosition", highlight)
+            .apply()
+    }
+
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    private fun App(quran: Quran?, loadError: Boolean) {
+        val restoredAyah = remember(quran) { quran?.let(::savedReadingPosition) }
+        var chapter by rememberSaveable { mutableIntStateOf(restoredAyah?.surah ?: 0) }
+        var startAyah by rememberSaveable { mutableIntStateOf(restoredAyah?.ayah ?: 1) }
+        var pageIndex by rememberSaveable { mutableIntStateOf(restoredAyah?.let { quran?.pageIndex(it) } ?: 0) }
         var study by rememberSaveable { mutableStateOf(false) }
         var showAyahSheet by rememberSaveable { mutableStateOf(false) }
         var repeatSurah by rememberSaveable { mutableIntStateOf(0) }
         var repeatAyah by rememberSaveable { mutableIntStateOf(1) }
         var repeatError by rememberSaveable { mutableStateOf(false) }
-        var showAyahHighlight by rememberSaveable { mutableStateOf(false) }
+        var showAyahHighlight by rememberSaveable {
+            val wasInsidePage = restoredAyah != null && restoredAyah != quran?.pages?.get(pageIndex)?.first()?.key
+            mutableStateOf(restoredAyah != null && preferences.getBoolean("highlightReadingPosition", wasInsidePage))
+        }
         var tab by rememberSaveable { mutableIntStateOf(0) }
         // One saved scroll position per index tab, kept while reading and across rotation.
         val surahList = rememberLazyListState()
@@ -237,23 +276,41 @@ class MainActivity : ComponentActivity() {
         }
         var showSources by rememberSaveable { mutableStateOf(false) }
         var reciter by rememberSaveable { mutableStateOf(Reciter.ALAFASY) }
-        var edition by rememberSaveable { mutableStateOf(Edition.ROWWAD) }
+        var studyOptions by remember {
+            mutableStateOf(StudyOptions(
+                display = StudyDisplay.entries.firstOrNull { it.name == preferences.getString("studyDisplay", null) }
+                    ?: StudyDisplay.Tafseer,
+                tafseer = Edition.tafseers.firstOrNull { it.key == preferences.getString("tafseerEdition", null) }
+                    ?: Edition.MUYASSAR,
+                translation = Edition.translations.firstOrNull { it.key == preferences.getString("translationEdition", null) }
+                    ?: Edition.ROWWAD
+            ))
+        }
+        fun updateStudyOptions(options: StudyOptions) {
+            studyOptions = options
+            preferences.edit().putString("studyDisplay", options.display.name)
+                .putString("tafseerEdition", options.tafseer.key)
+                .putString("translationEdition", options.translation.key)
+                .apply()
+        }
         var bookmarkKeys by remember {
             mutableStateOf(preferences.getStringSet("bookmarks", emptySet()).orEmpty().toSet())
         }
         // Bumped to rebuild the reader at a new position, since its pager otherwise keeps its own page.
         var jumpToken by remember { mutableIntStateOf(0) }
-        fun open(surah: Int, ayah: Int = 1) {
-            startAyah = ayah
-            chapter = surah
-            pageIndex = quran?.pageIndex(VerseKey(surah, ayah)) ?: 0
-            showAyahHighlight = ayah != quran?.pages?.get(pageIndex)?.first()?.key?.ayah
+        fun open(key: VerseKey, highlight: Boolean = false) {
+            val content = quran ?: return
+            startAyah = key.ayah
+            chapter = key.surah
+            pageIndex = content.pageIndex(key)
+            showAyahHighlight = highlight || key != content.pages[pageIndex].first().key
             study = false
+            saveReadingPosition(key, showAyahHighlight)
         }
         fun jumpToReciter() {
             val key = recitingAyah ?: return
             repeatSurah = 0
-            open(key.surah, key.ayah)
+            open(key, highlight = true)
             jumpToken++
         }
         fun toggleBookmark(key: VerseKey) {
@@ -262,19 +319,13 @@ class MainActivity : ComponentActivity() {
             preferences.edit().putStringSet("bookmarks", bookmarkKeys).apply()
         }
         // Tapping the surah name on a page returns to the surah list, scrolled to that surah.
-        var revealSurah by rememberSaveable { mutableIntStateOf(0) }
+        var revealSurah by rememberSaveable { mutableIntStateOf(preferences.getInt("surah", 0)) }
         fun openSurahIndex(number: Int) {
             repeatSurah = 0
             study = false
             tab = 0
             revealSurah = number
             chapter = 0
-        }
-        LaunchedEffect(revealSurah, chapter) {
-            if (revealSurah != 0 && chapter == 0) {
-                surahList.scrollToItem((revealSurah - 3).coerceAtLeast(0))
-                revealSurah = 0
-            }
         }
         fun leaveReader() {
             when {
@@ -292,6 +343,7 @@ class MainActivity : ComponentActivity() {
                     chapter = key.surah
                     startAyah = key.ayah
                     showAyahHighlight = true
+                    saveReadingPosition(key, highlight = true)
                     showAyahSheet = true
                 }
                 key.surah != repeatSurah || key.ayah < repeatAyah -> repeatError = true
@@ -460,50 +512,24 @@ class MainActivity : ComponentActivity() {
                         query,
                         onQuery = { query = it },
                         onOpen = { key ->
-                            open(key.surah, key.ayah)
+                            open(key, highlight = true)
                             // Highlight the result even at the top of a page, and rebuild the reader so it lands
                             // there. Large text scrolls to the highlighted ayah.
-                            showAyahHighlight = true
                             jumpToken++
                         }
                     )
                     surah == null -> {
-                        val savedSurah = preferences.getInt("surah", 0)
-                        if (savedSurah != 0) {
-                            TextButton(onClick = { open(savedSurah, preferences.getInt("ayah", 1)) }) {
-                                Text("Continue reading")
+                        val savedAyah = savedReadingPosition(content)
+                        QuranIndex(
+                            content, tab, { tab = it }, listOf(surahList, juzList, bookmarkList)[tab],
+                            bookmarkKeys, savedAyah, revealSurah,
+                            onRevealed = { revealSurah = 0 },
+                            onOpen = { key ->
+                                val resumeHighlight = key == savedAyah &&
+                                    preferences.getBoolean("highlightReadingPosition", false)
+                                open(key, highlight = tab == 2 || resumeHighlight)
                             }
-                        }
-                        TabRow(tab) {
-                            listOf("Surahs", "Juz", "Bookmarks").forEachIndexed { index, label ->
-                                Tab(selected = tab == index, onClick = { tab = index }, text = { Text(label) })
-                            }
-                        }
-                        LazyColumn(Modifier.fillMaxSize(), state = listOf(surahList, juzList, bookmarkList)[tab]) {
-                            when (tab) {
-                                0 -> items(content.surahs, key = { it.number }) { entry ->
-                                    IndexRow("${entry.number}. ${entry.name}", entry.arabic) { open(entry.number) }
-                                }
-                                1 -> items(content.juzStarts.size) { index ->
-                                    val key = content.juzStarts[index]
-                                    IndexRow("Juz ${index + 1}", key.toString()) { open(key.surah, key.ayah) }
-                                }
-                                else -> {
-                                    if (bookmarkKeys.isEmpty()) item {
-                                        Text("Saved ayat will appear here.", Modifier.padding(20.dp))
-                                    }
-                                    val keys = bookmarkKeys.map { value ->
-                                        val (surahNumber, ayah) = value.split(':')
-                                        VerseKey(surahNumber.toInt(), ayah.toInt())
-                                    }.sortedWith(compareBy(VerseKey::surah, VerseKey::ayah))
-                                    items(keys, key = { it.toString() }) { key ->
-                                        IndexRow(content.surahs[key.surah - 1].name, key.toString()) {
-                                            open(key.surah, key.ayah)
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                        )
                     }
                     ayahMode -> {
                         // Start on the ayah the reader was showing: the reciter's if it is on this page,
@@ -518,14 +544,12 @@ class MainActivity : ComponentActivity() {
                         key(jumpToken) { AyahReader(
                             content,
                             initial,
-                            followAyah = recitingAyah,
+                            followAyah = recitingAyah.takeIf { readerForeground },
                             tajweed = showTajweed && content.hasTajweed,
                             onAyahShown = { key ->
-                                chapter = key.surah
-                                startAyah = key.ayah
-                                pageIndex = content.pageIndex(key)
-                                showAyahHighlight = key != content.pages[pageIndex].first().key
-                                preferences.edit().putInt("surah", chapter).putInt("ayah", startAyah).apply()
+                                if (key != VerseKey(chapter, startAyah)) {
+                                    open(key, highlight = true)
+                                }
                             },
                             onAyah = ::selectAyah,
                             onSurahIndex = ::openSurahIndex
@@ -539,18 +563,14 @@ class MainActivity : ComponentActivity() {
                             showAyahHighlight -> VerseKey(chapter, startAyah)
                             else -> recitingAyah
                         },
-                        followAyah = recitingAyah,
+                        followAyah = recitingAyah.takeIf { readerForeground },
                         shadedPassages = if (showPassages) content.shadedPassages.orEmpty() else emptySet(),
                         tajweed = showTajweed && content.hasTajweed,
                         onPage = { index ->
                             if (index != pageIndex) {
                                 val first = content.pages[index].first().key
-                                chapter = first.surah
-                                startAyah = first.ayah
-                                showAyahHighlight = false
+                                open(first)
                             }
-                            pageIndex = index
-                            preferences.edit().putInt("surah", chapter).putInt("ayah", startAyah).apply()
                         },
                         onAyah = ::selectAyah,
                         onSurahIndex = ::openSurahIndex,
@@ -560,11 +580,10 @@ class MainActivity : ComponentActivity() {
                     else -> key(surah.number, startAyah) {
                         val verses = content.verses.getValue(surah.number)
                         Reader(
-                            surah, verses, startAyah, reciter, edition, bookmarkKeys,
+                            surah, verses, startAyah, reciter, studyOptions, ::updateStudyOptions, bookmarkKeys,
                             onReciter = { reciter = it },
-                            onEdition = { edition = it },
                             onPosition = { ayah ->
-                                preferences.edit().putInt("surah", surah.number).putInt("ayah", ayah).apply()
+                                saveReadingPosition(VerseKey(surah.number, ayah), highlight = true)
                             },
                             onBookmark = ::toggleBookmark,
                             onPlay = { key -> play(reciter, surah, key.ayah..surah.count, repeat = false) }
@@ -576,7 +595,8 @@ class MainActivity : ComponentActivity() {
         if (showAyahSheet && content != null && surah != null) {
             val verse = content.verses.getValue(surah.number)[startAyah - 1]
             AyahSheet(
-                surah, verse, reciter, verse.key.toString() in bookmarkKeys,
+                surah, verse, content.pageIndex(verse.key) + 1, showTajweed,
+                reciter, verse.key.toString() in bookmarkKeys, studyOptions, ::updateStudyOptions,
                 onDismiss = { showAyahSheet = false },
                 onReciter = { reciter = it },
                 onBookmark = { toggleBookmark(verse.key) },
@@ -603,15 +623,6 @@ class MainActivity : ComponentActivity() {
 
 private fun speedLabel(value: Float) =
     (if (value % 1f == 0f) value.toInt().toString() else value.toString()) + "×"
-
-@Composable
-private fun IndexRow(title: String, detail: String, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Text(title, Modifier.weight(1f).padding(8.dp), fontSize = 16.sp)
-        Text(detail, Modifier.padding(horizontal = 8.dp), color = MaterialTheme.colorScheme.onSurface)
-    }
-    HorizontalDivider()
-}
 
 @Composable
 private fun SourcesDialog(onDismiss: () -> Unit) {

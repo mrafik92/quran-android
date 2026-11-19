@@ -9,8 +9,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
@@ -18,14 +20,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 
-private sealed interface Notes {
+internal sealed interface Notes {
     data object Loading : Notes
     data object Unavailable : Notes
     data class Ready(val values: Map<Int, StudyNote>) : Notes
 }
 
 @Composable
-private fun notesFor(edition: Edition, surah: Surah, retry: Int): Notes {
+internal fun notesFor(edition: Edition, surah: Surah, retry: Int): Notes {
     return key(edition, surah, retry) {
         produceState<Notes>(Notes.Loading) {
             value = try {
@@ -41,19 +43,20 @@ private fun notesFor(edition: Edition, surah: Surah, retry: Int): Notes {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Reader(
+internal fun Reader(
     surah: Surah,
     verses: List<Verse>,
     startAyah: Int,
     reciter: Reciter,
-    edition: Edition,
+    options: StudyOptions,
+    onOptions: (StudyOptions) -> Unit,
     bookmarks: Set<String>,
     onReciter: (Reciter) -> Unit,
-    onEdition: (Edition) -> Unit,
     onPosition: (Int) -> Unit,
     onBookmark: (VerseKey) -> Unit,
     onPlay: (VerseKey) -> Unit
 ) {
+    val edition = options.translation
     val state = rememberLazyListState(initialFirstVisibleItemIndex = startAyah - 1)
     var studyAyah by remember { mutableStateOf<VerseKey?>(null) }
     var retry by remember { mutableIntStateOf(0) }
@@ -62,8 +65,8 @@ fun Reader(
         snapshotFlow { state.firstVisibleItemIndex }.collect { onPosition(it + 1) }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        Picker("Translation", Edition.entries.take(2), edition, { it.label }, onEdition)
-        Picker("Reciter", Reciter.entries, reciter, { it.label }, onReciter)
+        Picker("Translation", Edition.translations, edition, { it.label }) { onOptions(options.copy(translation = it)) }
+        Picker("Reciter", Reciter.entries, reciter, { it.label }, onPick = onReciter)
     }
     val uri = LocalUriHandler.current
     TextButton(onClick = { uri.openUri(edition.source) }, modifier = Modifier.padding(horizontal = 8.dp)) {
@@ -101,17 +104,22 @@ fun Reader(
             HorizontalDivider(Modifier.padding(bottom = 12.dp))
         }
     }
-    studyAyah?.let { key -> TafseerDialog(surah, key) { studyAyah = null } }
+    studyAyah?.let { key -> TafseerDialog(surah, key, options, onOptions) { studyAyah = null } }
 }
 
 @Composable
-private fun TafseerDialog(surah: Surah, key: VerseKey, onDismiss: () -> Unit) {
+private fun TafseerDialog(
+    surah: Surah, key: VerseKey, options: StudyOptions, onOptions: (StudyOptions) -> Unit, onDismiss: () -> Unit
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Tafseer · $key") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                TafseerContent(surah, key)
+                Picker("Tafseer edition", Edition.tafseers, options.tafseer, { it.label }) {
+                    onOptions(options.copy(tafseer = it))
+                }
+                StudyNoteContent(surah, key, options.tafseer)
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } }
@@ -119,28 +127,43 @@ private fun TafseerDialog(surah: Surah, key: VerseKey, onDismiss: () -> Unit) {
 }
 
 @Composable
-internal fun TafseerContent(surah: Surah, key: VerseKey) {
-    val edition = Edition.MUYASSAR
+internal fun StudyNoteContent(surah: Surah, key: VerseKey, edition: Edition) {
     val uri = LocalUriHandler.current
     var retry by remember { mutableIntStateOf(0) }
-    val tafseer = notesFor(edition, surah, retry)
+    val notes = notesFor(edition, surah, retry)
+    val category = if (edition.isTafseer) "Tafseer" else "Translation"
+    val noteStyle = LocalTextStyle.current.copy(
+        textAlign = if (edition.isTafseer) TextAlign.Right else TextAlign.Start,
+        textDirection = if (edition.isTafseer) TextDirection.Rtl else TextDirection.ContentOrLtr
+    )
     TextButton(onClick = { uri.openUri(edition.source) }) { Text(edition.attribution) }
-    when (tafseer) {
+    when (notes) {
         Notes.Loading -> CircularProgressIndicator()
-        Notes.Unavailable -> TextButton(onClick = { retry++ }) { Text("Tafseer unavailable · Retry") }
+        Notes.Unavailable -> TextButton(onClick = { retry++ }) { Text("$category unavailable · Retry") }
         is Notes.Ready -> {
-            val note = tafseer.values.getValue(key.ayah)
-            Text(note.text, Modifier.fillMaxWidth(), textAlign = TextAlign.Right)
-            if (note.footnotes.isNotBlank()) Text(note.footnotes, textAlign = TextAlign.Right)
+            val note = notes.values.getValue(key.ayah)
+            Text(note.text, Modifier.fillMaxWidth(), style = noteStyle)
+            if (note.footnotes.isNotBlank()) Text(note.footnotes, Modifier.fillMaxWidth(), style = noteStyle)
         }
     }
 }
 
 @Composable
-internal fun <T> Picker(label: String, options: List<T>, selected: T, name: (T) -> String, onPick: (T) -> Unit) {
+internal fun <T> Picker(
+    label: String,
+    options: List<T>,
+    selected: T,
+    name: (T) -> String,
+    icon: ImageVector? = null,
+    onPick: (T) -> Unit
+) {
     var expanded by remember { mutableStateOf(false) }
     Box {
-        TextButton(onClick = { expanded = true }) { Text(label) }
+        if (icon == null) {
+            TextButton(onClick = { expanded = true }) { Text(label) }
+        } else {
+            AyahAction(icon, label) { expanded = true }
+        }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             options.forEach { option ->
                 DropdownMenuItem(

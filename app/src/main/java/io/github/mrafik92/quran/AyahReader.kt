@@ -4,6 +4,7 @@ import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -28,15 +29,19 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -124,7 +129,7 @@ private fun AyahPage(
                 }.takeIf { it.isNotEmpty() }
             }
             if (words != null) {
-                MadaniAyah(words)
+                MadaniAyah(words, onAyah = { selectAyah(key) })
             } else if (first == null) {
                 Text(
                     "${verse.text} ﴿${arabicNumber(key.ayah)}﴾",
@@ -140,30 +145,82 @@ private fun AyahPage(
     }
 }
 
-private data class PlacedRun(val glyphs: String, val paint: Paint, val x: Float, val line: Int)
+private data class PlacedRun(val word: MadaniWord, val paint: Paint, val x: Float, val width: Float, val line: Int)
 
 @Composable
-private fun MadaniAyah(words: List<Pair<MadaniWord, MadaniPage>>) {
+private fun MadaniAyah(
+    words: List<Pair<MadaniWord, MadaniPage>>,
+    onAyah: () -> Unit
+) {
+    val selectAyah by rememberUpdatedState(onAyah)
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val width = with(density) { maxWidth.toPx() }
         val height = with(density) { maxHeight.toPx() }
         val minimum = with(density) { 22.sp.toPx() }
         val palette = LocalMushafPalette.current
-        val layout = remember(words, width, height, palette) { layoutAyah(words, width, height, minimum, palette) }
+        val layout = remember(words, width, height, minimum, palette) {
+            layoutAyah(words, width, height, height / 4.2f, minimum, palette)
+        }
         val scrolls = layout.height > height
         Canvas(
             Modifier.fillMaxWidth()
                 .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .height(with(density) { layout.height.toDp() })
-        ) {
-            drawIntoCanvas { canvas ->
-                layout.runs.forEach { run ->
-                    val center = layout.lineHeight * (run.line + 0.5f)
-                    val baseline = center - (run.paint.ascent() + run.paint.descent()) / 2
-                    canvas.nativeCanvas.drawText(run.glyphs, run.x, baseline, run.paint)
+                .pointerInput(layout) {
+                    detectTapGestures(onTap = { selectAyah() })
                 }
-            }
+        ) {
+            drawAyah(layout)
+        }
+    }
+}
+
+@Composable
+internal fun StudyAyahCalligraphy(verse: Verse, page: Int, tajweed: Boolean, modifier: Modifier = Modifier) {
+    val source = rememberMadaniPage(page, tajweed)
+    val words = remember(source, verse.key) {
+        source?.lines?.filterIsInstance<MadaniLine.Text>()
+            ?.flatMap { line -> line.words.filter { it.key == verse.key } }
+            ?.takeIf { it.firstOrNull()?.position == 1 && it.lastOrNull()?.marker == true }
+            ?.map { it to source }
+    }
+    if (words == null) {
+        Text(
+            verse.text,
+            modifier.fillMaxWidth(),
+            style = TextStyle(
+                fontSize = 26.sp,
+                lineHeight = 48.sp,
+                textAlign = TextAlign.Right,
+                textDirection = TextDirection.Rtl
+            )
+        )
+        return
+    }
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val density = LocalDensity.current
+        val width = with(density) { maxWidth.toPx() }
+        val size = with(density) { 27.sp.toPx() }
+        val palette = LocalMushafPalette.current
+        val layout = remember(words, width, size, palette) {
+            layoutAyah(words, width, Float.POSITIVE_INFINITY, size, size, palette)
+        }
+        Canvas(
+            Modifier.fillMaxWidth().height(with(density) { layout.height.toDp() })
+                .semantics { contentDescription = verse.text }
+        ) {
+            drawAyah(layout)
+        }
+    }
+}
+
+private fun DrawScope.drawAyah(layout: AyahLayout) {
+    drawIntoCanvas { canvas ->
+        layout.runs.forEach { run ->
+            val center = layout.lineHeight * (run.line + 0.5f)
+            val baseline = center - (run.paint.ascent() + run.paint.descent()) / 2
+            canvas.nativeCanvas.drawText(run.word.glyphs, run.x, baseline, run.paint)
         }
     }
 }
@@ -175,6 +232,7 @@ private fun layoutAyah(
     words: List<Pair<MadaniWord, MadaniPage>>,
     width: Float,
     height: Float,
+    preferredSize: Float,
     minimum: Float,
     palette: MushafPalette
 ): AyahLayout {
@@ -207,10 +265,12 @@ private fun layoutAyah(
         return lines
     }
     // Short ayat stop at about two comfortable lines' worth of height instead of filling the screen.
-    var size = height / 4.2f
+    val widthLimit = width / unitWidths.max()
+    val minSize = minOf(minimum, widthLimit)
+    var size = minOf(preferredSize, widthLimit)
     var lines = wrap(size)
-    while (size > minimum && lines.size * size * 1.7f > height) {
-        size = maxOf(minimum, size * 0.94f)
+    while (size > minSize && lines.size * size * 1.7f > height) {
+        size = maxOf(minSize, size * 0.94f)
         lines = wrap(size)
     }
     val lineHeight = size * 1.7f
@@ -229,7 +289,7 @@ private fun layoutAyah(
             val paint = Paint(paints.getValue(source)).apply {
                 color = (if (word.marker) palette.gold else palette.ink).toArgb()
             }
-            PlacedRun(word.glyphs, paint, right - wordWidth, lineNumber).also { right -= wordWidth + gap }
+            PlacedRun(word, paint, right - wordWidth, wordWidth, lineNumber).also { right -= wordWidth + gap }
         }
     }
     return AyahLayout(runs, lineHeight, totalHeight)

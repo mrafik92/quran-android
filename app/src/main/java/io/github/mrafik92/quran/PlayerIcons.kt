@@ -20,6 +20,21 @@ internal object PlayerIcons {
     val Stop: ImageVector = icon("Stop") {
         moveTo(6f, 6f); lineTo(18f, 6f); lineTo(18f, 18f); lineTo(6f, 18f); close()
     }
+    val Repeat: ImageVector = material("Repeat", "M7,7h10v3l4,-4 -4,-4v3H5v6h2zM17,17H7v-3l-4,4 4,4v-3h12v-6h-2z")
+    val Headphones: ImageVector = material(
+        "Headphones",
+        "M12,3a9,9 0,0 0,-9 9v5a3,3 0,0 0,3 3h3v-8H5a7,7 0,0 1,14 0h-4v8h3a3,3 0,0 0,3 -3v-5a9,9 0,0 0,-9 -9z"
+    )
+    val Bookmark: ImageVector = material("Bookmark", "M6,3h12a1,1 0,0 1,1 1v17l-7,-4 -7,4V4a1,1 0,0 1,1 -1z")
+    val BookmarkOutline: ImageVector = material(
+        "BookmarkOutline", "M6,3h12a1,1 0,0 1,1 1v17l-7,-4 -7,4V4a1,1 0,0 1,1 -1zM7,5v12.5l5,-2.9 5,2.9V5z",
+        PathFillType.EvenOdd
+    )
+    val Study: ImageVector = material(
+        "Study", "M2,5c3.5,-1.2 7,-0.8 10,1.4C15,4.2 18.5,3.8 22,5v14c-3.7,-1.3 -7,-0.7 -10,1.6C9,18.3 5.7,17.7 2,19z" +
+            "M4,6.5v10c2.7,-0.5 5,-0.1 7,1V8c-2,-1.5 -4.4,-2.1 -7,-1.5zM13,8v9.5c2,-1.1 4.3,-1.5 7,-1v-10c-2.6,-0.6 -5,0 -7,1.5z",
+        PathFillType.EvenOdd
+    )
 
     /** Magnifier with a plus, for large text. */
     val Zoom: ImageVector = ImageVector.Builder("Zoom", 24.dp, 24.dp, 24f, 24f)
@@ -74,9 +89,9 @@ internal object PlayerIcons {
         moveTo(3f, 14.5f); lineTo(21f, 14.5f); lineTo(21f, 20f); lineTo(3f, 20f); close()
     }
 
-    private fun material(name: String, pathData: String) =
+    private fun material(name: String, pathData: String, fillType: PathFillType = PathFillType.NonZero) =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
-            .addPath(addPathNodes(pathData), fill = SolidColor(Color.Black))
+            .addPath(addPathNodes(pathData), fill = SolidColor(Color.Black), pathFillType = fillType)
             .build()
 
     private fun icon(name: String, shape: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit) =
