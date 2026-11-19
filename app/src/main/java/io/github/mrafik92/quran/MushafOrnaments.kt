@@ -148,12 +148,12 @@ internal fun drawBasmala(
         textAlign = Paint.Align.CENTER
         color = palette.ink.toArgb()
         // Amiri's letters are smaller for their size than the QPC page fonts'.
-        this.textSize = textSize * 1.5f
+        this.textSize = textSize * 1.8f
     }
     val bounds = android.graphics.Rect()
     paint.getTextBounds(text, 0, text.length, bounds)
     // The page's own lines reach about a line height from their top marks to their bottom marks.
-    val fit = min(lineHeight * 1.1f / bounds.height(), maxWidth / bounds.width())
+    val fit = min(lineHeight * 1.15f / bounds.height(), maxWidth / bounds.width())
     if (fit < 1f) paint.textSize *= fit
     drawInkCentered(canvas, text, x, centerY, paint)
 }
