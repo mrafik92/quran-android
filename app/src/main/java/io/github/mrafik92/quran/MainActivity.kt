@@ -62,7 +62,7 @@ class MainActivity : ComponentActivity() {
             .buildAsync()
     }
     private var controller by mutableStateOf<MediaController?>(null)
-    private var audioError by mutableStateOf<String?>(null)
+    private var audioError by mutableStateOf<AudioError?>(null)
     private var isPlaying by mutableStateOf(false)
     private var isRepeating by mutableStateOf(false)
     private var audioTitle by mutableStateOf<String?>(null)
@@ -96,18 +96,18 @@ class MainActivity : ComponentActivity() {
                 controller = controllerFuture.get().also { player ->
                     player.setPlaybackSpeed(preferences.getFloat("playbackSpeed", 1f))
                     updatePlaybackState(player)
+                    // A recreated activity (rotation, font size) reconnects to a player that may have already failed.
+                    if (player.playerError != null) showRecitationError()
                     player.addListener(object : Player.Listener {
                         override fun onEvents(player: Player, events: Player.Events) {
                             updatePlaybackState(player)
                         }
 
-                        override fun onPlayerError(error: PlaybackException) {
-                            audioError = getString(R.string.audio_unavailable)
-                        }
+                        override fun onPlayerError(error: PlaybackException) = showRecitationError()
                     })
                 }
             } catch (_: Exception) {
-                audioError = getString(R.string.audio_connect_failed)
+                audioError = AudioError(getString(R.string.audio_connect_failed))
             }
         }, ContextCompat.getMainExecutor(this))
         setContent {
@@ -156,7 +156,7 @@ class MainActivity : ComponentActivity() {
     private fun play(reciter: Reciter, surah: Surah, range: IntRange, repeat: Boolean) {
         val player = controller
         if (player == null) {
-            audioError = getString(R.string.audio_player_unavailable)
+            audioError = AudioError(getString(R.string.audio_player_unavailable))
             return
         }
         audioError = null
@@ -209,6 +209,18 @@ class MainActivity : ComponentActivity() {
         // ExoPlayer stretches time without changing pitch, so the reciter's voice stays natural.
         controller?.setPlaybackSpeed(value)
         preferences.edit().putFloat("playbackSpeed", value).apply()
+    }
+
+    // The player keeps the failed queue and position, so Retry can prepare it again.
+    private fun showRecitationError() {
+        audioError = AudioError(getString(R.string.audio_unavailable), retryable = true)
+    }
+
+    private fun retryPlayback() {
+        val player = controller ?: return
+        audioError = null
+        player.prepare()
+        player.play()
     }
 
     private fun stopPlayback() {
@@ -504,11 +516,8 @@ class MainActivity : ComponentActivity() {
                 val showPlayer = title != null || error != null
                 val playerControls: @Composable RowScope.() -> Unit = {
                     if (error != null) {
-                        Text(
-                            error,
-                            Modifier.weight(1f).heightIn(min = 48.dp).wrapContentHeight().padding(start = 16.dp),
-                            maxLines = 2
-                        )
+                        // Dismiss stops and clears the failed queue, so no stale title or Play stays behind.
+                        AudioErrorControls(error.message, if (error.retryable) ::retryPlayback else null, ::stopPlayback)
                     } else {
                         PlayerTitle(
                             title.orEmpty(), audioReciter, audioRange.takeIf { isRepeating },
@@ -517,10 +526,6 @@ class MainActivity : ComponentActivity() {
                                 onClickLabel = stringResource(R.string.jump_to_recitation)
                             ) { jumpToReciter() }
                         )
-                    }
-                    if (error != null) {
-                        TextButton(onClick = { audioError = null }) { Text(stringResource(R.string.dismiss)) }
-                    } else {
                         Box {
                             var choosingSpeed by remember { mutableStateOf(false) }
                             val speedDescription = stringResource(R.string.playback_speed, speedLabel(speed))
@@ -722,6 +727,8 @@ class MainActivity : ComponentActivity() {
 }
 
 private val ReaderControlSize = 48.dp
+
+private class AudioError(val message: String, val retryable: Boolean = false)
 
 /**
  * The mushaf reader's bottom slot. It keeps one height whether it is idle, shows the player, or asks for the

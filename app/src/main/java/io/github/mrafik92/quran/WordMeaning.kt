@@ -188,10 +188,7 @@ internal fun WordMeaningDialog(pressed: PressedWord, surah: Surah, onDismiss: ()
                             )
                         }
                         result == null -> CircularProgressIndicator()
-                        else -> {
-                            Text(stringResource(R.string.word_load_error))
-                            TextButton(onClick = { retry++ }) { Text(stringResource(R.string.retry)) }
-                        }
+                        else -> LoadErrorRow(stringResource(R.string.word_load_error), onRetry = { retry++ })
                     }
                 }
             },
@@ -301,7 +298,7 @@ private fun WordContextTafseer(surah: Surah, key: VerseKey) {
     Text(stringResource(R.string.tafseer_ayah, arabicNumber(key.ayah)), style = MaterialTheme.typography.titleSmall)
     when (notes) {
         Notes.Loading -> CircularProgressIndicator()
-        Notes.Unavailable -> TextButton(onClick = { retry++ }) { Text(stringResource(R.string.tafseer_retry)) }
+        Notes.Unavailable -> LoadErrorRow(stringResource(R.string.tafseer_load_error), onRetry = { retry++ })
         is Notes.Ready -> {
             val note = notes.values.getValue(key.ayah)
             Text(note.text, style = MaterialTheme.typography.bodyMedium)
