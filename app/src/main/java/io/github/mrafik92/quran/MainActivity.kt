@@ -555,7 +555,9 @@ class MainActivity : ComponentActivity() {
                             content,
                             initial,
                             followAyah = recitingAyah.takeIf { readerForeground },
+                            recitingAyah = recitingAyah,
                             tajweed = showTajweed && content.hasTajweed,
+                            choosingRange = repeatSurah != 0,
                             onAyahShown = { key ->
                                 if (key != VerseKey(chapter, startAyah)) {
                                     open(key, highlight = true)
@@ -563,7 +565,30 @@ class MainActivity : ComponentActivity() {
                             },
                             onAyah = ::selectAyah,
                             onSurahIndex = ::openSurahIndex
-                        ) }
+                        ) {
+                            // The portrait toolbar's actions that apply to a single ayah, plus its options sheet.
+                            // Large text and passage shading only change the page view, so they stay there.
+                            val hasTajweed = content.hasTajweed
+                            ReaderToolbar(if (hasTajweed) 4 else 3, onIndex = { leaveReader() }) {
+                                IconButton(onClick = { selectAyah(VerseKey(chapter, startAyah)) }) {
+                                    Icon(PlayerIcons.More, stringResource(R.string.open_ayah_options), tint = MushafGold)
+                                }
+                                if (hasTajweed) {
+                                    TajweedToggle(showTajweed) {
+                                        showTajweed = it
+                                        preferences.edit().putBoolean("tajweed", it).apply()
+                                    }
+                                }
+                                ThemeToggle(MushafGold)
+                                IconButton(onClick = {
+                                    searching = true
+                                    repeatSurah = 0
+                                    chapter = 0
+                                }) {
+                                    Icon(PlayerIcons.Search, contentDescription = stringResource(R.string.search), tint = MushafGold)
+                                }
+                            }
+                        } }
                     }
                     !study -> key(jumpToken) { MushafReader(
                         content,

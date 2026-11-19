@@ -1,6 +1,13 @@
 package io.github.mrafik92.quran
 
 import android.graphics.Paint
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,36 +17,54 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -48,20 +73,31 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
+
+/** How long the landscape controls stay up after the last touch, before accessibility settings stretch it. */
+private const val ControlsTimeoutMillis = 4000L
 
 /**
  * Landscape reading: one ayah per screen, in the Madani page calligraphy when the local assets are present.
  * Swiping moves between ayat across the whole Quran, and the view follows the reciter like the page reader.
+ *
+ * A tap shows [toolbar] over the top of the screen and another tap hides it. It also hides itself a few seconds
+ * after the last touch, but not while a dialog or sheet from it is open. While a repeat range is being chosen
+ * ([choosingRange]), a tap picks the ayah instead. Long-pressing a word still opens its meaning.
  */
 @Composable
 fun AyahReader(
     quran: Quran,
     initial: VerseKey,
     followAyah: VerseKey?,
+    recitingAyah: VerseKey?,
     tajweed: Boolean,
+    choosingRange: Boolean,
     onAyahShown: (VerseKey) -> Unit,
     onAyah: (VerseKey) -> Unit,
-    onSurahIndex: (Int) -> Unit
+    onSurahIndex: (Int) -> Unit,
+    toolbar: @Composable () -> Unit
 ) {
     val keys = remember(quran) { (1..quran.surahs.size).flatMap { quran.verses.getValue(it) }.map { it.key } }
     val positions = remember(keys) { keys.withIndex().associate { (index, key) -> key to index } }
@@ -81,9 +117,63 @@ fun AyahReader(
             if (keys[pager.settledPage] == last) pager.animateScrollToPage(positions.getValue(current))
         }
     }
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-        HorizontalPager(pager, Modifier.fillMaxSize().background(MushafPaper)) { index ->
-            AyahPage(quran, keys[index], tajweed, onAyah, onSurahIndex)
+    // Shown on arrival so readers see where the controls went, then tucked away.
+    var controlsVisible by remember { mutableStateOf(true) }
+    var touches by remember { mutableIntStateOf(0) }
+    // A dialog or the ayah sheet takes window focus; keep the toolbar (and the dialog it owns) until it closes.
+    val focused = LocalWindowInfo.current.isWindowFocused
+    val timeout = LocalAccessibilityManager.current?.calculateRecommendedTimeoutMillis(
+        ControlsTimeoutMillis, containsIcons = true, containsText = true, containsControls = true
+    ) ?: ControlsTimeoutMillis
+    // A screen reader user moves through the toolbar one control at a time, so it stays until they tap again.
+    val context = LocalContext.current
+    val exploring = remember(context) {
+        context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
+    }
+    LaunchedEffect(controlsVisible, touches, focused, timeout) {
+        if (controlsVisible && focused && !exploring) {
+            delay(timeout)
+            controlsVisible = false
+        }
+    }
+    Box(Modifier.fillMaxSize().background(MushafPaper)) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            HorizontalPager(pager, Modifier.fillMaxSize()) { index ->
+                val key = keys[index]
+                AyahPage(
+                    quran, key, tajweed,
+                    reciting = key == recitingAyah,
+                    choosingRange = choosingRange,
+                    controlsVisible = controlsVisible,
+                    onTap = { if (choosingRange) onAyah(key) else controlsVisible = !controlsVisible },
+                    onAyah = onAyah,
+                    onSurahIndex = onSurahIndex
+                )
+            }
+        }
+        AnimatedVisibility(
+            controlsVisible,
+            Modifier.align(Alignment.TopCenter),
+            enter = fadeIn() + slideInVertically { -it },
+            exit = fadeOut() + slideOutVertically { -it }
+        ) {
+            Surface(
+                Modifier.fillMaxWidth().pointerInput(Unit) {
+                    // Any touch on the toolbar restarts the hide timer, without taking the touch from its buttons.
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent(PointerEventPass.Initial)
+                            touches++
+                        }
+                    }
+                },
+                color = MushafPaper,
+                shadowElevation = 3.dp
+            ) {
+                Box(Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))) {
+                    toolbar()
+                }
+            }
         }
     }
 }
@@ -93,19 +183,38 @@ private fun AyahPage(
     quran: Quran,
     key: VerseKey,
     tajweed: Boolean,
+    reciting: Boolean,
+    choosingRange: Boolean,
+    controlsVisible: Boolean,
+    onTap: () -> Unit,
     onAyah: (VerseKey) -> Unit,
     onSurahIndex: (Int) -> Unit
 ) {
     val verse = quran.verses.getValue(key.surah)[key.ayah - 1]
+    val surahName = quran.surahs[key.surah - 1].arabic
+    val tap by rememberUpdatedState(onTap)
     val selectAyah by rememberUpdatedState(onAyah)
+    val tapLabel = when {
+        choosingRange -> stringResource(R.string.select_ayah, arabicNumber(key.ayah), surahName)
+        controlsVisible -> stringResource(R.string.hide_reader_controls)
+        else -> stringResource(R.string.show_reader_controls)
+    }
+    val optionsLabel = stringResource(R.string.open_ayah_options)
+    val recitingLabel = stringResource(R.string.ayah_reciting)
+    val palette = LocalMushafPalette.current
+    val mark by animateFloatAsState(if (reciting) 1f else 0f, label = "reciting")
     Column(
         Modifier.fillMaxSize()
-            .clickable(onClickLabel = stringResource(R.string.open_ayah_options)) { selectAyah(key) }
-            .padding(horizontal = 28.dp, vertical = 8.dp)
+            .clickable(onClickLabel = tapLabel) { tap() }
+            .semantics {
+                customActions = listOf(CustomAccessibilityAction(optionsLabel) { selectAyah(key); true })
+            }
+            // Keep the header and text clear of a camera cutout at either side.
+            .windowInsetsPadding(WindowInsets.displayCutout.union(WindowInsets(28.dp, 8.dp, 28.dp, 8.dp)))
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
-                stringResource(R.string.surah_ayah, quran.surahs[key.surah - 1].arabic, arabicNumber(key.ayah)),
+                stringResource(R.string.surah_ayah, surahName, arabicNumber(key.ayah)),
                 Modifier.clickable(onClickLabel = stringResource(R.string.open_surah_list)) { onSurahIndex(key.surah) },
                 color = MushafGold,
                 fontSize = 15.sp
@@ -113,7 +222,10 @@ private fun AyahPage(
             quran.quarterLabel(key)?.let { Text("۞ $it", color = MushafGold, fontSize = 15.sp) }
         }
         Box(
-            Modifier.weight(1f).fillMaxWidth().semantics { contentDescription = verse.text },
+            Modifier.weight(1f).fillMaxWidth().semantics {
+                contentDescription = verse.text
+                if (reciting) stateDescription = recitingLabel
+            },
             contentAlignment = Alignment.Center
         ) {
             // An ayah can run onto the next page, whose words use that page's font.
@@ -131,14 +243,14 @@ private fun AyahPage(
             }
             if (words != null) {
                 var pressedWord by remember(key) { mutableStateOf<MadaniWord?>(null) }
-                MadaniAyah(words, onAyah = { selectAyah(key) }, onWord = { pressedWord = it })
+                MadaniAyah(words, mark, onTap = { tap() }, onWord = { pressedWord = it })
                 pressedWord?.let { word ->
                     WordMeaningDialog(word, quran.surahs[word.key.surah - 1]) { pressedWord = null }
                 }
             } else if (first == null) {
                 Text(
                     "${verse.text} ﴿${arabicNumber(key.ayah)}﴾",
-                    Modifier.verticalScroll(rememberScrollState()),
+                    Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().recitingMark(mark, palette),
                     color = MushafInk,
                     fontFamily = QuranCalligraphy,
                     fontSize = 34.sp,
@@ -150,15 +262,34 @@ private fun AyahPage(
     }
 }
 
+/**
+ * Marks the ayah being recited the way the page reader does: the selection fill behind the text and the
+ * high-contrast cue just outside its right (reading-start) edge, faded in by [amount].
+ */
+private fun Modifier.recitingMark(amount: Float, palette: MushafPalette): Modifier =
+    if (amount == 0f) this else drawBehind {
+        drawRect(palette.selection, alpha = amount)
+        val cueWidth = 3.dp.toPx()
+        val inset = minOf(3.dp.toPx(), size.height * 0.15f)
+        drawRoundRect(
+            palette.selectionCue,
+            Offset(size.width + 2.dp.toPx(), inset),
+            Size(cueWidth, size.height - 2 * inset),
+            CornerRadius(cueWidth / 2),
+            alpha = amount
+        )
+    }
+
 private data class PlacedRun(val word: MadaniWord, val paint: Paint, val x: Float, val width: Float, val line: Int)
 
 @Composable
 private fun MadaniAyah(
     words: List<Pair<MadaniWord, MadaniPage>>,
-    onAyah: () -> Unit,
+    mark: Float,
+    onTap: () -> Unit,
     onWord: (MadaniWord) -> Unit
 ) {
-    val selectAyah by rememberUpdatedState(onAyah)
+    val tap by rememberUpdatedState(onTap)
     val showWord by rememberUpdatedState(onWord)
     val density = LocalDensity.current
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -174,9 +305,10 @@ private fun MadaniAyah(
             Modifier.fillMaxWidth()
                 .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .height(with(density) { layout.height.toDp() })
+                .recitingMark(mark, palette)
                 .pointerInput(layout) {
                     detectTapGestures(
-                        onTap = { selectAyah() },
+                        onTap = { tap() },
                         onLongPress = { point ->
                             val line = (point.y / layout.lineHeight).toInt()
                             layout.runs.firstOrNull {

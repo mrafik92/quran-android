@@ -50,7 +50,7 @@ internal object PlayerIcons {
             "s-0.45,1 -1,1h-2v2c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1v-2h-2C15.45,13 15,12.55 15,12z"
     )
 
-    // Path data from the Material Symbols set (Apache 2.0): dark_mode, light_mode, search and close.
+    // Path data from the Material Symbols set (Apache 2.0): dark_mode, light_mode, search, close and more_vert.
     val Moon: ImageVector = material(
         "Moon",
         "M12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9s9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36c-0.98,1.37 -2.58,2.26 -4.4,2.26" +
@@ -81,6 +81,13 @@ internal object PlayerIcons {
     val Close: ImageVector = material(
         "Close",
         "M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z"
+    )
+
+    /** Three vertical dots (Material Symbols more_vert), for the ayah options in landscape. */
+    val More: ImageVector = material(
+        "More",
+        "M12,8c1.1,0 2,-0.9 2,-2s-0.9,-2 -2,-2 -2,0.9 -2,2 0.9,2 2,2zM12,10c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z" +
+            "M12,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z"
     )
 
     /** Alternating shaded and plain bands, for thematic passages. */

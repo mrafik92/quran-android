@@ -25,6 +25,9 @@
     <string name="open_page_picker">الصفحة %1$s، اضغط للانتقال إلى صفحة أخرى</string>
     <string name="open_surah_list">فتح قائمة السور</string>
     <string name="open_ayah_options">فتح خيارات الآية</string>
+    <string name="show_reader_controls">إظهار أدوات القراءة</string>
+    <string name="hide_reader_controls">إخفاء أدوات القراءة</string>
+    <string name="ayah_reciting">تُتلى الآن</string>
     <string name="select_ayah">اختيار الآية %1$s من %2$s</string>
     <string name="go">انتقال</string>
     <string name="cancel">إلغاء</string>
