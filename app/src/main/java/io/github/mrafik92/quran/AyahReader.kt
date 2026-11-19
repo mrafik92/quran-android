@@ -256,10 +256,6 @@ private fun layoutAyah(
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = source.font
             textSize = 100f
-            if (source.tajweed) {
-                style = Paint.Style.FILL_AND_STROKE
-                strokeJoin = Paint.Join.ROUND
-            }
         }
     }
     val unitWidths = words.map { (word, source) -> paints.getValue(source).measureText(word.glyphs) / 100f }
@@ -290,10 +286,7 @@ private fun layoutAyah(
         lines = wrap(size)
     }
     val lineHeight = size * 1.7f
-    paints.forEach { (source, paint) ->
-        paint.textSize = size
-        if (source.tajweed) paint.strokeWidth = size * TajweedStroke
-    }
+    paints.values.forEach { it.textSize = size }
     val gap = size * 0.3f
     val totalHeight = lines.size * lineHeight
     val runs = lines.flatMapIndexed { lineNumber, line ->
