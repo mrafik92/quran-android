@@ -47,11 +47,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalAccessibilityManager
@@ -242,10 +245,12 @@ private fun AyahPage(
                 }.takeIf { it.isNotEmpty() }
             }
             if (words != null) {
-                var pressedWord by remember(key) { mutableStateOf<MadaniWord?>(null) }
-                MadaniAyah(words, mark, onTap = { tap() }, onWord = { pressedWord = it })
-                pressedWord?.let { word ->
-                    WordMeaningDialog(word, quran.surahs[word.key.surah - 1]) { pressedWord = null }
+                var pressedWord by remember(key) { mutableStateOf<PressedWord?>(null) }
+                MadaniAyah(words, mark, pressedWord?.word, onTap = { tap() }, onWord = { word, anchor ->
+                    pressedWord = PressedWord(word, words.first { it.first == word }.second.font, anchor)
+                })
+                pressedWord?.let { pressed ->
+                    WordMeaningDialog(pressed, quran.surahs[pressed.word.key.surah - 1]) { pressedWord = null }
                 }
             } else if (first == null) {
                 Text(
@@ -286,12 +291,14 @@ private data class PlacedRun(val word: MadaniWord, val paint: Paint, val x: Floa
 private fun MadaniAyah(
     words: List<Pair<MadaniWord, MadaniPage>>,
     mark: Float,
+    pressedWord: MadaniWord?,
     onTap: () -> Unit,
-    onWord: (MadaniWord) -> Unit
+    onWord: (MadaniWord, Rect) -> Unit
 ) {
     val tap by rememberUpdatedState(onTap)
     val showWord by rememberUpdatedState(onWord)
     val density = LocalDensity.current
+    val placement = remember { arrayOfNulls<LayoutCoordinates>(1) }
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
         val width = with(density) { maxWidth.toPx() }
         val height = with(density) { maxHeight.toPx() }
@@ -306,6 +313,7 @@ private fun MadaniAyah(
                 .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .height(with(density) { layout.height.toDp() })
                 .recitingMark(mark, palette)
+                .onGloballyPositioned { placement[0] = it }
                 .pointerInput(layout) {
                     detectTapGestures(
                         onTap = { tap() },
@@ -313,11 +321,20 @@ private fun MadaniAyah(
                             val line = (point.y / layout.lineHeight).toInt()
                             layout.runs.firstOrNull {
                                 it.line == line && !it.word.marker && point.x >= it.x && point.x < it.x + it.width
-                            }?.let { showWord(it.word) }
+                            }?.let { run ->
+                                val bounds = Rect(
+                                    run.x, run.line * layout.lineHeight, run.x + run.width, (run.line + 1) * layout.lineHeight
+                                )
+                                showWord(run.word, placement[0]?.inWindow(bounds) ?: bounds)
+                            }
                         }
                     )
                 }
         ) {
+            layout.runs.firstOrNull { it.word == pressedWord }?.let { run ->
+                val top = run.line * layout.lineHeight
+                drawPressedWord(run.x, top, run.x + run.width, top + layout.lineHeight, palette)
+            }
             drawAyah(layout)
         }
     }

@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -56,8 +58,9 @@ internal fun ZoomedMadaniPage(
     selectedAyah: VerseKey?,
     shadedPassages: Set<VerseKey>,
     zoom: Float,
+    pressedWord: MadaniWord?,
     onAyah: (VerseKey) -> Unit,
-    onWord: (MadaniWord) -> Unit,
+    onWord: (MadaniWord, Rect) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
@@ -67,6 +70,7 @@ internal fun ZoomedMadaniPage(
     val selectAyah by rememberUpdatedState(onAyah)
     val showWord by rememberUpdatedState(onWord)
     val scroll = rememberScrollState()
+    val placement = remember { arrayOfNulls<LayoutCoordinates>(1) }
     BoxWithConstraints(modifier) {
         val width = with(density) { maxWidth.toPx() }
         val viewport = with(density) { maxHeight.toPx() }
@@ -92,6 +96,7 @@ internal fun ZoomedMadaniPage(
             Modifier.fillMaxWidth()
                 .verticalScroll(scroll)
                 .height(with(density) { layout.height.toDp() })
+                .onGloballyPositioned { placement[0] = it }
                 .pointerInput(layout) {
                     detectTapGestures(
                         onTap = { point ->
@@ -100,7 +105,7 @@ internal fun ZoomedMadaniPage(
                         onLongPress = { point ->
                             layout.rows.asSequence().filterIsInstance<ZoomRow.Words>().flatMap { it.words.asSequence() }
                                 .firstOrNull { !it.word.marker && it.bounds.contains(point) }
-                                ?.let { showWord(it.word) }
+                                ?.let { showWord(it.word, placement[0]?.inWindow(it.bounds) ?: it.bounds) }
                         }
                     )
                 }
@@ -112,6 +117,14 @@ internal fun ZoomedMadaniPage(
         ) {
             drawMushafHighlights(bands, highlight.value, shadedPassages, palette)
             val paint = layout.paint
+            if (pressedWord != null) {
+                layout.rows.filterIsInstance<ZoomRow.Words>().firstNotNullOfOrNull { row ->
+                    row.words.firstOrNull { it.word == pressedWord }?.let { row to it }
+                }?.let { (row, placed) ->
+                    val width = paint.measureText(placed.word.glyphs)
+                    drawPressedWord(placed.x, row.top, placed.x + width, row.top + layout.lineHeight, palette)
+                }
+            }
             val decoration = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 typeface = amiri
                 textAlign = Paint.Align.CENTER
