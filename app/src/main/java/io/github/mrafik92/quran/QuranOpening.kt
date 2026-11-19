@@ -74,7 +74,7 @@ internal fun QuranOpening(onFinished: () -> Unit) {
                 )
             }
             Text(
-                "الْقُرْآنُ الْكَرِيمُ",
+                stringResource(R.string.opening_title),
                 modifier = Modifier.graphicsLayer {
                     alpha = titleProgress.value
                     translationY = 8.dp.toPx() * (1f - alpha)

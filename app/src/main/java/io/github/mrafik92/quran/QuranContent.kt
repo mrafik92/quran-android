@@ -2,6 +2,7 @@ package io.github.mrafik92.quran
 
 import android.content.res.AssetManager
 import android.util.Xml
+import androidx.annotation.StringRes
 import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
 import java.io.FileNotFoundException
@@ -47,17 +48,7 @@ data class Quran(
 ) {
     private val quarterNumbers = quarters.withIndex().associate { (index, key) -> key to index }
 
-    /** Names the hizb division that starts at [key], as printed in the Madani mushaf margin. */
-    fun quarterLabel(key: VerseKey): String? {
-        val index = quarterNumbers[key]?.takeIf { it > 0 } ?: return null
-        val hizb = arabicNumber(index / 4 + 1)
-        return when (index % 4) {
-            0 -> "الحزب $hizb"
-            1 -> "ربع الحزب $hizb"
-            2 -> "نصف الحزب $hizb"
-            else -> "ثلاثة أرباع الحزب $hizb"
-        }
-    }
+    internal fun quarterIndex(key: VerseKey) = quarterNumbers[key]?.takeIf { it > 0 }
 
     private val pageNumbers = buildMap {
         pages.forEachIndexed { index, page -> page.forEach { put(it.key, index) } }
@@ -127,20 +118,25 @@ data class Quran(
     }
 }
 
-enum class Edition(val label: String, val key: String, val version: String, val isTafseer: Boolean = false) {
-    ROWWAD("Rowwad Translation Center", "english_rwwad", "1.0.21"),
-    NOOR("Noor International Center", "english_saheeh", "1.1.2"),
-    MUYASSAR("At-Tafsir Al-Muyassar", "arabic_moyassar", "1.0.1", true),
-    MUKHTASAR("Al-Mukhtasar", "arabic_mokhtasar", "1.0.0", true),
-    YASEER("Al-Yaseer", "arabic_yaseer", "1.0.22", true),
-    NAFAHAT("Al-Nafahāt Al-Makkiyyah", "arabic_nafahat", "1.0.0", true);
+enum class Edition(
+    @StringRes val label: Int,
+    val key: String,
+    val version: String,
+    @StringRes val englishCredit: Int? = null,
+    val isTafseer: Boolean = false
+) {
+    ROWWAD(R.string.edition_rowwad, "english_rwwad", "1.0.21", R.string.translation_rowwad_attribution),
+    NOOR(R.string.edition_noor, "english_saheeh", "1.1.2", R.string.translation_noor_attribution),
+    MUYASSAR(R.string.edition_muyassar, "arabic_moyassar", "1.0.1", isTafseer = true),
+    MUKHTASAR(R.string.edition_mukhtasar, "arabic_mokhtasar", "1.0.0", isTafseer = true),
+    YASEER(R.string.edition_yaseer, "arabic_yaseer", "1.0.22", isTafseer = true),
+    NAFAHAT(R.string.edition_nafahat, "arabic_nafahat", "1.0.0", isTafseer = true);
 
     companion object {
         val tafseers get() = entries.filter { it.isTafseer }
         val translations get() = entries.filterNot { it.isTafseer }
     }
 
-    val attribution get() = "$label · QuranEnc · v$version"
     val source get() = "https://quranenc.com/en/browse/$key"
 
     fun read(surah: Surah): Map<Int, StudyNote> {

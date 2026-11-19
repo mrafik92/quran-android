@@ -20,6 +20,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.LayoutDirection
@@ -121,14 +122,14 @@ internal fun WordMeaningDialog(word: MadaniWord, surah: Surah, onDismiss: () -> 
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text("معنى الكلمة") },
+            title = { Text(stringResource(R.string.word_meaning)) },
             text = {
                 Column(
                     Modifier.verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        "${surah.arabic} · الآية ${arabicNumber(word.key.ayah)} · الكلمة ${arabicNumber(word.position)}",
+                        stringResource(R.string.word_reference, surah.arabic, arabicNumber(word.key.ayah), arabicNumber(word.position)),
                         style = MaterialTheme.typography.labelMedium
                     )
                     val meaning = result?.getOrNull()
@@ -137,30 +138,30 @@ internal fun WordMeaningDialog(word: MadaniWord, surah: Surah, onDismiss: () -> 
                             Text(meaning.arabic, fontFamily = FontFamily(Font(R.font.amiri_quran)), fontSize = 26.sp)
                             val gloss = meaning.gloss
                             if (gloss == null) {
-                                Text("لا يتوفّر شرح مستقلّ لهذه الكلمة في هذا الموضع.")
+                                Text(stringResource(R.string.word_no_gloss))
                                 if (showTafseer) {
                                     WordContextTafseer(surah, word.key)
                                 } else {
-                                    TextButton(onClick = { showTafseer = true }) { Text("عرض تفسير الآية") }
+                                    TextButton(onClick = { showTafseer = true }) { Text(stringResource(R.string.word_show_tafseer)) }
                                 }
                             } else {
-                                gloss.phrase?.let { Text("شرح العبارة «$it»", style = MaterialTheme.typography.titleSmall) }
+                                gloss.phrase?.let { Text(stringResource(R.string.word_phrase, it), style = MaterialTheme.typography.titleSmall) }
                                 Text(gloss.text, style = MaterialTheme.typography.bodyLarge)
                                 Text(gloss.book, style = MaterialTheme.typography.bodySmall)
                             }
                             TextButton(onClick = {
                                 uri.openUri("https://api.quranpedia.net/embed?surah=${word.key.surah}&ayah=${word.key.ayah}&type=meanings")
-                            }) { Text("الموسوعة القرآنية") }
+                            }) { Text(stringResource(R.string.quranpedia)) }
                         }
                         result == null -> CircularProgressIndicator()
                         else -> {
-                            Text("تعذّر تحميل معنى الكلمة.")
-                            TextButton(onClick = { retry++ }) { Text("إعادة المحاولة") }
+                            Text(stringResource(R.string.word_load_error))
+                            TextButton(onClick = { retry++ }) { Text(stringResource(R.string.retry)) }
                         }
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = onDismiss) { Text("تمّ") } }
+            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
         )
     }
 }
@@ -170,16 +171,16 @@ private fun WordContextTafseer(surah: Surah, key: VerseKey) {
     var retry by remember(key) { mutableIntStateOf(0) }
     val notes = notesFor(Edition.MUYASSAR, surah, retry)
     val uri = LocalUriHandler.current
-    Text("تفسير الآية", style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(R.string.tafseer_ayah, arabicNumber(key.ayah)), style = MaterialTheme.typography.titleSmall)
     when (notes) {
         Notes.Loading -> CircularProgressIndicator()
-        Notes.Unavailable -> TextButton(onClick = { retry++ }) { Text("تعذّر تحميل التفسير. أعد المحاولة") }
+        Notes.Unavailable -> TextButton(onClick = { retry++ }) { Text(stringResource(R.string.tafseer_retry)) }
         is Notes.Ready -> {
             val note = notes.values.getValue(key.ayah)
             Text(note.text, style = MaterialTheme.typography.bodyMedium)
             if (note.footnotes.isNotBlank()) Text(note.footnotes, style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { uri.openUri("https://quranenc.com/ar/browse/arabic_moyassar/${key.surah}/${key.ayah}") }) {
-                Text("التفسير الميسّر · موسوعة القرآن الكريم")
+                Text(stringResource(R.string.word_tafseer_source))
             }
         }
     }

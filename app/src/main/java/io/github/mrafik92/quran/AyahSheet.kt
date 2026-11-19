@@ -1,5 +1,6 @@
 package io.github.mrafik92.quran
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -25,10 +26,11 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 
-internal enum class StudyDisplay(val label: String) {
-    Tafseer("Tafseer"), Translation("Translation"), Both("Both")
+internal enum class StudyDisplay(@StringRes val label: Int) {
+    Tafseer(R.string.tafseer), Translation(R.string.translation), Both(R.string.study_both)
 }
 
 internal data class StudyOptions(
@@ -60,42 +62,42 @@ internal fun AyahSheet(
         Column(
             Modifier.fillMaxHeight(0.9f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)
         ) {
-            Text("${surah.name} · Ayah ${verse.key.ayah}", style = MaterialTheme.typography.titleLarge)
+            Text(stringResource(R.string.surah_ayah, surah.arabic, arabicNumber(verse.key.ayah)), style = MaterialTheme.typography.titleLarge)
             StudyAyahCalligraphy(verse, page, tajweed, Modifier.padding(vertical = 8.dp))
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                AyahAction(PlayerIcons.Play, "Play", prominent = true, onClick = onPlay)
-                AyahAction(PlayerIcons.Repeat, "Repeat from here", onClick = onRepeat)
-                Picker("Reciter", Reciter.entries, reciter, { it.label }, PlayerIcons.Headphones, onReciter)
+                AyahAction(PlayerIcons.Play, stringResource(R.string.play), prominent = true, onClick = onPlay)
+                AyahAction(PlayerIcons.Repeat, stringResource(R.string.repeat_from_here), onClick = onRepeat)
+                Picker(stringResource(R.string.reciter), Reciter.entries, reciter, { stringResource(it.label) }, PlayerIcons.Headphones, onReciter)
                 AyahAction(
                     if (bookmarked) PlayerIcons.Bookmark else PlayerIcons.BookmarkOutline,
-                    if (bookmarked) "Remove bookmark" else "Bookmark",
+                    if (bookmarked) stringResource(R.string.remove_bookmark) else stringResource(R.string.add_bookmark),
                     onClick = onBookmark
                 )
-                AyahAction(PlayerIcons.Study, "Full surah study", onClick = onStudy)
+                AyahAction(PlayerIcons.Study, stringResource(R.string.study_surah), onClick = onStudy)
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             FlowRow {
-                Picker("Show: " + options.display.label, StudyDisplay.entries, options.display, { it.label }) {
+                Picker(stringResource(R.string.study_display, stringResource(options.display.label)), StudyDisplay.entries, options.display, { stringResource(it.label) }) {
                     onOptions(options.copy(display = it))
                 }
                 if (options.display != StudyDisplay.Translation) {
-                    Picker("Tafseer edition", Edition.tafseers, options.tafseer, { it.label }) {
+                    Picker(stringResource(R.string.tafseer_edition), Edition.tafseers, options.tafseer, { stringResource(it.label) }) {
                         onOptions(options.copy(tafseer = it))
                     }
                 }
                 if (options.display != StudyDisplay.Tafseer) {
-                    Picker("Translation edition", Edition.translations, options.translation, { it.label }) {
+                    Picker(stringResource(R.string.translation_edition), Edition.translations, options.translation, { stringResource(it.label) }) {
                         onOptions(options.copy(translation = it))
                     }
                 }
             }
             if (options.display != StudyDisplay.Translation) {
-                Text("Tafseer", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.tafseer), style = MaterialTheme.typography.titleMedium)
                 StudyNoteContent(surah, verse.key, options.tafseer)
             }
             if (options.display != StudyDisplay.Tafseer) {
                 if (options.display == StudyDisplay.Both) HorizontalDivider(Modifier.padding(vertical = 12.dp))
-                Text("Translation", style = MaterialTheme.typography.titleMedium)
+                Text(stringResource(R.string.translation), style = MaterialTheme.typography.titleMedium)
                 StudyNoteContent(surah, verse.key, options.translation)
             }
         }

@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -58,23 +59,23 @@ internal fun QuranIndex(
 
     Column(Modifier.fillMaxSize().background(MushafPaper)) {
         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-            listOf("Surahs", "Juz", "Bookmarks").forEachIndexed { index, label ->
+            listOf(R.string.surahs, R.string.juz_tab, R.string.bookmarks).forEachIndexed { index, label ->
                 SegmentedButton(
                     selected = tab == index, onClick = { onTab(index) },
                     shape = SegmentedButtonDefaults.itemShape(index, 3), icon = {}
-                ) { Text(label, fontSize = 15.sp) }
+                ) { Text(stringResource(label), fontSize = 15.sp) }
             }
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             LazyColumn(state = listState, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 2.dp)) {
                 if (tab == 2 && entries.isEmpty()) item {
-                    Text("Saved ayat will appear here.", Modifier.padding(vertical = 24.dp), color = MushafGold)
+                    Text(stringResource(R.string.bookmarks_empty), Modifier.padding(vertical = 24.dp), color = MushafGold)
                 }
                 items(entries, key = { (it.juz ?: 0).toString() + ":" + it.key }) { entry ->
                     val key = entry.key
                     val surah = quran.surahs[key.surah - 1]
                     val juz = entry.juz
-                    val juzLabel = juz?.let { "الجزء " + arabicNumber(it) }
+                    val juzLabel = juz?.let { stringResource(R.string.juz_number, arabicNumber(it)) }
                     if (tab == 0 && juzLabel != null) {
                         Text(
                             juzLabel, Modifier.padding(top = 7.dp, bottom = 1.dp),
@@ -88,14 +89,14 @@ internal fun QuranIndex(
                         val resume = savedAyah?.takeIf { tab == 0 && it.surah == key.surah }
                         val destination = resume ?: key
                         val page = arabicNumber(quran.pageIndex(destination) + 1)
-                        val pageLabel = if (resume != null) "آخر موضع: الصفحة $page" else "الصفحة $page"
-                        val ayahLabel = "الآية " + arabicNumber(key.ayah)
+                        val pageLabel = stringResource(if (resume != null) R.string.last_page else R.string.page_number, page)
+                        val ayahLabel = stringResource(R.string.ayah_number, arabicNumber(key.ayah))
                         val detail = when (tab) {
                             0 -> listOfNotNull(
-                                pageLabel, arabicNumber(surah.count) + " آية",
+                                pageLabel, stringResource(R.string.ayah_count, arabicNumber(surah.count)),
                                 when (surah.revelation) {
-                                    "Meccan" -> "مكية"
-                                    "Medinan" -> "مدنية"
+                                    "Meccan" -> stringResource(R.string.meccan)
+                                    "Medinan" -> stringResource(R.string.medinan)
                                     else -> null
                                 }
                             ).joinToString(" · ")
