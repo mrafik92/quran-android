@@ -23,11 +23,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import kotlinx.coroutines.launch
 
 private val indexLineHeight = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 private val verseOrder = compareBy(VerseKey::surah, VerseKey::ayah)
@@ -59,7 +61,7 @@ internal fun surahIndexEntries(surahCount: Int, juzStarts: List<VerseKey>): List
 internal fun QuranIndex(
     quran: Quran, tab: Int, onTab: (Int) -> Unit, listState: LazyListState,
     bookmarks: Set<String>, savedAyah: VerseKey?, revealSurah: Int,
-    onRevealed: () -> Unit, onOpen: (VerseKey) -> Unit
+    onRevealed: () -> Unit, onOpen: (VerseKey) -> Unit, onToggleBookmark: (VerseKey) -> Unit
 ) {
     val juzEntries = remember(quran) { quran.juzStarts.mapIndexed { index, key -> IndexEntry(key, index + 1..index + 1) } }
     val surahEntries = remember(quran) { surahIndexEntries(quran.surahs.size, quran.juzStarts) }
@@ -68,6 +70,18 @@ internal fun QuranIndex(
             val (surah, ayah) = value.split(':')
             VerseKey(surah.toInt(), ayah.toInt())
         }.sortedWith(verseOrder).map { IndexEntry(it) }
+    }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val undo = stringResource(R.string.undo)
+    val removedMessage = stringResource(R.string.bookmark_removed)
+    fun removeBookmark(key: VerseKey, label: String) {
+        onToggleBookmark(key)
+        snackbar.currentSnackbarData?.dismiss()
+        scope.launch {
+            val result = snackbar.showSnackbar(removedMessage.format(label), undo, duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) onToggleBookmark(key)
+        }
     }
     LaunchedEffect(tab, revealSurah, listState) {
         if (tab == 0 && revealSurah != 0) {
@@ -82,13 +96,12 @@ internal fun QuranIndex(
         else -> savedEntries
     }
 
-    Column(Modifier.fillMaxSize().background(MushafPaper)) {
+    // The undo prompt for a removed bookmark floats over the bottom of the list.
+    Box(Modifier.fillMaxSize()) { Column(Modifier.fillMaxSize().background(MushafPaper)) {
         IndexTabs(tab, onTab)
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             LazyColumn(state = listState, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 2.dp)) {
-                if (tab == 2 && entries.isEmpty()) item {
-                    Text(stringResource(R.string.bookmarks_empty), Modifier.padding(vertical = 24.dp), color = MushafGold)
-                }
+                if (tab == 2 && entries.isEmpty()) item { BookmarksEmpty() }
                 items(entries, key = { (it.juz?.first ?: 0).toString() + ":" + it.key }) { entry ->
                     val key = entry.key
                     val surah = quran.surahs[key.surah - 1]
@@ -120,17 +133,43 @@ internal fun QuranIndex(
                             1 -> listOf(surah.arabic, ayahLabel, pageLabel).joinToString(" · ")
                             else -> "$ayahLabel · $pageLabel"
                         }
+                        val ayahTitle = stringResource(R.string.surah_ayah, surah.arabic, arabicNumber(key.ayah))
                         IndexEntryRow(
                             title = juzLabel ?: surah.arabic,
                             detail = detail,
-                            number = juz?.first ?: if (tab == 2) key.ayah else key.surah,
+                            number = juz?.first ?: if (tab == 2) null else key.surah,
                             current = resume != null,
-                            onClick = { onOpen(destination) }
+                            onClick = { onOpen(destination) },
+                            // A bookmark shows the start of its ayah in place of a repeated ayah number.
+                            preview = if (tab == 2) quran.verses.getValue(key.surah)[key.ayah - 1].text else null,
+                            onRemove = if (tab == 2) ({ removeBookmark(key, ayahTitle) }) else null,
+                            removeLabel = stringResource(R.string.remove_bookmark_of, ayahTitle)
                         )
                     }
                 }
             }
         }
+    }
+    SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+@Composable
+private fun BookmarksEmpty() {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Icon(PlayerIcons.BookmarkOutline, contentDescription = null, Modifier.size(40.dp), tint = MushafGold)
+        Text(
+            stringResource(R.string.bookmarks_empty), color = MushafInk, textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.titleMedium
+        )
+        Text(
+            stringResource(R.string.bookmarks_empty_hint), color = MushafGold, textAlign = TextAlign.Center,
+            style = MaterialTheme.typography.bodyLarge
+        )
     }
 }
 
@@ -168,7 +207,10 @@ private fun IndexTabs(tab: Int, onTab: (Int) -> Unit) {
 }
 
 @Composable
-private fun IndexEntryRow(title: String, detail: String, number: Int, current: Boolean, onClick: () -> Unit) {
+private fun IndexEntryRow(
+    title: String, detail: String, number: Int?, current: Boolean, onClick: () -> Unit,
+    preview: String? = null, onRemove: (() -> Unit)? = null, removeLabel: String = ""
+) {
     val colors = MaterialTheme.colorScheme
     Row(
         Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
@@ -180,7 +222,11 @@ private fun IndexEntryRow(title: String, detail: String, number: Int, current: B
             Modifier.size(42.dp).background(if (current) colors.primary else colors.surfaceVariant, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Text(arabicNumber(number), color = if (current) colors.onPrimary else colors.onSurfaceVariant, fontSize = 18.sp)
+            if (number != null) {
+                Text(arabicNumber(number), color = if (current) colors.onPrimary else colors.onSurfaceVariant, fontSize = 18.sp)
+            } else {
+                Icon(PlayerIcons.Bookmark, contentDescription = null, Modifier.size(20.dp), tint = colors.primary)
+            }
         }
         Column(Modifier.weight(1f)) {
             Text(
@@ -192,6 +238,17 @@ private fun IndexEntryRow(title: String, detail: String, number: Int, current: B
                 )
             )
             Text(detail, color = MushafGold, fontSize = 15.sp, lineHeight = 20.sp)
+            if (preview != null) {
+                Text(
+                    preview, color = MushafInk, fontFamily = QuranCalligraphy, fontSize = 19.sp,
+                    lineHeight = 19.sp * QuranLineHeight, maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        if (onRemove != null) {
+            IconButton(onClick = onRemove) {
+                Icon(PlayerIcons.Close, contentDescription = removeLabel, tint = MushafGold)
+            }
         }
     }
     HorizontalDivider(color = MushafGold.copy(alpha = 0.16f))

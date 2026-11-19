@@ -538,7 +538,8 @@ class MainActivity : ComponentActivity() {
                                 val resumeHighlight = key == savedAyah &&
                                     preferences.getBoolean("highlightReadingPosition", false)
                                 open(key, highlight = tab == 2 || resumeHighlight)
-                            }
+                            },
+                            onToggleBookmark = ::toggleBookmark
                         )
                     }
                     ayahMode -> {
