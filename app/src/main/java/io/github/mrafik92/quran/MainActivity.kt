@@ -38,6 +38,7 @@ import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
@@ -209,6 +210,13 @@ class MainActivity : ComponentActivity() {
         val bookmarkList = rememberLazyListState()
         var showPassages by rememberSaveable { mutableStateOf(preferences.getBoolean("thematicShading", true)) }
         var showTajweed by rememberSaveable { mutableStateOf(preferences.getBoolean("tajweed", true)) }
+        var largeText by rememberSaveable { mutableStateOf(preferences.getBoolean("largeText", false)) }
+        var zoom by rememberSaveable { mutableFloatStateOf(preferences.getFloat("zoom", 1.5f)) }
+        // Save the pinch size once the fingers settle rather than on every frame.
+        LaunchedEffect(zoom) {
+            delay(400)
+            preferences.edit().putFloat("zoom", zoom).apply()
+        }
         var showSources by rememberSaveable { mutableStateOf(false) }
         var reciter by rememberSaveable { mutableStateOf(Reciter.ALAFASY) }
         var edition by rememberSaveable { mutableStateOf(Edition.ROWWAD) }
@@ -290,6 +298,10 @@ class MainActivity : ComponentActivity() {
                     ) {
                         TextButton(onClick = { leaveReader() }) { Text("الفهرس", color = MushafGold) }
                         Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                            ReaderToggle(largeText, PlayerIcons.Zoom, "Large text, pinch to resize") {
+                                largeText = it
+                                preferences.edit().putBoolean("largeText", it).apply()
+                            }
                             if (content?.hasTajweed == true) {
                                 ReaderToggle(showTajweed, onChange = {
                                     showTajweed = it
@@ -460,7 +472,9 @@ class MainActivity : ComponentActivity() {
                             preferences.edit().putInt("surah", chapter).putInt("ayah", startAyah).apply()
                         },
                         onAyah = ::selectAyah,
-                        onSurahIndex = ::openSurahIndex
+                        onSurahIndex = ::openSurahIndex,
+                        zoom = if (largeText) zoom else null,
+                        onZoom = { change -> zoom = (zoom * change).coerceIn(MinZoom, MaxZoom) }
                     ) }
                     else -> key(surah.number, startAyah) {
                         val verses = content.verses.getValue(surah.number)

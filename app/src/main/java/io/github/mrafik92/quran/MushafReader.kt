@@ -1,6 +1,11 @@
 package io.github.mrafik92.quran
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -67,7 +72,9 @@ fun MushafReader(
     tajweed: Boolean,
     onPage: (Int) -> Unit,
     onAyah: (VerseKey) -> Unit,
-    onSurahIndex: (Int) -> Unit
+    onSurahIndex: (Int) -> Unit,
+    zoom: Float?,
+    onZoom: (Float) -> Unit
 ) {
     val pager = rememberPagerState(initialPage = initialPage) { quran.pages.size }
     val scope = rememberCoroutineScope()
@@ -92,13 +99,29 @@ fun MushafReader(
     }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Column(Modifier.fillMaxSize().background(MushafPaper)) {
+            val zoomBy by rememberUpdatedState(onZoom)
+            // In large-text mode, two fingers resize the text. The gesture is taken before the pager and the
+            // page scroll see it, so one-finger swipes and scrolling keep working.
+            val pinch = if (zoom == null) Modifier else Modifier.pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    do {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        if (event.changes.count { it.pressed } >= 2) {
+                            val change = event.calculateZoom()
+                            if (change != 1f) zoomBy(change)
+                            event.changes.forEach { it.consume() }
+                        }
+                    } while (event.changes.any { it.pressed })
+                }
+            }
             HorizontalPager(
                 state = pager,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).then(pinch),
                 verticalAlignment = Alignment.Top
             ) { index ->
                 // Pages turn by swiping. The page number in each page's heading opens Go to page.
-                MushafPage(quran, index, selectedAyah, shadedPassages, tajweed, onAyah, onSurahIndex) {
+                MushafPage(quran, index, selectedAyah, shadedPassages, tajweed, zoom, onAyah, onSurahIndex) {
                     showPagePicker = true
                 }
             }
@@ -139,6 +162,7 @@ private fun MushafPage(
     selectedAyah: VerseKey?,
     shadedPassages: Set<VerseKey>,
     tajweed: Boolean,
+    zoom: Float?,
     onAyah: (VerseKey) -> Unit,
     onSurahIndex: (Int) -> Unit,
     onPagePicker: () -> Unit
@@ -154,12 +178,18 @@ private fun MushafPage(
     if (madani != null) {
         Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
             PageHeading(quran.surahs[first.surah - 1].arabic, juz, index + 1, quarter, onPagePicker) { onSurahIndex(first.surah) }
-            MadaniPageBody(
-                madani, quran, selectedAyah, shadedPassages, quarterStarts,
-                // The mushaf opens right to left, so odd pages sit on the right with their outer margin on the right.
-                outerMarginRight = index % 2 == 0,
-                onAyah, Modifier.weight(1f).fillMaxWidth()
-            )
+            if (zoom != null) {
+                ZoomedMadaniPage(
+                    madani, quran, selectedAyah, shadedPassages, zoom, onAyah, Modifier.weight(1f).fillMaxWidth()
+                )
+            } else {
+                MadaniPageBody(
+                    madani, quran, selectedAyah, shadedPassages, quarterStarts,
+                    // The mushaf opens right to left, so odd pages sit on the right with their outer margin on the right.
+                    outerMarginRight = index % 2 == 0,
+                    onAyah, Modifier.weight(1f).fillMaxWidth()
+                )
+            }
         }
         return
     }
@@ -223,8 +253,8 @@ private fun MushafPage(
                 style = TextStyle(
                     color = MushafInk,
                     fontFamily = PageFont,
-                    fontSize = 26.sp,
-                    lineHeight = 38.sp,
+                    fontSize = 26.sp * (zoom ?: 1f),
+                    lineHeight = 38.sp * (zoom ?: 1f),
                     textAlign = TextAlign.Right,
                     textDirection = TextDirection.Rtl
                 )

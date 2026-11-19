@@ -124,8 +124,8 @@ internal fun rememberMadaniPage(page: Int, tajweed: Boolean): MadaniPage? {
     }
 }
 
-private data class WordPosition(val word: MadaniWord, val x: Float)
-private data class SelectionArea(val key: VerseKey, val bounds: Rect)
+internal data class WordPosition(val word: MadaniWord, val x: Float)
+internal data class SelectionArea(val key: VerseKey, val bounds: Rect)
 private data class LinePosition(
     val line: MadaniLine,
     val top: Float,
@@ -307,7 +307,7 @@ internal fun MadaniPageBody(
     }
 }
 
-private fun drawInkCentered(canvas: android.graphics.Canvas, text: String, x: Float, centerY: Float, paint: Paint) {
+internal fun drawInkCentered(canvas: android.graphics.Canvas, text: String, x: Float, centerY: Float, paint: Paint) {
     val bounds = android.graphics.Rect()
     paint.getTextBounds(text, 0, text.length, bounds)
     canvas.drawText(text, x, centerY - bounds.exactCenterY(), paint)

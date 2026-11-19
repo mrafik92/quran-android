@@ -1,6 +1,7 @@
 package io.github.mrafik92.quran
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
@@ -19,6 +20,19 @@ internal object PlayerIcons {
     val Stop: ImageVector = icon("Stop") {
         moveTo(6f, 6f); lineTo(18f, 6f); lineTo(18f, 18f); lineTo(6f, 18f); close()
     }
+
+    /** Magnifier with a plus, for large text. */
+    val Zoom: ImageVector = ImageVector.Builder("Zoom", 24.dp, 24.dp, 24f, 24f)
+        .path(fill = SolidColor(Color.Black), pathFillType = PathFillType.EvenOdd) {
+            moveTo(3.5f, 10f); arcTo(6.5f, 6.5f, 0f, true, true, 16.5f, 10f); arcTo(6.5f, 6.5f, 0f, true, true, 3.5f, 10f); close()
+            moveTo(5.5f, 10f); arcTo(4.5f, 4.5f, 0f, true, true, 14.5f, 10f); arcTo(4.5f, 4.5f, 0f, true, true, 5.5f, 10f); close()
+        }
+        .path(fill = SolidColor(Color.Black)) {
+            moveTo(14.2f, 15.6f); lineTo(15.6f, 14.2f); lineTo(20.8f, 19.4f); lineTo(19.4f, 20.8f); close()
+            moveTo(7.5f, 9.25f); lineTo(12.5f, 9.25f); lineTo(12.5f, 10.75f); lineTo(7.5f, 10.75f); close()
+            moveTo(9.25f, 7.5f); lineTo(10.75f, 7.5f); lineTo(10.75f, 12.5f); lineTo(9.25f, 12.5f); close()
+        }
+        .build()
 
     // Path data from the Material Symbols set (Apache 2.0): dark_mode and light_mode.
     val Moon: ImageVector = material(
