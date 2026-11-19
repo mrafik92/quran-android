@@ -17,4 +17,31 @@ class MushafHighlightTest {
         assertEquals(strips[0].at(0.5f).bottom, strips[1].at(0.5f).top)
         assertEquals(Rect(15f, 10f, 75f, 25f), strips[0].at(0.5f))
     }
+
+    @Test
+    fun fallbackAyatSplitAtLineBreaksAndMeetBetweenNeighbours() {
+        // "AAA BBBBBBBB CCC" wrapped after the eighth character; each character is 10 wide, laid out right to left.
+        val ayat = listOf(
+            AyahRange(VerseKey(2, 284), 0, 3),
+            AyahRange(VerseKey(2, 285), 4, 12),
+            AyahRange(VerseKey(2, 286), 13, 16)
+        )
+        val lines = listOf(0..7, 8..15)
+        val areas = ayahLineAreas(ayat, lines) { line, start, end ->
+            val lineStart = lines[line].first
+            Rect(100f - (end - lineStart) * 10f, line * 20f, 100f - (start - lineStart) * 10f, line * 20f + 20f)
+        }
+
+        val bands = fullWidthHighlightBands(joinAdjacentAreas(areas), 100f)
+
+        assertEquals(listOf(284, 285, 285, 286), bands.map { it.key.ayah })
+        assertEquals(
+            listOf(Rect(65f, 0f, 100f, 20f), Rect(0f, 0f, 65f, 20f), Rect(55f, 20f, 100f, 40f), Rect(0f, 20f, 55f, 40f)),
+            bands.map { it.bounds }
+        )
+        // Shading of neighbouring ayat leaves no gap, and no band reaches into another line.
+        assertEquals(bands[0].bounds.left, bands[1].bounds.right)
+        assertEquals(bands[2].bounds.left, bands[3].bounds.right)
+        assertEquals(bands[1].bounds.bottom, bands[2].bounds.top)
+    }
 }
