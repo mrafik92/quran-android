@@ -40,6 +40,9 @@ internal object PlayerIcons {
         PathFillType.EvenOdd
     )
 
+    val Check: ImageVector = material("Check", "M9,16.2L4.8,12l-1.4,1.4L9,19 21,7l-1.4,-1.4z")
+    val ExpandMore: ImageVector = material("ExpandMore", "M16.6,8.6L12,13.2 7.4,8.6 6,10l6,6 6,-6z")
+
     /** A letter with a plus (Material text_increase, rounded, Apache 2.0), for large text. */
     val Zoom: ImageVector = material(
         "Zoom",

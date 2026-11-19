@@ -1,36 +1,64 @@
 package io.github.mrafik92.quran
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TooltipBox
-import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 internal enum class StudyDisplay(@StringRes val label: Int) {
-    Tafseer(R.string.tafseer), Translation(R.string.translation), Both(R.string.study_both)
+    Tafseer(R.string.display_tafseer), Translation(R.string.display_translation), Both(R.string.display_both)
 }
 
 internal data class StudyOptions(
@@ -57,67 +85,193 @@ internal fun AyahSheet(
     onRepeat: () -> Unit,
     onStudy: () -> Unit
 ) {
-    // Open fully, at 90% of the screen, so the ayah, controls and tafseer have room without dragging.
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(
-            Modifier.fillMaxHeight(0.9f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp)
-        ) {
-            Text(stringResource(R.string.surah_ayah, surah.arabic, arabicNumber(verse.key.ayah)), style = MaterialTheme.typography.titleLarge)
-            StudyAyahCalligraphy(verse, page, tajweed, Modifier.padding(vertical = 8.dp))
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                AyahAction(PlayerIcons.Play, stringResource(R.string.play), prominent = true, onClick = onPlay)
-                AyahAction(PlayerIcons.Repeat, stringResource(R.string.repeat_from_here), onClick = onRepeat)
-                Picker(stringResource(R.string.reciter), Reciter.entries, reciter, { stringResource(it.label) }, PlayerIcons.Headphones, onReciter)
-                AyahAction(
-                    if (bookmarked) PlayerIcons.Bookmark else PlayerIcons.BookmarkOutline,
-                    if (bookmarked) stringResource(R.string.remove_bookmark) else stringResource(R.string.add_bookmark),
-                    onClick = onBookmark
+    // Open at half height so the page stays in view; drag up for the full ayah and its tafseer. Expanded, the
+    // sheet fills the screen below the status bar, so it keeps the same stops while the tafseer loads.
+    val statusBar = WindowInsets.statusBars.getTop(LocalDensity.current)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            Column(
+                Modifier.fillMaxHeightBelow(statusBar).verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
+            ) {
+                Text(
+                    stringResource(R.string.surah_ayah, surah.arabic, arabicNumber(verse.key.ayah)),
+                    Modifier.padding(horizontal = 4.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge
                 )
-                AyahAction(PlayerIcons.Study, stringResource(R.string.study_surah), onClick = onStudy)
-            }
-            HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            FlowRow {
-                Picker(stringResource(R.string.study_display, stringResource(options.display.label)), StudyDisplay.entries, options.display, { stringResource(it.label) }) {
-                    onOptions(options.copy(display = it))
+                // Actions sit above the ayah so they stay in the half-height sheet even for long ayat.
+                FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    SheetAction(
+                        PlayerIcons.Play, stringResource(R.string.action_play), stringResource(R.string.play),
+                        prominent = true, onClick = onPlay
+                    )
+                    SheetAction(
+                        PlayerIcons.Repeat, stringResource(R.string.action_repeat), stringResource(R.string.repeat_from_here),
+                        onClick = onRepeat
+                    )
+                    ReciterAction(reciter, onReciter)
+                    SheetAction(
+                        if (bookmarked) PlayerIcons.Bookmark else PlayerIcons.BookmarkOutline,
+                        stringResource(if (bookmarked) R.string.action_bookmarked else R.string.action_bookmark),
+                        stringResource(if (bookmarked) R.string.remove_bookmark else R.string.add_bookmark),
+                        onClick = onBookmark
+                    )
+                    SheetAction(
+                        PlayerIcons.Study, stringResource(R.string.action_study), stringResource(R.string.study_surah),
+                        onClick = onStudy
+                    )
                 }
-                if (options.display != StudyDisplay.Translation) {
-                    Picker(stringResource(R.string.tafseer_edition), Edition.tafseers, options.tafseer, { stringResource(it.label) }) {
-                        onOptions(options.copy(tafseer = it))
+                StudyAyahCalligraphy(verse, page, tajweed, Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+                HorizontalDivider(Modifier.padding(vertical = 8.dp))
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    StudyDisplay.entries.forEachIndexed { index, display ->
+                        SegmentedButton(
+                            selected = options.display == display,
+                            onClick = { onOptions(options.copy(display = display)) },
+                            shape = SegmentedButtonDefaults.itemShape(index, StudyDisplay.entries.size),
+                            colors = SegmentedButtonDefaults.colors(inactiveContainerColor = Color.Transparent)
+                        ) {
+                            Text(stringResource(display.label), maxLines = 1)
+                        }
                     }
                 }
-                if (options.display != StudyDisplay.Tafseer) {
-                    Picker(stringResource(R.string.translation_edition), Edition.translations, options.translation, { stringResource(it.label) }) {
-                        onOptions(options.copy(translation = it))
+                Column(Modifier.padding(horizontal = 4.dp)) {
+                    if (options.display != StudyDisplay.Translation) {
+                        StudySectionHeader(
+                            stringResource(R.string.tafseer), stringResource(R.string.tafseer_edition),
+                            Edition.tafseers, options.tafseer
+                        ) { onOptions(options.copy(tafseer = it)) }
+                        StudyNoteContent(surah, verse.key, options.tafseer)
+                    }
+                    if (options.display != StudyDisplay.Tafseer) {
+                        if (options.display == StudyDisplay.Both) HorizontalDivider(Modifier.padding(top = 16.dp))
+                        StudySectionHeader(
+                            stringResource(R.string.translation), stringResource(R.string.translation_edition),
+                            Edition.translations, options.translation
+                        ) { onOptions(options.copy(translation = it)) }
+                        StudyNoteContent(surah, verse.key, options.translation)
                     }
                 }
-            }
-            if (options.display != StudyDisplay.Translation) {
-                Text(stringResource(R.string.tafseer), style = MaterialTheme.typography.titleMedium)
-                StudyNoteContent(surah, verse.key, options.tafseer)
-            }
-            if (options.display != StudyDisplay.Tafseer) {
-                if (options.display == StudyDisplay.Both) HorizontalDivider(Modifier.padding(vertical = 12.dp))
-                Text(stringResource(R.string.translation), style = MaterialTheme.typography.titleMedium)
-                StudyNoteContent(surah, verse.key, options.translation)
             }
         }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Fills the available height less [inset] pixels, which keeps an expanded sheet below the status bar. */
+private fun Modifier.fillMaxHeightBelow(inset: Int) = layout { measurable, constraints ->
+    val height = if (constraints.hasBoundedHeight) {
+        (constraints.maxHeight - inset).coerceIn(constraints.minHeight, constraints.maxHeight)
+    } else {
+        constraints.minHeight
+    }
+    val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+    layout(placeable.width, placeable.height) { placeable.place(0, 0) }
+}
+
+/** A 48dp icon with a short caption under it. The whole column is one touch target that reads as [description]. */
 @Composable
-internal fun AyahAction(icon: ImageVector, label: String, prominent: Boolean = false, onClick: () -> Unit) {
-    TooltipBox(
-        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
-        tooltip = { PlainTooltip { Text(label) } },
-        state = rememberTooltipState()
+private fun SheetAction(
+    icon: ImageVector,
+    caption: String,
+    description: String,
+    prominent: Boolean = false,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.width(56.dp).clip(MaterialTheme.shapes.medium)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (prominent) {
-            FilledIconButton(onClick = onClick) { Icon(icon, contentDescription = label) }
-        } else {
-            IconButton(onClick = onClick) {
-                Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.primary)
-            }
+        Box(
+            Modifier.size(48.dp).then(if (prominent) Modifier.background(colors.primary, CircleShape) else Modifier),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = description, tint = if (prominent) colors.onPrimary else colors.primary)
+        }
+        Text(
+            caption,
+            Modifier.clearAndSetSemantics {},
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.Center,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun ReciterAction(reciter: Reciter, onReciter: (Reciter) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        SheetAction(
+            PlayerIcons.Headphones, stringResource(reciter.shortLabel),
+            stringResource(R.string.current_choice, stringResource(R.string.reciter), stringResource(reciter.label))
+        ) { expanded = true }
+        ChoiceMenu(expanded, { expanded = false }, Reciter.entries, reciter, { stringResource(it.label) }, onReciter)
+    }
+}
+
+/** A section title with a dropdown chip that names the selected edition. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun StudySectionHeader(
+    title: String,
+    pickerLabel: String,
+    editions: List<Edition>,
+    selected: Edition,
+    onPick: (Edition) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val name = stringResource(selected.label)
+    FlowRow(
+        Modifier.fillMaxWidth().padding(top = 8.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        Box {
+            AssistChip(
+                onClick = { expanded = true },
+                label = { Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                modifier = Modifier.semantics { contentDescription = "$pickerLabel: $name" },
+                trailingIcon = {
+                    Icon(PlayerIcons.ExpandMore, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize))
+                }
+            )
+            ChoiceMenu(expanded, { expanded = false }, editions, selected, { stringResource(it.label) }, onPick)
+        }
+    }
+}
+
+@Composable
+private fun <T> ChoiceMenu(
+    expanded: Boolean,
+    onDismiss: () -> Unit,
+    options: List<T>,
+    selected: T,
+    name: @Composable (T) -> String,
+    onPick: (T) -> Unit
+) {
+    DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        options.forEach { option ->
+            val isSelected = option == selected
+            DropdownMenuItem(
+                text = { Text(name(option)) },
+                onClick = {
+                    onPick(option)
+                    onDismiss()
+                },
+                modifier = Modifier.semantics { this.selected = isSelected },
+                leadingIcon = {
+                    if (isSelected) {
+                        Icon(PlayerIcons.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    } else {
+                        Box(Modifier.size(24.dp))
+                    }
+                }
+            )
         }
     }
 }
