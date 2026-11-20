@@ -49,6 +49,14 @@
     <string name="large_text_hint">قرّب إصبعين أو باعد بينهما على الصفحة لتغيير الحجم.</string>
     <string name="passages">المقاطع الموضوعية</string>
     <string name="passages_hint">تظليل يتبدّل لونه مع كل مقطع جديد.</string>
+    <string name="hide_wording">إخفاء الكلمات للمراجعة</string>
+    <string name="reveal_next_word">الكلمة التالية</string>
+    <string name="reveal_next_word_action">إظهار الكلمة التالية</string>
+    <string name="reveal_rest_of_ayah">بقية الآية</string>
+    <string name="reveal_this_ayah">إظهار هذه الآية</string>
+    <string name="hide_page_again">إخفاء الصفحة</string>
+    <string name="recall_ayah_hidden">الآية %1$s، الكلمات المخفية: %2$s</string>
+    <string name="recall_ayah_partial">الآية %1$s، %2$s، الكلمات المخفية: %3$s</string>
     <string name="hint_word_meaning">المس أي كلمة في الصفحة مطوّلًا لعرض معناها.</string>
     <string name="hint_got_it">حسنًا</string>
     <string name="search">بحث</string>

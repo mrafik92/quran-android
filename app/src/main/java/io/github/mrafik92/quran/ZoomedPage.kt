@@ -59,6 +59,7 @@ internal fun ZoomedMadaniPage(
     shadedPassages: Set<VerseKey>,
     zoom: Float,
     pressedWord: MadaniWord?,
+    recall: RecallPractice?,
     onAyah: (VerseKey) -> Unit,
     onWord: (MadaniWord, Rect) -> Unit,
     modifier: Modifier = Modifier
@@ -69,6 +70,9 @@ internal fun ZoomedMadaniPage(
     val amiri = remember(context) { ResourcesCompat.getFont(context, R.font.amiri_quran) }
     val selectAyah by rememberUpdatedState(onAyah)
     val showWord by rememberUpdatedState(onWord)
+    val practice by rememberUpdatedState(recall)
+    val order = remember(page) { page.recallOrder() }
+    val nextHidden = recall?.let { nextHiddenWord(order, it.revealed) }
     val scroll = rememberScrollState()
     val placement = remember { arrayOfNulls<LayoutCoordinates>(1) }
     BoxWithConstraints(modifier) {
@@ -95,6 +99,20 @@ internal fun ZoomedMadaniPage(
             }
             scroll.animateScrollTo(target.toInt().coerceIn(0, scroll.maxValue))
         }
+        // During recall practice, scroll on as revealing reaches the bottom, keeping the next slot in view.
+        LaunchedEffect(nextHidden, layout) {
+            val next = nextHidden ?: return@LaunchedEffect
+            val row = layout.rows.filterIsInstance<ZoomRow.Words>().firstOrNull { row -> row.words.any { it.word.ref == next } }
+                ?: return@LaunchedEffect
+            val shown = scroll.value.toFloat()
+            val margin = layout.lineHeight * 0.75f
+            val target = when {
+                row.top - margin < shown -> row.top - margin
+                row.top + layout.lineHeight + margin > shown + viewport -> row.top + layout.lineHeight + margin - viewport
+                else -> return@LaunchedEffect
+            }
+            scroll.animateScrollTo(target.toInt().coerceIn(0, scroll.maxValue))
+        }
         val readingNodes = remember(layout, bands) {
             pageReadingNodes(bands, layout.rows.mapNotNull { row ->
                 val bounds = Rect(0f, row.top, width, row.top + layout.lineHeight)
@@ -112,11 +130,17 @@ internal fun ZoomedMadaniPage(
                 .pointerInput(layout) {
                     detectTapGestures(
                         onTap = { point ->
-                            layout.selections.firstOrNull { it.bounds.contains(point) }?.let { selectAyah(it.key) }
+                            val recalling = practice
+                            if (recalling?.tapReveals == true) {
+                                recalling.revealNext(order)
+                            } else {
+                                layout.selections.firstOrNull { it.bounds.contains(point) }?.let { selectAyah(it.key) }
+                            }
                         },
                         onLongPress = { point ->
                             layout.rows.asSequence().filterIsInstance<ZoomRow.Words>().flatMap { it.words.asSequence() }
                                 .firstOrNull { !it.word.marker && it.bounds.contains(point) }
+                                ?.takeUnless { practice?.isHidden(it.word.ref) == true }
                                 ?.let { showWord(it.word, placement[0]?.inWindow(it.bounds) ?: it.bounds) }
                         }
                     )
@@ -139,8 +163,16 @@ internal fun ZoomedMadaniPage(
                         is ZoomRow.Words -> {
                             val baseline = center - (paint.ascent() + paint.descent()) / 2
                             row.words.forEach { placed ->
-                                paint.color = (if (placed.word.marker) palette.gold else palette.ink).toArgb()
-                                canvas.nativeCanvas.drawText(placed.word.glyphs, placed.x, baseline, paint)
+                                val word = placed.word
+                                if (recall != null && !word.marker && recall.isHidden(word.ref)) {
+                                    drawHiddenWord(
+                                        placed.x, row.top, placed.x + paint.measureText(word.glyphs),
+                                        row.top + layout.lineHeight, word.ref == nextHidden, palette
+                                    )
+                                } else {
+                                    paint.color = (if (word.marker) palette.gold else palette.ink).toArgb()
+                                    canvas.nativeCanvas.drawText(word.glyphs, placed.x, baseline, paint)
+                                }
                             }
                         }
                         is ZoomRow.Heading -> drawSurahHeading(
@@ -155,7 +187,7 @@ internal fun ZoomedMadaniPage(
                 }
             }
         }
-            PageReadingOverlay(readingNodes, page, quran, selectedAyah, selectAyah, { word ->
+            PageReadingOverlay(readingNodes, page, quran, selectedAyah, recall, order, selectAyah, { word ->
                 val bounds = layout.rows.filterIsInstance<ZoomRow.Words>()
                     .firstNotNullOf { row -> row.words.firstOrNull { it.word == word } }.bounds
                 showWord(word, placement[0]?.inWindow(bounds) ?: bounds)

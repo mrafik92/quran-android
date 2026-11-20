@@ -91,6 +91,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -104,7 +108,7 @@ private val ArabicPageDigits = VisualTransformation { text ->
 }
 
 @Composable
-fun MushafReader(
+internal fun MushafReader(
     quran: Quran,
     initialPage: Int,
     selectedAyah: VerseKey?,
@@ -118,6 +122,7 @@ fun MushafReader(
     onZoom: (Float) -> Unit,
     onWord: () -> Unit,
     onBack: () -> Unit,
+    recall: RecallPractice? = null,
     actions: @Composable RowScope.() -> Unit
 ) {
     val pager = rememberPagerState(initialPage = initialPage) { quran.pages.size }
@@ -166,7 +171,7 @@ fun MushafReader(
                 modifier = Modifier.weight(1f).fillMaxWidth().then(pinch),
                 verticalAlignment = Alignment.Top
             ) { index ->
-                MushafPage(quran, index, selectedAyah, shadedPassages, tajweed, zoom, onAyah, onWord)
+                MushafPage(quran, index, selectedAyah, shadedPassages, tajweed, zoom, recall, onAyah, onWord)
             }
         }
     }
@@ -234,6 +239,7 @@ private fun MushafPage(
     shadedPassages: Set<VerseKey>,
     tajweed: Boolean,
     zoom: Float?,
+    recall: RecallPractice?,
     onAyah: (VerseKey) -> Unit,
     onWord: () -> Unit
 ) {
@@ -249,7 +255,7 @@ private fun MushafPage(
         Column(Modifier.fillMaxSize().padding(horizontal = MushafPagePadding)) {
             if (zoom != null) {
                 ZoomedMadaniPage(
-                    madani, quran, selectedAyah, shadedPassages, zoom, pressedWord?.word, onAyah, showWord,
+                    madani, quran, selectedAyah, shadedPassages, zoom, pressedWord?.word, recall, onAyah, showWord,
                     Modifier.weight(1f).fillMaxWidth()
                 )
             } else {
@@ -257,8 +263,12 @@ private fun MushafPage(
                     madani, quran, selectedAyah, shadedPassages, quarterStarts,
                     // The mushaf opens right to left, so odd pages sit on the right with their outer margin on the right.
                     outerMarginRight = index % 2 == 0,
-                    pressedWord?.word, onAyah, showWord, Modifier.weight(1f).fillMaxWidth()
+                    pressedWord?.word, recall, onAyah, showWord, Modifier.weight(1f).fillMaxWidth()
                 )
+            }
+            if (recall != null) {
+                val order = remember(madani) { madani.recallOrder() }
+                RecallBar(recall, order)
             }
         }
         pressedWord?.let { pressed ->
@@ -267,71 +277,122 @@ private fun MushafPage(
         return
     }
     val sections = remember(verses) { verses.groupBy { it.key.surah } }
+    val order = remember(verses) { fallbackRecallOrder(verses) }
+    val practice by rememberUpdatedState(recall)
     val selectAyah by rememberUpdatedState(onAyah)
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
-    ) {
-        sections.forEach { (surah, entries) ->
-            val fontSize = 26.sp * (zoom ?: 1f)
-            val verseStyle = TextStyle(
-                color = MushafInk,
-                fontFamily = QuranCalligraphy,
-                fontSize = fontSize,
-                lineHeight = fontSize * QuranLineHeight,
-                lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-                textAlign = TextAlign.Justify,
-                textDirection = TextDirection.Rtl,
-                // Read the ayat with an Arabic voice whatever the system language.
-                localeList = LocaleList("ar")
-            )
-            val palette = LocalMushafPalette.current
-            if (entries.first().key.ayah == 1) {
-                var titleWidth by remember(surah) { mutableFloatStateOf(0f) }
-                val context = LocalContext.current
-                val amiri = remember(context) { ResourcesCompat.getFont(context, R.font.amiri_quran) }
+    val tapAyah = { key: VerseKey ->
+        val recalling = practice
+        if (recalling?.tapReveals == true) recalling.revealNext(order) else selectAyah(key)
+    }
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
+        ) {
+            sections.forEach { (surah, entries) ->
+                val fontSize = 26.sp * (zoom ?: 1f)
+                val verseStyle = TextStyle(
+                    color = MushafInk,
+                    fontFamily = QuranCalligraphy,
+                    fontSize = fontSize,
+                    lineHeight = fontSize * QuranLineHeight,
+                    lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+                    textAlign = TextAlign.Justify,
+                    textDirection = TextDirection.Rtl,
+                    // Read the ayat with an Arabic voice whatever the system language.
+                    localeList = LocaleList("ar")
+                )
+                val palette = LocalMushafPalette.current
+                if (entries.first().key.ayah == 1) {
+                    var titleWidth by remember(surah) { mutableFloatStateOf(0f) }
+                    val context = LocalContext.current
+                    val amiri = remember(context) { ResourcesCompat.getFont(context, R.font.amiri_quran) }
+                    Text(
+                        stringResource(R.string.surah_title, quran.surahs[surah - 1].arabic),
+                        Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                            .drawBehind {
+                                drawIntoCanvas {
+                                    drawSurahFrame(it.nativeCanvas, 0f, 0f, size.width, size.height, titleWidth, amiri, palette)
+                                }
+                            }
+                            .padding(vertical = 4.dp),
+                        color = MushafInk,
+                        textAlign = TextAlign.Center,
+                        fontFamily = QuranCalligraphy,
+                        fontSize = 22.sp,
+                        onTextLayout = { titleWidth = it.getLineRight(0) - it.getLineLeft(0) }
+                    )
+                }
+                if (entries.first().key.hasStandaloneBasmala) {
+                    Text(
+                        quran.verses.getValue(1).first().text,
+                        Modifier.fillMaxWidth(),
+                        style = verseStyle.copy(textAlign = TextAlign.Center)
+                    )
+                }
+                val section = remember(entries, quarterStarts, palette) {
+                    fallbackSection(entries, quarterStarts, palette) { tapAyah(it) }
+                }
+                val revealed = recall?.revealed
+                val nextHidden = revealed?.let { nextHiddenWord(order, it) }
+                // Hidden words keep their place in the text but are drawn transparent, over a blank slot.
+                val shown = remember(section, revealed) {
+                    if (revealed == null) section.text else buildAnnotatedString {
+                        append(section.text)
+                        section.words.forEach { (ref, range) ->
+                            if (ref !in revealed) addStyle(SpanStyle(color = Color.Transparent), range.first, range.last + 1)
+                        }
+                    }
+                }
+                val spoken = if (recall == null) null else entries.map { verse ->
+                    val words = order.filter { it.key == verse.key }
+                    val hidden = words.filter { recall.isHidden(it) }
+                    if (hidden.isEmpty()) stringResource(R.string.ayah_reading, arabicNumber(verse.key.ayah), verse.text)
+                    else recallAyahLabel(verse.key, verse.text, words, hidden)
+                }.joinToString(ArabicSeparator)
+                val revealNextLabel = stringResource(R.string.reveal_next_word_action)
+                var layout by remember(section) { mutableStateOf<TextLayoutResult?>(null) }
+                val bands = remember(layout) { layout?.let { fallbackHighlightBands(section.ayat, it) }.orEmpty() }
+                val slots = remember(layout, revealed != null) {
+                    if (revealed == null) emptyList() else layout?.let { fallbackWordBounds(section.words, it) }.orEmpty()
+                }
+                val highlight = rememberAyahHighlight(bands, selectedAyah)
                 Text(
-                    stringResource(R.string.surah_title, quran.surahs[surah - 1].arabic),
-                    Modifier.fillMaxWidth().padding(vertical = 6.dp)
+                    shown,
+                    Modifier.fillMaxWidth().padding(bottom = 12.dp)
+                        // Paint the selection and passage shading behind the whole section, so no line's background
+                        // covers the marks of the line above or below it.
                         .drawBehind {
-                            drawIntoCanvas {
-                                drawSurahFrame(it.nativeCanvas, 0f, 0f, size.width, size.height, titleWidth, amiri, palette)
+                            drawMushafHighlights(bands, highlight.value, shadedPassages, palette)
+                            slots.forEach { (ref, bounds) ->
+                                if (revealed != null && ref !in revealed) {
+                                    drawHiddenWord(bounds.left, bounds.top, bounds.right, bounds.bottom, ref == nextHidden, palette)
+                                }
                             }
                         }
-                        .padding(vertical = 4.dp),
-                    color = MushafInk,
-                    textAlign = TextAlign.Center,
-                    fontFamily = QuranCalligraphy,
-                    fontSize = 22.sp,
-                    onTextLayout = { titleWidth = it.getLineRight(0) - it.getLineLeft(0) }
+                        // Read only what the page shows.
+                        .then(if (spoken == null) Modifier else Modifier.clearAndSetSemantics {
+                            text = arabicSpeech(spoken)
+                            if (recall?.tapReveals == true) onClick(revealNextLabel) { recall.revealNext(order); true }
+                        }),
+                    onTextLayout = { layout = it },
+                    style = verseStyle
                 )
             }
-            if (entries.first().key.hasStandaloneBasmala) {
-                Text(
-                    quran.verses.getValue(1).first().text,
-                    Modifier.fillMaxWidth(),
-                    style = verseStyle.copy(textAlign = TextAlign.Center)
-                )
-            }
-            val section = remember(entries, quarterStarts, palette) {
-                fallbackSection(entries, quarterStarts, palette) { selectAyah(it) }
-            }
-            var layout by remember(section) { mutableStateOf<TextLayoutResult?>(null) }
-            val bands = remember(layout) { layout?.let { fallbackHighlightBands(section.ayat, it) }.orEmpty() }
-            val highlight = rememberAyahHighlight(bands, selectedAyah)
-            Text(
-                section.text,
-                Modifier.fillMaxWidth().padding(bottom = 12.dp)
-                    // Paint the selection and passage shading behind the whole section, so no line's background
-                    // covers the marks of the line above or below it.
-                    .drawBehind { drawMushafHighlights(bands, highlight.value, shadedPassages, palette) },
-                onTextLayout = { layout = it },
-                style = verseStyle
-            )
         }
+        if (recall != null) RecallBar(recall, order, Modifier.padding(horizontal = 16.dp))
     }
 }
 
-private class FallbackSection(val text: AnnotatedString, val ayat: List<AyahRange>)
+/** Tanzil's text of an ayah split into the pieces the text page draws, each pause mark kept beside its word. */
+private fun fallbackPieces(text: String) = text.replace(PauseMarkSpace, "\u202F").split(' ').filter { it.isNotEmpty() }
+
+/** The text page's words in reading order. Pause, hizb and sajda marks standing alone always stay visible. */
+internal fun fallbackRecallOrder(verses: List<Verse>): List<WordRef> = verses.flatMap { verse ->
+    fallbackPieces(verse.text).filterNot(::isStandaloneMark).mapIndexed { index, _ -> WordRef(verse.key, index + 1) }
+}
+
+/** A text page section, with each ayah's characters and each word's characters for recall practice. */
+private class FallbackSection(val text: AnnotatedString, val ayat: List<AyahRange>, val words: List<Pair<WordRef, IntRange>>)
 
 private fun fallbackSection(
     entries: List<Verse>,
@@ -340,6 +401,7 @@ private fun fallbackSection(
     onAyah: (VerseKey) -> Unit
 ): FallbackSection {
     val ayat = mutableListOf<AyahRange>()
+    val words = mutableListOf<Pair<WordRef, IntRange>>()
     val text = buildAnnotatedString {
         entries.forEachIndexed { position, verse ->
             if (position > 0) append(' ')
@@ -349,7 +411,12 @@ private fun fallbackSection(
             }
             withLink(LinkAnnotation.Clickable(tag = verse.key.toString()) { onAyah(verse.key) }) {
                 // Keep each pause mark beside its word, so justification can't push it to the far end of a line.
-                append(verse.text.replace(PauseMarkSpace, "\u202F"))
+                var wordNumber = 0
+                fallbackPieces(verse.text).forEachIndexed { piece, word ->
+                    if (piece > 0) append(' ')
+                    if (!isStandaloneMark(word)) words += WordRef(verse.key, ++wordNumber) to (length until length + word.length)
+                    append(word)
+                }
                 append('\u00A0')
                 withStyle(SpanStyle(color = palette.gold, fontSize = 19.sp)) {
                     append("﴿${arabicNumber(verse.key.ayah)}﴾")
@@ -358,7 +425,20 @@ private fun fallbackSection(
             ayat += AyahRange(verse.key, start, length)
         }
     }
-    return FallbackSection(text, ayat)
+    return FallbackSection(text, ayat, words)
+}
+
+/** Where each word sits in the laid-out text, from its first glyph to its last on the line that holds it. */
+private fun fallbackWordBounds(words: List<Pair<WordRef, IntRange>>, layout: TextLayoutResult): List<Pair<WordRef, Rect>> {
+    val text = layout.layoutInput.text.text
+    val boxes = layout.multiParagraph.fillBoundingBoxes(TextRange(0, text.length), FloatArray(text.length * 4), 0)
+    return words.filter { (_, range) -> range.last < text.length }.map { (ref, range) ->
+        val line = layout.getLineForOffset(range.first)
+        ref to Rect(
+            range.minOf { boxes[it * 4] }, layout.getLineTop(line),
+            range.maxOf { boxes[it * 4 + 2] }, layout.getLineBottom(line)
+        )
+    }
 }
 
 private fun fallbackHighlightBands(ayat: List<AyahRange>, layout: TextLayoutResult): List<SelectionArea> {

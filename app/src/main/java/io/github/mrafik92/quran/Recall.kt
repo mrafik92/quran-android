@@ -1,0 +1,100 @@
+package io.github.mrafik92.quran
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+
+/** One word of an ayah, by its place among the ayah's words, counted from 1. */
+internal data class WordRef(val key: VerseKey, val position: Int) {
+    override fun toString() = "$key:$position"
+
+    companion object {
+        fun parse(value: String): WordRef? {
+            val split = value.lastIndexOf(':')
+            if (split < 0) return null
+            val key = VerseKey.parse(value.substring(0, split)) ?: return null
+            return WordRef(key, value.substring(split + 1).toIntOrNull() ?: return null)
+        }
+    }
+}
+
+internal val MadaniWord.ref get() = WordRef(key, position)
+
+/** The page's words in reading order, leaving out the ayah numbers, which always stay visible. */
+internal fun MadaniPage.recallOrder(): List<WordRef> =
+    lines.filterIsInstance<MadaniLine.Text>().flatMap { it.words }.filterNot { it.marker }.map { it.ref }
+
+/** The first word of [order] that is still hidden, which a tap reveals next. */
+internal fun nextHiddenWord(order: List<WordRef>, revealed: Set<WordRef>): WordRef? = order.firstOrNull { it !in revealed }
+
+/** The hidden words of the ayah that [nextHiddenWord] belongs to, as far as [order] has them. */
+internal fun restOfAyah(order: List<WordRef>, revealed: Set<WordRef>): List<WordRef> {
+    val next = nextHiddenWord(order, revealed) ?: return emptyList()
+    return order.filter { it.key == next.key && it !in revealed }
+}
+
+/**
+ * Hide-and-reveal recall practice. While it is on, the reader draws each word as a blank slot of the same width
+ * until it is revealed. Words are revealed in reading order, one at a time or the rest of an ayah at once.
+ */
+internal class RecallPractice(
+    val revealed: Set<WordRef>,
+    /** Whether a tap on the page reveals the next word. Off while a repeat range is being chosen. */
+    val tapReveals: Boolean,
+    private val onChange: (Set<WordRef>) -> Unit
+) {
+    fun isHidden(word: WordRef) = word !in revealed
+
+    fun revealNext(order: List<WordRef>) {
+        nextHiddenWord(order, revealed)?.let { onChange(revealed + it) }
+    }
+
+    fun revealAyah(order: List<WordRef>) {
+        restOfAyah(order, revealed).takeIf { it.isNotEmpty() }?.let { onChange(revealed + it) }
+    }
+
+    fun reveal(words: Collection<WordRef>) {
+        if (!revealed.containsAll(words)) onChange(revealed + words)
+    }
+
+    fun hideAgain(order: List<WordRef>) {
+        if (order.any { it in revealed }) onChange(revealed - order.toSet())
+    }
+}
+
+/** Keeps revealed words across rotation as their `surah:ayah:position` strings. */
+internal val RevealedWordsSaver = Saver<Set<WordRef>, ArrayList<String>>(
+    save = { words -> ArrayList(words.map { it.toString() }) },
+    restore = { saved -> saved.mapNotNull(WordRef::parse).toSet() }
+)
+
+/** The page's reveal controls, shown below the page while recall practice is on. */
+@Composable
+internal fun RecallBar(practice: RecallPractice, order: List<WordRef>, modifier: Modifier = Modifier) {
+    val anyHidden = order.any { practice.isHidden(it) }
+    val anyRevealed = order.any { !practice.isHidden(it) }
+    Row(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RecallButton(stringResource(R.string.reveal_next_word), anyHidden) { practice.revealNext(order) }
+        RecallButton(stringResource(R.string.reveal_rest_of_ayah), anyHidden) { practice.revealAyah(order) }
+        RecallButton(stringResource(R.string.hide_page_again), anyRevealed) { practice.hideAgain(order) }
+    }
+}
+
+@Composable
+private fun RecallButton(label: String, enabled: Boolean, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled) {
+        Text(label, color = if (enabled) MushafGold else MushafGold.copy(alpha = 0.38f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
