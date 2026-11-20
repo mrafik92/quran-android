@@ -26,19 +26,21 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -65,6 +67,8 @@ class MainActivity : ComponentActivity() {
     private var audioError by mutableStateOf<AudioError?>(null)
     private var isPlaying by mutableStateOf(false)
     private var isRepeating by mutableStateOf(false)
+    private var hasPreviousAyah by mutableStateOf(false)
+    private var hasNextAyah by mutableStateOf(false)
     private var audioTitle by mutableStateOf<String?>(null)
     private var audioReciter by mutableStateOf<Reciter?>(null)
     private var audioRange by mutableStateOf<IntRange?>(null)
@@ -150,7 +154,25 @@ class MainActivity : ComponentActivity() {
         val last = if (count > 0) VerseKey.parse(player.getMediaItemAt(count - 1).mediaId) else null
         audioRange = if (first != null && last != null) first.ayah..last.ayah else null
         // Keep the ayah marked while paused or buffering, and clear it once recitation ends or stops.
-        recitingAyah = player.currentMediaItem?.mediaId?.let(VerseKey::parse)?.takeIf { active }
+        val current = player.currentMediaItem?.mediaId?.let(VerseKey::parse)
+        recitingAyah = current.takeIf { active }
+        // The queue starts at the ayah that was played, so the ayah before it is added on demand.
+        hasPreviousAyah = player.hasPreviousMediaItem() || (current != null && current.ayah > 1)
+        hasNextAyah = player.hasNextMediaItem()
+    }
+
+    /** Moves the reciter back one ayah. A repeat range wraps to its last ayah, as the player's queue does. */
+    private fun previousAyah() {
+        val player = controller ?: return
+        if (player.hasPreviousMediaItem()) {
+            player.seekToPreviousMediaItem()
+            return
+        }
+        val key = player.currentMediaItem?.mediaId?.let(VerseKey::parse)?.takeIf { it.ayah > 1 } ?: return
+        val surah = quranLoader.quran?.surahs?.getOrNull(key.surah - 1) ?: return
+        val reciter = audioReciter ?: return
+        player.addMediaItem(0, reciter.item(this, surah, VerseKey(key.surah, key.ayah - 1)))
+        player.seekToDefaultPosition(0)
     }
 
     private fun play(reciter: Reciter, surah: Surah, range: IntRange, repeat: Boolean) {
@@ -166,43 +188,10 @@ class MainActivity : ComponentActivity() {
         player.play()
     }
 
-    /** A reader toolbar icon whose filled background shows only while the option is on. */
-    @Composable
-    private fun ReaderToggle(checked: Boolean, icon: ImageVector, description: String, onChange: (Boolean) -> Unit) {
-        ReaderToggle(checked, onChange) { Icon(icon, contentDescription = description) }
-    }
-
-    @Composable
-    private fun ReaderToggle(checked: Boolean, onChange: (Boolean) -> Unit, content: @Composable () -> Unit) {
-        IconToggleButton(
-            checked = checked,
-            onCheckedChange = onChange,
-            colors = IconButtonDefaults.iconToggleButtonColors(
-                containerColor = Color.Transparent,
-                checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MushafGold,
-                checkedContentColor = MushafGold
-            )
-        ) {
-            content()
-        }
-    }
-
-    /** Switches between the light and dark page. The moon offers dark, the sun offers light. */
-    @Composable
-    private fun ThemeToggle(tint: Color, onToggled: (Boolean) -> Unit = {}) {
-        IconButton(onClick = {
-            darkTheme = !darkTheme
-            preferences.edit().putBoolean("darkTheme", darkTheme).apply()
-            applyWindowTheme()
-            onToggled(darkTheme)
-        }) {
-            Icon(
-                if (darkTheme) PlayerIcons.Sun else PlayerIcons.Moon,
-                contentDescription = if (darkTheme) stringResource(R.string.light_theme) else stringResource(R.string.dark_theme),
-                tint = tint
-            )
-        }
+    private fun changeTheme(dark: Boolean) {
+        darkTheme = dark
+        preferences.edit().putBoolean("darkTheme", dark).apply()
+        applyWindowTheme()
     }
 
     private fun changeSpeed(value: Float) {
@@ -329,8 +318,17 @@ class MainActivity : ComponentActivity() {
             preferences.edit().putFloat("zoom", zoom).apply()
         }
         var showSources by rememberSaveable { mutableStateOf(false) }
-        val notices = rememberReaderNotices(preferences)
-        var reciter by rememberSaveable { mutableStateOf(Reciter.ALAFASY) }
+        var showSettings by rememberSaveable { mutableStateOf(false) }
+        var showLegend by rememberSaveable { mutableStateOf(false) }
+        val hints = rememberReaderHints(preferences)
+        val hasWords = remember { MadaniPage.hasPages(assets) }
+        var reciter by rememberSaveable {
+            mutableStateOf(Reciter.entries.firstOrNull { it.name == preferences.getString("reciter", null) } ?: Reciter.ALAFASY)
+        }
+        fun changeReciter(value: Reciter) {
+            reciter = value
+            preferences.edit().putString("reciter", value.name).apply()
+        }
         var studyOptions by remember {
             mutableStateOf(StudyOptions(
                 display = StudyDisplay.entries.firstOrNull { it.name == preferences.getString("studyDisplay", null) }
@@ -376,7 +374,6 @@ class MainActivity : ComponentActivity() {
         // Tapping the surah name on a page returns to the surah list, scrolled to that surah.
         var revealSurah by rememberSaveable { mutableIntStateOf(preferences.getInt("surah", 0)) }
         fun openSurahIndex(number: Int) {
-            notices.learned(ReaderHint.SurahName)
             repeatSurah = 0
             study = false
             tab = 0
@@ -433,58 +430,24 @@ class MainActivity : ComponentActivity() {
             }
         }
         val cancelRepeat = { repeatSurah = 0 }
+        // The reader's two actions. Everything that is set once and left alone lives in the settings sheet.
+        val readerActions: @Composable RowScope.() -> Unit = {
+            IconButton(onClick = {
+                searchReturn = VerseKey(chapter, startAyah).toString()
+                searchReturnHighlight = showAyahHighlight
+                searching = true
+                repeatSurah = 0
+                chapter = 0
+            }) {
+                Icon(PlayerIcons.Search, contentDescription = stringResource(R.string.search), tint = MushafGold)
+            }
+            SettingsButton(MushafGold) { showSettings = true }
+        }
 
         Scaffold(
             topBar = {
-                if (ayahMode) {
-                    // Full screen: the ayah alone, with the player bar while audio is loaded.
-                } else if (chapter != 0 && !study) {
-                    val hasTajweed = content?.hasTajweed == true
-                    val hasPassages = content?.shadedPassages != null
-                    val actionCount = 3 + listOf(hasTajweed, hasPassages).count { it }
-                    ReaderToolbar(actionCount, onIndex = { leaveReader() }) {
-                        ReaderToggle(largeText, PlayerIcons.Zoom, stringResource(R.string.large_text)) {
-                            largeText = it
-                            preferences.edit().putBoolean("largeText", it).apply()
-                            // The first time, the pinch hint says more than the confirmation would.
-                            if (!it || ReaderHint.Pinch in notices.dismissed) {
-                                notices.confirm(getString(if (it) R.string.large_text_on else R.string.large_text_off))
-                            }
-                        }
-                        if (hasTajweed) {
-                            TajweedToggle(showTajweed, onLegend = { notices.learned(ReaderHint.TajweedKey) }) {
-                                showTajweed = it
-                                preferences.edit().putBoolean("tajweed", it).apply()
-                                if (it) {
-                                    notices.confirm(getString(R.string.tajweed_on), getString(R.string.tajweed_legend_short)) {
-                                        notices.showLegend = true
-                                    }
-                                } else {
-                                    notices.confirm(getString(R.string.tajweed_off))
-                                }
-                            }
-                        }
-                        if (hasPassages) {
-                            ReaderToggle(showPassages, PlayerIcons.Passages, stringResource(R.string.passages)) {
-                                showPassages = it
-                                preferences.edit().putBoolean("thematicShading", it).apply()
-                                notices.confirm(getString(if (it) R.string.passages_on else R.string.passages_off))
-                            }
-                        }
-                        ThemeToggle(MushafGold) {
-                            notices.confirm(getString(if (it) R.string.dark_theme_on else R.string.light_theme_on))
-                        }
-                        IconButton(onClick = {
-                            searchReturn = VerseKey(chapter, startAyah).toString()
-                            searchReturnHighlight = showAyahHighlight
-                            searching = true
-                            repeatSurah = 0
-                            chapter = 0
-                        }) {
-                            Icon(PlayerIcons.Search, contentDescription = stringResource(R.string.search), tint = MushafGold)
-                        }
-                    }
-                } else {
+                // The mushaf and ayah readers draw their own single row, so only the index and study get an app bar.
+                if (chapter == 0 || study) {
                     TopAppBar(
                         title = { Text(surah?.arabic ?: stringResource(R.string.app_name)) },
                         navigationIcon = {
@@ -495,7 +458,6 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         actions = {
-                            if (study) ThemeToggle(MaterialTheme.colorScheme.onSurface)
                             if (chapter == 0) {
                                 IconButton(onClick = { if (searching) closeSearch() else searching = true }) {
                                     Icon(
@@ -503,9 +465,8 @@ class MainActivity : ComponentActivity() {
                                         contentDescription = if (searching) stringResource(R.string.close_search) else stringResource(R.string.search)
                                     )
                                 }
-                                ThemeToggle(MaterialTheme.colorScheme.onSurface)
-                                TextButton(onClick = { showSources = true }) { Text(stringResource(R.string.sources)) }
                             }
+                            SettingsButton(MaterialTheme.colorScheme.onSurface) { showSettings = true }
                         }
                     )
                 }
@@ -542,12 +503,31 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
-                        IconButton(onClick = { if (isPlaying) controller?.pause() else controller?.play() }) {
-                            Icon(
-                                if (isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
-                                contentDescription = if (isPlaying) stringResource(R.string.pause) else stringResource(R.string.resume),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
+                        // Transport controls keep their left-to-right order in an RTL layout, like the skip icons
+                        // themselves: previous on the left, next on the right.
+                        val transport = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Row {
+                                IconButton(onClick = ::previousAyah, enabled = hasPreviousAyah, colors = transport) {
+                                    Icon(PlayerIcons.SkipPrevious, contentDescription = stringResource(R.string.previous_ayah))
+                                }
+                                IconButton(
+                                    onClick = { if (isPlaying) controller?.pause() else controller?.play() },
+                                    colors = transport
+                                ) {
+                                    Icon(
+                                        if (isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
+                                        contentDescription = if (isPlaying) stringResource(R.string.pause) else stringResource(R.string.resume)
+                                    )
+                                }
+                                IconButton(
+                                    onClick = { controller?.seekToNextMediaItem() },
+                                    enabled = hasNextAyah,
+                                    colors = transport
+                                ) {
+                                    Icon(PlayerIcons.SkipNext, contentDescription = stringResource(R.string.next_ayah))
+                                }
+                            }
                         }
                         IconButton(onClick = ::stopPlayback) {
                             Icon(
@@ -559,7 +539,11 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 when {
-                    fixedReader -> ReaderFooter(repeatMessage, cancelRepeat, playerControls.takeIf { showPlayer })
+                    fixedReader -> ReaderFooter(
+                        repeatMessage, cancelRepeat, playerControls.takeIf { showPlayer },
+                        hint = stringResource(R.string.hint_word_meaning).takeIf { hasWords && !hints.wordMeaningSeen },
+                        onHintDismissed = hints::learnedWordMeaning
+                    )
                     // Outside the mushaf reader the bar is as tall as the reader's slot rather than the default 80dp.
                     showPlayer -> BottomAppBar(
                         modifier = Modifier.height(
@@ -630,27 +614,13 @@ class MainActivity : ComponentActivity() {
                             onAyah = ::selectAyah,
                             onSurahIndex = ::openSurahIndex
                         ) {
-                            // The portrait toolbar's actions that apply to a single ayah, plus its options sheet.
-                            // Large text and passage shading only change the page view, so they stay there.
-                            val hasTajweed = content.hasTajweed
-                            ReaderToolbar(if (hasTajweed) 4 else 3, onIndex = { leaveReader() }) {
+                            // The page reader's actions, plus the options of the ayah on screen.
+                            ReaderBar(onBack = { leaveReader() }) {
+                                Spacer(Modifier.weight(1f))
                                 IconButton(onClick = { selectAyah(VerseKey(chapter, startAyah)) }) {
                                     Icon(PlayerIcons.More, stringResource(R.string.open_ayah_options), tint = MushafGold)
                                 }
-                                if (hasTajweed) {
-                                    TajweedToggle(showTajweed) {
-                                        showTajweed = it
-                                        preferences.edit().putBoolean("tajweed", it).apply()
-                                    }
-                                }
-                                ThemeToggle(MushafGold)
-                                IconButton(onClick = {
-                                    searching = true
-                                    repeatSurah = 0
-                                    chapter = 0
-                                }) {
-                                    Icon(PlayerIcons.Search, contentDescription = stringResource(R.string.search), tint = MushafGold)
-                                }
+                                readerActions()
                             }
                         } }
                     }
@@ -674,19 +644,18 @@ class MainActivity : ComponentActivity() {
                         onAyah = ::selectAyah,
                         onSurahIndex = ::openSurahIndex,
                         zoom = if (largeText) zoom else null,
-                        onZoom = { change ->
-                            zoom = (zoom * change).coerceIn(MinZoom, MaxZoom)
-                            notices.learned(ReaderHint.Pinch, pageIndex)
-                        }
-                    ) { ReaderMessages(notices, pageIndex, largeText, content.hasTajweed) } }
+                        onZoom = { change -> zoom = (zoom * change).coerceIn(MinZoom, MaxZoom) },
+                        onWord = hints::learnedWordMeaning,
+                        onBack = { leaveReader() },
+                        actions = readerActions
+                    ) }
                     else -> key(surah.number, startAyah) {
                         val verses = content.verses.getValue(surah.number)
                         Reader(
                             surah, verses, startAyah,
                             page = { content.pageIndex(it) + 1 },
                             tajweed = showTajweed && content.hasTajweed,
-                            reciter, studyOptions, ::updateStudyOptions, bookmarkKeys,
-                            onReciter = { reciter = it },
+                            studyOptions, ::updateStudyOptions, bookmarkKeys,
                             onPosition = { ayah ->
                                 saveReadingPosition(VerseKey(surah.number, ayah), highlight = true)
                             },
@@ -701,9 +670,8 @@ class MainActivity : ComponentActivity() {
             val verse = content.verses.getValue(surah.number)[startAyah - 1]
             AyahSheet(
                 surah, verse, content.pageIndex(verse.key) + 1, showTajweed,
-                reciter, verse.key.toString() in bookmarkKeys, studyOptions, ::updateStudyOptions,
+                verse.key.toString() in bookmarkKeys, studyOptions, ::updateStudyOptions,
                 onDismiss = { showAyahSheet = false },
-                onReciter = { reciter = it },
                 onBookmark = { toggleBookmark(verse.key) },
                 onPlay = {
                     showAyahSheet = false
@@ -722,24 +690,52 @@ class MainActivity : ComponentActivity() {
                 }
             )
         }
+        if (showSettings) {
+            SettingsSheet(
+                dark = darkTheme,
+                onDark = ::changeTheme,
+                largeText = largeText,
+                onLargeText = {
+                    largeText = it
+                    preferences.edit().putBoolean("largeText", it).apply()
+                },
+                tajweed = showTajweed.takeIf { content?.hasTajweed == true },
+                onTajweed = {
+                    showTajweed = it
+                    preferences.edit().putBoolean("tajweed", it).apply()
+                },
+                onTajweedLegend = { showLegend = true },
+                passages = showPassages.takeIf { content?.shadedPassages != null },
+                onPassages = {
+                    showPassages = it
+                    preferences.edit().putBoolean("thematicShading", it).apply()
+                },
+                reciter = reciter,
+                onReciter = ::changeReciter,
+                onSources = { showSources = true },
+                onDismiss = { showSettings = false }
+            )
+        }
+        if (showLegend) TajweedLegendDialog { showLegend = false }
         if (showSources) SourcesDialog { showSources = false }
     }
 }
-
-private val ReaderControlSize = 48.dp
 
 private class AudioError(val message: String, val retryable: Boolean = false)
 
 /**
  * The mushaf reader's bottom slot. It keeps one height whether it is idle, shows the player, or asks for the
  * end of a repeat range, so the page above never reflows. Choosing a repeat range takes the slot from the
- * player until the range is chosen or cancelled.
+ * player until the range is chosen or cancelled. An idle slot can carry a one-time [hint], which keeps hints
+ * off the page itself.
  */
 @Composable
 private fun ReaderFooter(
     repeatMessage: String?,
     onCancelRepeat: () -> Unit,
-    playerControls: (@Composable RowScope.() -> Unit)?
+    playerControls: (@Composable RowScope.() -> Unit)?,
+    hint: String?,
+    onHintDismissed: () -> Unit
 ) {
     Box(
         Modifier.fillMaxWidth().background(MushafPaper)
@@ -754,6 +750,17 @@ private fun ReaderFooter(
                 contentPadding = PaddingValues(0.dp),
                 content = playerControls
             )
+            hint != null -> Row(
+                Modifier.fillMaxSize().padding(start = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    hint, Modifier.weight(1f),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                TextButton(onClick = onHintDismissed) { Text(stringResource(R.string.hint_got_it)) }
+            }
         }
     }
 }
@@ -823,48 +830,6 @@ private fun RepeatPrompt(message: String, onCancel: () -> Unit, modifier: Modifi
             Text(message, Modifier.weight(1f).verticalScroll(rememberScrollState()))
         }
         TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ReaderToolbar(actionCount: Int, onIndex: () -> Unit, actions: @Composable () -> Unit) {
-    BoxWithConstraints(Modifier.fillMaxWidth().background(MushafPaper).statusBarsPadding()) {
-        val minimumRowWidth = ReaderControlSize * (actionCount + 1)
-        val compact = maxWidth < minimumRowWidth + 48.dp
-        val indexButton: @Composable () -> Unit = {
-            TextButton(
-                onClick = onIndex,
-                modifier = Modifier.widthIn(min = ReaderControlSize),
-                contentPadding = if (compact) PaddingValues(horizontal = 4.dp, vertical = 8.dp)
-                    else ButtonDefaults.TextButtonContentPadding
-            ) {
-                Text(
-                    stringResource(R.string.index),
-                    color = MushafGold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-        if (maxWidth >= minimumRowWidth) {
-            Row(
-                Modifier.fillMaxWidth().padding(end = if (compact) 0.dp else 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Measure the icons first. The index button can take up the remaining width.
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { indexButton() }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(if (compact) 0.dp else 2.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) { actions() }
-            }
-        } else {
-            FlowRow(Modifier.fillMaxWidth(), itemVerticalAlignment = Alignment.CenterVertically) {
-                indexButton()
-                actions()
-            }
-        }
     }
 }
 
