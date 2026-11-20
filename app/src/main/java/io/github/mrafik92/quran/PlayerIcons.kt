@@ -92,6 +92,13 @@ internal object PlayerIcons {
             "M15,9h2V7h4V5h-4V3h-2v6z"
     )
 
+    /** Material mic (Apache 2.0), for reciting from memory. */
+    val Mic: ImageVector = material(
+        "Mic",
+        "M12,14c1.66,0 2.99,-1.34 2.99,-3L15,5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v6c0,1.66 1.34,3 3,3z" +
+            "M17.3,11c0,3 -2.54,5.1 -5.3,5.1S6.7,14 6.7,11H5c0,3.41 2.72,6.23 6,6.72V21h2v-3.28c3.28,-0.48 6,-3.3 6,-6.72h-1.7z"
+    )
+
     /** Material visibility_off (Apache 2.0), for hiding the page's words during recall practice. */
     val HideWording: ImageVector = material(
         "HideWording",

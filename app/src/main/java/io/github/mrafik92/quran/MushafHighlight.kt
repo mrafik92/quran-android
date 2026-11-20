@@ -168,3 +168,30 @@ internal fun DrawScope.drawHiddenWord(
         }
     )
 }
+
+private val MistakeLight = androidx.compose.ui.graphics.Color(0xFFB3261E)
+private val MistakeDark = androidx.compose.ui.graphics.Color(0xFFF2B8B5)
+
+/**
+ * Underlines a word recitation marked, below its glyphs on the line from [top] to [bottom]: a solid line in the
+ * mistake color for a missed or wrong word, and a dotted gold line for a word the reciter asked for. The shape of
+ * the line tells them apart from plain words without relying on color, which tajweed glyphs keep their own of.
+ */
+internal fun DrawScope.drawWordMark(left: Float, top: Float, right: Float, bottom: Float, mark: WordMark, palette: MushafPalette) {
+    val height = bottom - top
+    val stroke = maxOf(height * 0.045f, 1.5.dp.toPx())
+    val y = bottom - height * 0.08f
+    if (mark == WordMark.Prompted) {
+        val dot = stroke * 1.4f
+        var x = right - dot / 2
+        while (x >= left) {
+            drawCircle(palette.gold, dot / 2, Offset(x, y))
+            x -= dot * 2.2f
+        }
+    } else {
+        drawRoundRect(
+            if (palette.dark) MistakeDark else MistakeLight,
+            Offset(left, y - stroke / 2), Size(right - left, stroke), CornerRadius(stroke / 2)
+        )
+    }
+}

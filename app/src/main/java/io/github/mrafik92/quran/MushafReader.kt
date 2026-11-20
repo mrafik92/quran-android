@@ -333,7 +333,7 @@ private fun MushafPage(
                     fallbackSection(entries, quarterStarts, palette) { tapAyah(it) }
                 }
                 val revealed = recall?.revealed
-                val nextHidden = revealed?.let { nextHiddenWord(order, it) }
+                val nextHidden = recall?.nextHidden(order)
                 // Hidden words keep their place in the text but are drawn transparent, over a blank slot.
                 val shown = remember(section, revealed) {
                     if (revealed == null) section.text else buildAnnotatedString {
@@ -366,6 +366,8 @@ private fun MushafPage(
                             slots.forEach { (ref, bounds) ->
                                 if (revealed != null && ref !in revealed) {
                                     drawHiddenWord(bounds.left, bounds.top, bounds.right, bounds.bottom, ref == nextHidden, palette)
+                                } else {
+                                    recall?.marks?.get(ref)?.let { drawWordMark(bounds.left, bounds.top, bounds.right, bounds.bottom, it, palette) }
                                 }
                             }
                         }

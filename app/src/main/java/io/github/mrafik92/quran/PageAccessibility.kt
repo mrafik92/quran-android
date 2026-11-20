@@ -115,6 +115,7 @@ internal fun PageReadingOverlay(
     val wordsLabel = stringResource(R.string.ayah_word_meanings)
     val revealNextLabel = stringResource(R.string.reveal_next_word_action)
     val revealAyahLabel = stringResource(R.string.reveal_this_ayah)
+    val startHereLabel = stringResource(R.string.recite_from_ayah)
     Layout(
         content = {
             nodes.forEachIndexed { index, node ->
@@ -144,13 +145,14 @@ internal fun PageReadingOverlay(
                                 onClick(openLabel) { onAyah(node.key); true }
                             }
                             // Listing the words would show the hidden ones, so offer to reveal them instead.
-                            customActions = listOf(
-                                if (recall != null && hidden.isNotEmpty()) {
+                            customActions = if (recall != null && hidden.isNotEmpty()) {
+                                listOf(
+                                    CustomAccessibilityAction(startHereLabel) { recall.onSelectStart(node.key); true },
                                     CustomAccessibilityAction(revealAyahLabel) { recall.reveal(hidden); true }
-                                } else {
-                                    CustomAccessibilityAction(wordsLabel) { wordsOf = node.key; true }
-                                }
-                            )
+                                )
+                            } else {
+                                listOf(CustomAccessibilityAction(wordsLabel) { wordsOf = node.key; true })
+                            }
                         }
                         is PageReadingNode.Heading -> heading()
                         is PageReadingNode.Basmala -> Unit

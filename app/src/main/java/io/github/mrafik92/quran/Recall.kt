@@ -41,24 +41,60 @@ internal fun restOfAyah(order: List<WordRef>, revealed: Set<WordRef>): List<Word
     return order.filter { it.key == next.key && it !in revealed }
 }
 
+/** Starts and stops recitation from a page's next hidden word. */
+internal class RecitationControls(
+    val state: RecitationState,
+    val onStart: (from: WordRef) -> Unit,
+    val onStop: () -> Unit,
+    val onDenied: () -> Unit
+)
+
 /**
  * Hide-and-reveal recall practice. While it is on, the reader draws each word as a blank slot of the same width
  * until it is revealed. Words are revealed in reading order, one at a time or the rest of an ayah at once.
+ *
+ * Practice starts from [startAyah] when it is on the page, so a reader can practice one of the surahs a page
+ * holds. Long-pressing a hidden word calls [onSelectStart] with its ayah, to start from there instead.
+ *
+ * With [recitation], the reciter can also reveal words by reciting them. [marks] are the words recitation
+ * flagged or the reciter asked for, and [onPrompt] hears of words revealed by hand while listening.
  */
 internal class RecallPractice(
     val revealed: Set<WordRef>,
     /** Whether a tap on the page reveals the next word. Off while a repeat range is being chosen. */
     val tapReveals: Boolean,
+    val startAyah: VerseKey? = null,
+    val onSelectStart: (VerseKey) -> Unit = {},
+    val marks: Map<WordRef, WordMark> = emptyMap(),
+    val recitation: RecitationControls? = null,
+    private val onPrompt: (List<WordRef>) -> Unit = {},
     private val onChange: (Set<WordRef>) -> Unit
 ) {
+    private val listening get() = recitation?.state == RecitationState.Listening
+
     fun isHidden(word: WordRef) = word !in revealed
 
+    /** The page's words from [startAyah] on, or all of them when practice starts on another page. */
+    fun practiceOrder(order: List<WordRef>): List<WordRef> {
+        val start = order.indexOfFirst { it.key == startAyah }
+        return if (start > 0) order.drop(start) else order
+    }
+
+    /** The word a tap reveals next on a page with these words. */
+    fun nextHidden(order: List<WordRef>): WordRef? = nextHiddenWord(practiceOrder(order), revealed)
+
     fun revealNext(order: List<WordRef>) {
-        nextHiddenWord(order, revealed)?.let { onChange(revealed + it) }
+        nextHidden(order)?.let {
+            if (listening) onPrompt(listOf(it))
+            onChange(revealed + it)
+        }
     }
 
     fun revealAyah(order: List<WordRef>) {
-        restOfAyah(order, revealed).takeIf { it.isNotEmpty() }?.let { onChange(revealed + it) }
+        restOfAyah(practiceOrder(order), revealed).takeIf { it.isNotEmpty() }?.let {
+            if (listening) onPrompt(it)
+            onChange(revealed + it)
+        }
     }
 
     fun reveal(words: Collection<WordRef>) {
@@ -79,22 +115,32 @@ internal val RevealedWordsSaver = Saver<Set<WordRef>, ArrayList<String>>(
 /** The page's reveal controls, shown below the page while recall practice is on. */
 @Composable
 internal fun RecallBar(practice: RecallPractice, order: List<WordRef>, modifier: Modifier = Modifier) {
-    val anyHidden = order.any { practice.isHidden(it) }
+    val anyHidden = practice.nextHidden(order) != null
     val anyRevealed = order.any { !practice.isHidden(it) }
     Row(
         modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RecallButton(stringResource(R.string.reveal_next_word), anyHidden) { practice.revealNext(order) }
-        RecallButton(stringResource(R.string.reveal_rest_of_ayah), anyHidden) { practice.revealAyah(order) }
-        RecallButton(stringResource(R.string.hide_page_again), anyRevealed) { practice.hideAgain(order) }
+        practice.recitation?.let { recitation ->
+            ReciteButton(
+                recitation.state,
+                onStart = { practice.nextHidden(order)?.let(recitation.onStart) },
+                onStop = recitation.onStop,
+                onDenied = recitation.onDenied
+            )
+        }
+        // While listening, the next word is a prompt for a reciter who is stuck.
+        val next = if (practice.recitation?.state == RecitationState.Listening) R.string.recite_prompt else R.string.reveal_next_word
+        RecallButton(stringResource(next), anyHidden, Modifier.weight(1f)) { practice.revealNext(order) }
+        RecallButton(stringResource(R.string.reveal_rest_of_ayah), anyHidden, Modifier.weight(1f)) { practice.revealAyah(order) }
+        RecallButton(stringResource(R.string.hide_page_again), anyRevealed, Modifier.weight(1f)) { practice.hideAgain(order) }
     }
 }
 
 @Composable
-private fun RecallButton(label: String, enabled: Boolean, onClick: () -> Unit) {
-    TextButton(onClick = onClick, enabled = enabled) {
+private fun RecallButton(label: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    TextButton(onClick = onClick, enabled = enabled, modifier = modifier) {
         Text(label, color = if (enabled) MushafGold else MushafGold.copy(alpha = 0.38f), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

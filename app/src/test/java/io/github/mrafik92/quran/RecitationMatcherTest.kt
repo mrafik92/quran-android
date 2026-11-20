@@ -40,7 +40,7 @@ class RecitationMatcherTest {
         listOf(
             "ٱلرَّحْمَـٰنِ" to "الرَّحْمَنِ", "ٱلْعَـٰلَمِينَ" to "الْعَالَمِينَ", "ٱلصِّرَٰطَ" to "الصِّرَاطَ",
             "ٱلسَّمَـٰوَٰتِ" to "السَّمَاوَاتِ", "شَىْءٍ" to "شَيْءٍ", "لَهُۥ" to "لَهُ", "إِلَـٰهَ" to "إِلَهَ",
-            "يَـُٔودُهُۥ" to "يَأُودُهُ"
+            "يَـُٔودُهُۥ" to "يَأُودُهُ", "إِحْدَىٰهُمَا" to "إِحْدَاهُمَا"
         ).forEach { (uthmani, standard) ->
             assertEquals(uthmani, recitationSkeleton(uthmani), recitationSkeleton(standard))
         }
@@ -69,7 +69,8 @@ class RecitationMatcherTest {
         println("Revealed $revealed of $total words")
         assertTrue("Revealed $revealed of $total words", revealed >= total * 0.95)
         // Both reciters' 2:282 has يُمِلَّ هُوَ heard confidently as يُمِنْ لَهُ, the one known false flag.
-        assertTrue("False flags $allFlags", allFlags.all { it.word.key == VerseKey(2, 282) } && allFlags.size * 200 <= total)
+        val known = setOf(WordRef(VerseKey(2, 282), 47), WordRef(VerseKey(2, 282), 48))
+        assertTrue("False flags $allFlags", allFlags.all { it.word in known })
     }
 
     @Test
@@ -88,6 +89,24 @@ class RecitationMatcherTest {
 
         val (_, unsure) = track(words, listOf(heard("مَالِكِ يَوْمِ") + heard("الْقِيَامَةِ", 0.4f) + heard("إِيَّاكَ")))
         assertTrue(unsure.all { it is RecitationEvent.Recited })
+    }
+
+    @Test
+    fun aOneLetterSlipIsFlaggedOnlyWhenTheRecognizerIsSure() {
+        // 2:77 أَوَلَا يَعْلَمُونَ, said with تعلمون, a common slip between similar ayat.
+        val words = expected(VerseKey(2, 77))
+        val sure = track(words, listOf(heard("أَوَلَا تَعْلَمُونَ أَنَّ اللَّهَ")))
+        assertEquals(listOf(RecitationEvent.Wrong(WordRef(VerseKey(2, 77), 2), "تَعْلَمُونَ")), sure.second.filterNot { it is RecitationEvent.Recited })
+
+        val unsure = track(words, listOf(heard("أَوَلَا") + heard("تَعْلَمُونَ", 0.7f) + heard("أَنَّ اللَّهَ")))
+        assertTrue(unsure.second.all { it is RecitationEvent.Recited })
+    }
+
+    @Test
+    fun aDifferentWordNeedsOnlyFairConfidence() {
+        val words = expected(VerseKey(1, 4))
+        val (_, events) = track(words, listOf(heard("مَالِكِ") + heard("يَوْمَ", 1f) + heard("الْقِيَامَةِ", 0.6f) + heard("إِيَّاكَ")))
+        assertEquals(listOf(RecitationEvent.Wrong(WordRef(VerseKey(1, 4), 3), "الْقِيَامَةِ")), events.filterNot { it is RecitationEvent.Recited })
     }
 
     @Test

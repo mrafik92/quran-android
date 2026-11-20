@@ -1,7 +1,9 @@
 package io.github.mrafik92.quran
 
 import android.animation.ValueAnimator
+import android.Manifest
 import android.content.ComponentName
+import android.content.pm.PackageManager
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
@@ -10,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -77,6 +80,8 @@ class MainActivity : ComponentActivity() {
     private var speed by mutableFloatStateOf(1f)
     private var darkTheme by mutableStateOf(false)
     private var readerForeground by mutableStateOf(false)
+    // Recitation stops once the app is no longer visible, such as when the screen locks.
+    private var appVisible by mutableStateOf(false)
 
     private companion object {
         var openedInProcess = false
@@ -222,6 +227,16 @@ class MainActivity : ComponentActivity() {
         audioError = null
     }
 
+    override fun onStart() {
+        super.onStart()
+        appVisible = true
+    }
+
+    override fun onStop() {
+        appVisible = false
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         readerForeground = true
@@ -293,6 +308,11 @@ class MainActivity : ComponentActivity() {
         // Recall practice lasts the session: reopening the app shows the page rather than blank slots.
         var hideWording by rememberSaveable { mutableStateOf(false) }
         var revealedWords by rememberSaveable(stateSaver = RevealedWordsSaver) { mutableStateOf(emptySet<WordRef>()) }
+        var wordMarks by remember { mutableStateOf(emptyMap<WordRef, WordMark>()) }
+        val recitationScope = rememberCoroutineScope()
+        val recitation = remember { RecitationController(applicationContext, recitationScope) }
+        DisposableEffect(recitation) { onDispose { recitation.release() } }
+        val view = androidx.compose.ui.platform.LocalView.current
         var searching by rememberSaveable { mutableStateOf(false) }
         var query by rememberSaveable { mutableStateOf("") }
         // The reader position search was opened from, restored when search is closed.
@@ -332,6 +352,28 @@ class MainActivity : ComponentActivity() {
         fun changeReciter(value: Reciter) {
             reciter = value
             preferences.edit().putString("reciter", value.name).apply()
+        }
+        // Recitation's few messages, such as a failed microphone, show as a toast since the reader has no snackbar.
+        fun tell(message: Int, vararg args: Any) = Toast.makeText(this@MainActivity, getString(message, *args), Toast.LENGTH_SHORT).show()
+        fun startReciting(content: Quran, from: WordRef) {
+            recitation.start(
+                content, from,
+                revealed = { revealedWords },
+                apply = { shown, marks ->
+                    revealedWords = shown
+                    if (marks.isNotEmpty()) {
+                        wordMarks = wordMarks + marks
+                        // Spoken only with a screen reader on, so it doesn't talk over the reciter.
+                        marks.forEach { (word, mark) ->
+                            val spelling = recitationWords(content, word).firstOrNull()?.text.orEmpty()
+                            val label = if (mark == WordMark.Wrong) R.string.recite_word_wrong else R.string.recite_word_missed
+                            @Suppress("DEPRECATION")
+                            view.announceForAccessibility(getString(label, spelling))
+                        }
+                    }
+                },
+                onMessage = { tell(it) }
+            )
         }
         var studyOptions by remember {
             mutableStateOf(StudyOptions(
@@ -443,6 +485,8 @@ class MainActivity : ComponentActivity() {
                     hideWording = it
                     // Each practice starts with every word hidden.
                     revealedWords = emptySet()
+                    wordMarks = emptyMap()
+                    if (!it) recitation.release()
                 },
                 colors = IconButtonDefaults.iconToggleButtonColors(
                     containerColor = Color.Transparent,
@@ -653,7 +697,8 @@ class MainActivity : ComponentActivity() {
                             showAyahHighlight -> VerseKey(chapter, startAyah)
                             else -> recitingAyah
                         },
-                        followAyah = recitingAyah.takeIf { readerForeground },
+                        // While reciting from memory, the page turns with the reciter like it does with audio.
+                        followAyah = (recitation.currentAyah ?: recitingAyah).takeIf { readerForeground },
                         shadedPassages = if (showPassages) content.shadedPassages.orEmpty() else emptySet(),
                         tajweed = showTajweed && content.hasTajweed,
                         onPage = { index ->
@@ -669,7 +714,37 @@ class MainActivity : ComponentActivity() {
                         onWord = hints::learnedWordMeaning,
                         onBack = { leaveReader() },
                         recall = if (hideWording) {
-                            RecallPractice(revealedWords, tapReveals = repeatSurah == 0) { revealedWords = it }
+                            RecallPractice(
+                                revealedWords,
+                                tapReveals = repeatSurah == 0,
+                                marks = wordMarks,
+                                startAyah = VerseKey(chapter, startAyah),
+                                onSelectStart = { key ->
+                                    chapter = key.surah
+                                    startAyah = key.ayah
+                                    showAyahHighlight = true
+                                    saveReadingPosition(key, highlight = true)
+                                    val from = recitationWords(content, WordRef(key, 1)).firstOrNull { it.ref !in revealedWords }?.ref
+                                    val micAllowed = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) ==
+                                        PackageManager.PERMISSION_GRANTED
+                                    when {
+                                        from == null -> Unit
+                                        recitation.state != RecitationState.Idle -> recitation.retarget(content, from)
+                                        recitation.available && micAllowed -> startReciting(content, from)
+                                        else -> tell(R.string.recite_start_here, arabicNumber(key.ayah))
+                                    }
+                                },
+                                recitation = if (recitation.available) RecitationControls(
+                                    recitation.state,
+                                    onStart = { from -> startReciting(content, from) },
+                                    onStop = recitation::stop,
+                                    onDenied = { tell(R.string.mic_denied) }
+                                ) else null,
+                                onPrompt = { words ->
+                                    wordMarks = wordMarks + words.associateWith { WordMark.Prompted }
+                                    recitation.notePrompted(words.size)
+                                }
+                            ) { revealedWords = it }
                         } else {
                             null
                         },
@@ -692,6 +767,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // Listen only while the page view is open and visible.
+        val reciteHere = hideWording && appVisible && content != null && surah != null && !study && !ayahMode && !searching
+        LaunchedEffect(reciteHere) { if (!reciteHere) recitation.stop() }
+        recitation.summary?.let { summary -> RecitationSummaryDialog(summary) { recitation.summary = null } }
         if (showAyahSheet && content != null && surah != null) {
             val verse = content.verses.getValue(surah.number)[startAyah - 1]
             AyahSheet(
