@@ -147,3 +147,24 @@ internal fun DrawScope.drawPressedWord(left: Float, top: Float, right: Float, bo
         alpha = if (palette.dark) 0.22f else 0.16f
     )
 }
+
+/**
+ * Draws a hidden word as a blank slot the width of its glyphs, spanning [left] to [right] on the line from [top]
+ * to [bottom]. [next] marks the word a tap reveals, so the reader can see where recall continues.
+ */
+internal fun DrawScope.drawHiddenWord(
+    left: Float, top: Float, right: Float, bottom: Float, next: Boolean, palette: MushafPalette
+) {
+    val height = (bottom - top) * 0.36f
+    val y = top + (bottom - top - height) / 2
+    drawRoundRect(
+        if (next) palette.selectionCue else palette.ink,
+        Offset(left, y),
+        Size(right - left, height),
+        CornerRadius(height / 2),
+        alpha = when {
+            next -> if (palette.dark) 0.45f else 0.32f
+            else -> if (palette.dark) 0.16f else 0.1f
+        }
+    )
+}

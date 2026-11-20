@@ -213,6 +213,7 @@ internal fun MadaniPageBody(
     quarterStarts: Set<VerseKey>,
     outerMarginRight: Boolean,
     pressedWord: MadaniWord?,
+    recall: RecallPractice?,
     onAyah: (VerseKey) -> Unit,
     onWord: (MadaniWord, Rect) -> Unit,
     modifier: Modifier = Modifier
@@ -223,6 +224,9 @@ internal fun MadaniPageBody(
     val context = LocalContext.current
     val nextAyah by rememberUpdatedState(onAyah)
     val showWord by rememberUpdatedState(onWord)
+    val practice by rememberUpdatedState(recall)
+    val order = remember(page) { page.recallOrder() }
+    val nextHidden = recall?.let { nextHiddenWord(order, it.revealed) }
     val palette = LocalMushafPalette.current
     val amiri = remember(context) { ResourcesCompat.getFont(context, R.font.amiri_quran) }
     val geometry = remember(page, measured) {
@@ -253,11 +257,18 @@ internal fun MadaniPageBody(
                 .pointerInput(layout) {
                     detectTapGestures(
                         onTap = { point ->
-                            layout.selections.firstOrNull { it.bounds.contains(point) }?.let { nextAyah(it.key) }
+                            val recalling = practice
+                            if (recalling?.tapReveals == true) {
+                                recalling.revealNext(order)
+                            } else {
+                                layout.selections.firstOrNull { it.bounds.contains(point) }?.let { nextAyah(it.key) }
+                            }
                         },
                         onLongPress = { point ->
+                            // A hidden word's meaning would give it away, so only shown words open their card.
                             layout.lines.asSequence().flatMap { it.words.asSequence() }
                                 .firstOrNull { !it.word.marker && it.bounds.contains(point) }
+                                ?.takeUnless { practice?.isHidden(it.word.ref) == true }
                                 ?.let { showWord(it.word, placement[0]?.inWindow(it.bounds) ?: it.bounds) }
                         }
                     )
@@ -299,8 +310,17 @@ internal fun MadaniPageBody(
                             }
                             val baseline = center - (linePaint.ascent() + linePaint.descent()) / 2
                             row.words.forEach { placed ->
-                                linePaint.color = if (placed.word.marker) palette.gold.toArgb() else palette.ink.toArgb()
-                                canvas.nativeCanvas.drawText(placed.word.glyphs, placed.x, baseline, linePaint)
+                                val word = placed.word
+                                if (recall != null && !word.marker && recall.isHidden(word.ref)) {
+                                    val right = placed.x + linePaint.measureText(word.glyphs)
+                                    drawHiddenWord(
+                                        placed.x, row.top, right, row.top + layout.lineHeight,
+                                        word.ref == nextHidden, palette
+                                    )
+                                } else {
+                                    linePaint.color = if (word.marker) palette.gold.toArgb() else palette.ink.toArgb()
+                                    canvas.nativeCanvas.drawText(word.glyphs, placed.x, baseline, linePaint)
+                                }
                             }
                         }
                         // Amiri's line metrics are far taller than these short lines, so center the drawn letters instead.
@@ -316,7 +336,7 @@ internal fun MadaniPageBody(
                 }
             }
         }
-        PageReadingOverlay(readingNodes, page, quran, selectedAyah, nextAyah, { word ->
+        PageReadingOverlay(readingNodes, page, quran, selectedAyah, recall, order, nextAyah, { word ->
             val bounds = layout.lines.firstNotNullOf { row -> row.words.firstOrNull { it.word == word } }.bounds
             showWord(word, placement[0]?.inWindow(bounds) ?: bounds)
         }, Modifier.matchParentSize())

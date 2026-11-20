@@ -28,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -289,6 +290,9 @@ class MainActivity : ComponentActivity() {
         val bookmarkList = rememberLazyListState()
         var showPassages by rememberSaveable { mutableStateOf(preferences.getBoolean("thematicShading", true)) }
         var showTajweed by rememberSaveable { mutableStateOf(preferences.getBoolean("tajweed", true)) }
+        // Recall practice lasts the session: reopening the app shows the page rather than blank slots.
+        var hideWording by rememberSaveable { mutableStateOf(false) }
+        var revealedWords by rememberSaveable(stateSaver = RevealedWordsSaver) { mutableStateOf(emptySet<WordRef>()) }
         var searching by rememberSaveable { mutableStateOf(false) }
         var query by rememberSaveable { mutableStateOf("") }
         // The reader position search was opened from, restored when search is closed.
@@ -430,8 +434,25 @@ class MainActivity : ComponentActivity() {
             }
         }
         val cancelRepeat = { repeatSurah = 0 }
-        // The reader's two actions. Everything that is set once and left alone lives in the settings sheet.
+        // The reader's actions. Everything that is set once and left alone lives in the settings sheet.
         val readerActions: @Composable RowScope.() -> Unit = {
+            // Hidden wording is switched on and off while practicing, so it stays in the row.
+            IconToggleButton(
+                checked = hideWording,
+                onCheckedChange = {
+                    hideWording = it
+                    // Each practice starts with every word hidden.
+                    revealedWords = emptySet()
+                },
+                colors = IconButtonDefaults.iconToggleButtonColors(
+                    containerColor = Color.Transparent,
+                    checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MushafGold,
+                    checkedContentColor = MushafGold
+                )
+            ) {
+                Icon(PlayerIcons.HideWording, contentDescription = stringResource(R.string.hide_wording))
+            }
             IconButton(onClick = {
                 searchReturn = VerseKey(chapter, startAyah).toString()
                 searchReturnHighlight = showAyahHighlight
@@ -647,6 +668,11 @@ class MainActivity : ComponentActivity() {
                         onZoom = { change -> zoom = (zoom * change).coerceIn(MinZoom, MaxZoom) },
                         onWord = hints::learnedWordMeaning,
                         onBack = { leaveReader() },
+                        recall = if (hideWording) {
+                            RecallPractice(revealedWords, tapReveals = repeatSurah == 0) { revealedWords = it }
+                        } else {
+                            null
+                        },
                         actions = readerActions
                     ) }
                     else -> key(surah.number, startAyah) {
