@@ -31,6 +31,10 @@
     <string name="hide_reader_controls">إخفاء أدوات القراءة</string>
     <string name="ayah_reciting">تُتلى الآن</string>
     <string name="select_ayah">اختيار الآية %1$s من %2$s</string>
+    <string name="ayah_reading">الآية %1$s، %2$s</string>
+    <string name="ayah_word_meanings">معاني كلمات الآية</string>
+    <string name="ayah_words_title">كلمات الآية %1$s</string>
+    <string name="word_number">الكلمة %1$s</string>
     <string name="go">انتقال</string>
     <string name="cancel">إلغاء</string>
     <string name="done">تمّ</string>

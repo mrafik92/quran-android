@@ -3,6 +3,7 @@ package io.github.mrafik92.quran
 import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,8 +25,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.core.content.res.ResourcesCompat
 import kotlin.math.min
 
@@ -96,9 +95,18 @@ internal fun ZoomedMadaniPage(
             }
             scroll.animateScrollTo(target.toInt().coerceIn(0, scroll.maxValue))
         }
-        Canvas(
+        val readingNodes = remember(layout, bands) {
+            pageReadingNodes(bands, layout.rows.mapNotNull { row ->
+                val bounds = Rect(0f, row.top, width, row.top + layout.lineHeight)
+                when (row) {
+                    is ZoomRow.Heading -> PageReadingNode.Heading(row.surah, bounds)
+                    is ZoomRow.Basmala -> PageReadingNode.Basmala(bounds)
+                    is ZoomRow.Words -> null
+                }
+            })
+        }
+        Box(Modifier.fillMaxWidth().verticalScroll(scroll)) { Canvas(
             Modifier.fillMaxWidth()
-                .verticalScroll(scroll)
                 .height(with(density) { layout.height.toDp() })
                 .onGloballyPositioned { placement[0] = it }
                 .pointerInput(layout) {
@@ -112,11 +120,6 @@ internal fun ZoomedMadaniPage(
                                 ?.let { showWord(it.word, placement[0]?.inWindow(it.bounds) ?: it.bounds) }
                         }
                     )
-                }
-                .semantics {
-                    contentDescription = page.lines.filterIsInstance<MadaniLine.Text>()
-                        .flatMap { it.words }.map { it.key }.distinct()
-                        .joinToString(" ") { quran.verses.getValue(it.surah)[it.ayah - 1].text }
                 }
         ) {
             drawMushafHighlights(bands, highlight.value, shadedPassages, palette)
@@ -151,6 +154,12 @@ internal fun ZoomedMadaniPage(
                     }
                 }
             }
+        }
+            PageReadingOverlay(readingNodes, page, quran, selectedAyah, selectAyah, { word ->
+                val bounds = layout.rows.filterIsInstance<ZoomRow.Words>()
+                    .firstNotNullOf { row -> row.words.firstOrNull { it.word == word } }.bounds
+                showWord(word, placement[0]?.inWindow(bounds) ?: bounds)
+            }, Modifier.matchParentSize())
         }
     }
 }
