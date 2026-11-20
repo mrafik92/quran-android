@@ -57,11 +57,9 @@ internal fun Reader(
     startAyah: Int,
     page: (VerseKey) -> Int,
     tajweed: Boolean,
-    reciter: Reciter,
     options: StudyOptions,
     onOptions: (StudyOptions) -> Unit,
     bookmarks: Set<String>,
-    onReciter: (Reciter) -> Unit,
     onPosition: (Int) -> Unit,
     onBookmark: (VerseKey) -> Unit,
     onPlay: (VerseKey) -> Unit
@@ -74,22 +72,18 @@ internal fun Reader(
     LaunchedEffect(state) {
         snapshotFlow { state.firstVisibleItemIndex }.collect { onPosition(it + 1) }
     }
-    // The chips name the current translation and reciter, like the ayah sheet's pickers.
+    // One line: the chip picks the translation and its credit sits beside it.
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
         ChoiceChip(
             stringResource(R.string.translation), Edition.translations, edition, { stringResource(it.label) },
             icon = PlayerIcons.Translate
         ) { onOptions(options.copy(translation = it)) }
-        ChoiceChip(
-            stringResource(R.string.reciter), Reciter.entries, reciter, { stringResource(it.label) },
-            icon = PlayerIcons.Headphones, label = stringResource(reciter.shortLabel), onPick = onReciter
-        )
+        EditionSource(edition)
     }
-    EditionSource(edition, Modifier.padding(horizontal = 8.dp))
     when (translation) {
         Notes.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
         Notes.Unavailable -> LoadErrorRow(
@@ -99,27 +93,35 @@ internal fun Reader(
     }
     LazyColumn(state = state, contentPadding = PaddingValues(16.dp)) {
         items(verses, key = { it.key.toString() }) { verse ->
-            Text(stringResource(R.string.ayah_number, arabicNumber(verse.key.ayah)), style = MaterialTheme.typography.labelMedium)
-            StudyAyahCalligraphy(verse, page(verse.key), tajweed, Modifier.padding(vertical = 8.dp), fontSize = 28.sp)
+            // The ayah's number and its three actions share one line, so each ayah is its text and little else.
+            val bookmarked = verse.key.toString() in bookmarks
+            val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.ayah_number, arabicNumber(verse.key.ayah)),
+                    Modifier.weight(1f), color = quiet, style = MaterialTheme.typography.labelLarge
+                )
+                IconButton(onClick = { onPlay(verse.key) }) {
+                    Icon(PlayerIcons.Play, contentDescription = stringResource(R.string.play), tint = quiet)
+                }
+                IconButton(onClick = { studyAyah = verse.key }) {
+                    Icon(
+                        PlayerIcons.Study, tint = quiet,
+                        contentDescription = stringResource(R.string.tafseer_ayah, arabicNumber(verse.key.ayah))
+                    )
+                }
+                IconButton(onClick = { onBookmark(verse.key) }) {
+                    Icon(
+                        if (bookmarked) PlayerIcons.Bookmark else PlayerIcons.BookmarkOutline,
+                        contentDescription = stringResource(if (bookmarked) R.string.remove_bookmark else R.string.add_bookmark),
+                        tint = if (bookmarked) MaterialTheme.colorScheme.primary else quiet
+                    )
+                }
+            }
+            StudyAyahCalligraphy(verse, page(verse.key), tajweed, Modifier.padding(bottom = 8.dp), fontSize = 28.sp)
             val note = (translation as? Notes.Ready)?.values?.get(verse.key.ayah)
             if (note != null) StudyNoteParagraphs(note, edition)
-            // The ayah sheet's captioned icons, for the actions that apply to one ayah here.
-            val bookmarked = verse.key.toString() in bookmarks
-            Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                SheetAction(PlayerIcons.Play, stringResource(R.string.action_play), stringResource(R.string.play)) {
-                    onPlay(verse.key)
-                }
-                SheetAction(
-                    PlayerIcons.Study, stringResource(R.string.display_tafseer),
-                    stringResource(R.string.tafseer_ayah, arabicNumber(verse.key.ayah))
-                ) { studyAyah = verse.key }
-                SheetAction(
-                    if (bookmarked) PlayerIcons.Bookmark else PlayerIcons.BookmarkOutline,
-                    stringResource(if (bookmarked) R.string.action_bookmarked else R.string.action_bookmark),
-                    stringResource(if (bookmarked) R.string.remove_bookmark else R.string.add_bookmark)
-                ) { onBookmark(verse.key) }
-            }
-            HorizontalDivider(Modifier.padding(bottom = 12.dp))
+            HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
     studyAyah?.let { key -> TafseerDialog(surah, key, options, onOptions) { studyAyah = null } }
@@ -178,10 +180,12 @@ internal fun EditionSource(edition: Edition, modifier: Modifier = Modifier) {
     val direction = if (edition.isTafseer) LayoutDirection.Rtl else LayoutDirection.Ltr
     val attribution = editionAttribution(edition)
     CompositionLocalProvider(LocalLayoutDirection provides direction) {
-        Box(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-            TextButton(onClick = { uri.openUri(edition.source) }) {
-                Text(attribution, style = MaterialTheme.typography.labelMedium)
-            }
+        TextButton(
+            onClick = { uri.openUri(edition.source) },
+            modifier = modifier,
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+        ) {
+            Text(attribution, style = MaterialTheme.typography.labelMedium)
         }
     }
 }

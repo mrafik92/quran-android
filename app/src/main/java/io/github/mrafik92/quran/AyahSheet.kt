@@ -74,12 +74,10 @@ internal fun AyahSheet(
     verse: Verse,
     page: Int,
     tajweed: Boolean,
-    reciter: Reciter,
     bookmarked: Boolean,
     options: StudyOptions,
     onOptions: (StudyOptions) -> Unit,
     onDismiss: () -> Unit,
-    onReciter: (Reciter) -> Unit,
     onBookmark: () -> Unit,
     onPlay: () -> Unit,
     onRepeat: () -> Unit,
@@ -109,7 +107,6 @@ internal fun AyahSheet(
                         PlayerIcons.Repeat, stringResource(R.string.action_repeat), stringResource(R.string.repeat_from_here),
                         onClick = onRepeat
                     )
-                    ReciterAction(reciter, onReciter)
                     SheetAction(
                         if (bookmarked) PlayerIcons.Bookmark else PlayerIcons.BookmarkOutline,
                         stringResource(if (bookmarked) R.string.action_bookmarked else R.string.action_bookmark),
@@ -136,17 +133,19 @@ internal fun AyahSheet(
                     }
                 }
                 Column(Modifier.padding(horizontal = 4.dp)) {
+                    // The segmented row already names a single section, so its title shows only when both do.
+                    val both = options.display == StudyDisplay.Both
                     if (options.display != StudyDisplay.Translation) {
                         StudySectionHeader(
-                            stringResource(R.string.tafseer), stringResource(R.string.tafseer_edition),
+                            stringResource(R.string.tafseer).takeIf { both }, stringResource(R.string.tafseer_edition),
                             Edition.tafseers, options.tafseer
                         ) { onOptions(options.copy(tafseer = it)) }
                         StudyNoteContent(surah, verse.key, options.tafseer)
                     }
                     if (options.display != StudyDisplay.Tafseer) {
-                        if (options.display == StudyDisplay.Both) HorizontalDivider(Modifier.padding(top = 16.dp))
+                        if (both) HorizontalDivider(Modifier.padding(top = 16.dp))
                         StudySectionHeader(
-                            stringResource(R.string.translation), stringResource(R.string.translation_edition),
+                            stringResource(R.string.translation).takeIf { both }, stringResource(R.string.translation_edition),
                             Edition.translations, options.translation
                         ) { onOptions(options.copy(translation = it)) }
                         StudyNoteContent(surah, verse.key, options.translation)
@@ -201,23 +200,11 @@ internal fun SheetAction(
     }
 }
 
-@Composable
-private fun ReciterAction(reciter: Reciter, onReciter: (Reciter) -> Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        SheetAction(
-            PlayerIcons.Headphones, stringResource(reciter.shortLabel),
-            stringResource(R.string.current_choice, stringResource(R.string.reciter), stringResource(reciter.label))
-        ) { expanded = true }
-        ChoiceMenu(expanded, { expanded = false }, Reciter.entries, reciter, { stringResource(it.label) }, onReciter)
-    }
-}
-
-/** A section title with a dropdown chip that names the selected edition. */
+/** A dropdown chip that names the selected edition, after the section [title] when there is one. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StudySectionHeader(
-    title: String,
+    title: String?,
     pickerLabel: String,
     editions: List<Edition>,
     selected: Edition,
@@ -228,7 +215,7 @@ private fun StudySectionHeader(
         horizontalArrangement = Arrangement.SpaceBetween,
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
-        Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        if (title != null) Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
         ChoiceChip(pickerLabel, editions, selected, { stringResource(it.label) }, onPick = onPick)
     }
 }

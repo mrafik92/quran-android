@@ -6,17 +6,14 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
@@ -24,22 +21,11 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.onLongClick
-import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.toggleableState
-import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -70,62 +56,6 @@ private val TajweedRules = listOf(
     TajweedRule(Color(0xFF3F48E6), Color(0xFF3C84D5), R.string.tajweed_tafkhim, R.string.tajweed_tafkhim_hint, "3:2:1", "ٱللَّهُ"),
     TajweedRule(Color(0xFF2FADFF), Color(0xFF00DEFF), R.string.tajweed_qalqalah, R.string.tajweed_qalqalah_hint, "3:8:8", "وَهَبْ")
 )
-
-/**
- * Toggle letter colors: tajweed red and green, darkened for the light container and lightened for the dark one.
- * Against secondaryContainer they are 4.79:1 and 4.52:1 in light (#EADBC0), 5.49:1 and 6.78:1 in dark (#3B3226).
- */
-internal val ToggleRedLight = Color(0xFFB3261E)
-internal val ToggleGreenLight = Color(0xFF1B7031)
-internal val ToggleRedDark = Color(0xFFFF8A7A)
-internal val ToggleGreenDark = Color(0xFF7FD08F)
-
-@Composable
-internal fun TajweedToggle(checked: Boolean, onLegend: () -> Unit = {}, onChange: (Boolean) -> Unit) {
-    var showLegend by rememberSaveable { mutableStateOf(false) }
-    val toggle = { onChange(!checked) }
-    val openLegend = {
-        showLegend = true
-        onLegend()
-    }
-    val colorsLabel = stringResource(R.string.tajweed_colors)
-    val toggleLabel = stringResource(R.string.tajweed_toggle)
-    val legendLabel = stringResource(R.string.tajweed_open_legend)
-    Box(
-        Modifier.size(48.dp)
-            .clip(CircleShape)
-            .combinedClickable(onLongClick = openLegend, onClick = toggle)
-            .clearAndSetSemantics {
-                contentDescription = colorsLabel
-                role = Role.Switch
-                toggleableState = if (checked) ToggleableState.On else ToggleableState.Off
-                onClick(label = toggleLabel) { toggle(); true }
-                onLongClick(label = legendLabel) { openLegend(); true }
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            Modifier.size(40.dp).background(
-                if (checked) MaterialTheme.colorScheme.secondaryContainer else Color.Transparent,
-                CircleShape
-            ),
-            contentAlignment = Alignment.Center
-        ) {
-            val dark = LocalMushafPalette.current.dark
-            val red = if (dark) ToggleRedDark else ToggleRedLight
-            val green = if (dark) ToggleGreenDark else ToggleGreenLight
-            Text(
-                buildAnnotatedString {
-                    withStyle(SpanStyle(color = if (checked) red else MushafGold)) { append("ت") }
-                    withStyle(SpanStyle(color = if (checked) green else MushafGold)) { append("ج") }
-                },
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-    if (showLegend) TajweedLegendDialog { showLegend = false }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
