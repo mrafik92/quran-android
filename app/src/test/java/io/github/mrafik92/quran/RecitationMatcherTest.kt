@@ -1,0 +1,115 @@
+package io.github.mrafik92.quran
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class RecitationMatcherTest {
+    private val verses = File("src/main/assets/quran-uthmani.txt").readLines()
+        .filter { it.firstOrNull()?.isDigit() == true }
+        .map(Verse::fromTanzilLine)
+        .associateBy { it.key }
+
+    /** Real recognizer output on correct recitations: reciter and ayah to its pieces of heard words. */
+    private val recordings: Map<Pair<String, VerseKey>, List<List<HeardWord>>> =
+        File("src/test/resources/recitation/whisper-base-everyayah.tsv").readLines()
+            .filterNot { it.startsWith("#") }
+            .map { it.split('\t') }
+            .groupBy { (reciter, key) -> reciter to VerseKey.parse(key)!! }
+            .mapValues { (_, rows) ->
+                rows.groupBy { it[2].toInt() }.toSortedMap().values.map { piece ->
+                    piece.map { HeardWord(it[3], it[4].toFloat()) }
+                }
+            }
+
+    private fun expected(vararg keys: VerseKey) = keys.flatMap { key ->
+        verses.getValue(key).text.split(' ').filter { it.isNotEmpty() && !isStandaloneMark(it) }
+            .mapIndexed { index, word -> ExpectedWord(WordRef(key, index + 1), word) }
+    }
+
+    private fun track(words: List<ExpectedWord>, pieces: List<List<HeardWord>>): Pair<RecitationTracker, List<RecitationEvent>> {
+        val tracker = RecitationTracker(words)
+        return tracker to pieces.flatMap { tracker.hear(it) }
+    }
+
+    private fun heard(text: String, confidence: Float = 1f) = text.split(' ').map { HeardWord(it, confidence) }
+
+    @Test
+    fun uthmaniAndStandardSpellingsShareASkeleton() {
+        listOf(
+            "ٱلرَّحْمَـٰنِ" to "الرَّحْمَنِ", "ٱلْعَـٰلَمِينَ" to "الْعَالَمِينَ", "ٱلصِّرَٰطَ" to "الصِّرَاطَ",
+            "ٱلسَّمَـٰوَٰتِ" to "السَّمَاوَاتِ", "شَىْءٍ" to "شَيْءٍ", "لَهُۥ" to "لَهُ", "إِلَـٰهَ" to "إِلَهَ",
+            "يَـُٔودُهُۥ" to "يَأُودُهُ"
+        ).forEach { (uthmani, standard) ->
+            assertEquals(uthmani, recitationSkeleton(uthmani), recitationSkeleton(standard))
+        }
+    }
+
+    @Test
+    fun correctRecitationsRevealAlmostEveryWordWithoutFlags() {
+        val keys = listOf(1 to 1..7, 112 to 1..4, 113 to listOf(1, 5), 114 to listOf(1, 6), 2 to listOf(255, 282), 67 to listOf(1))
+            .flatMap { (surah, ayat) -> ayat.map { VerseKey(surah, it) } }
+        var total = 0
+        var revealed = 0
+        val allFlags = mutableListOf<RecitationEvent>()
+        for (reciter in listOf("Alafasy_128kbps", "Husary_128kbps")) {
+            for (key in keys) {
+                val words = expected(key)
+                val (tracker, events) = track(words, recordings.getValue(reciter to key))
+                val flags = events.filterNot { it is RecitationEvent.Recited }
+                if (flags.isNotEmpty()) println("$reciter $key flags $flags")
+                allFlags += flags
+                total += words.size
+                revealed += tracker.cursor
+                if (!tracker.finished) println("$reciter $key stopped at word ${tracker.cursor + 1} of ${words.size}")
+            }
+        }
+        // The recognizer sometimes mishears a long, drawn-out ending. Those words stay hidden rather than flagged.
+        println("Revealed $revealed of $total words")
+        assertTrue("Revealed $revealed of $total words", revealed >= total * 0.95)
+        // Both reciters' 2:282 has يُمِلَّ هُوَ heard confidently as يُمِنْ لَهُ, the one known false flag.
+        assertTrue("False flags $allFlags", allFlags.all { it.word.key == VerseKey(2, 282) } && allFlags.size * 200 <= total)
+    }
+
+    @Test
+    fun aSkippedWordIsMissedOnceTheReciterMovesOn() {
+        val words = expected(VerseKey(112, 1), VerseKey(112, 2))
+        val (_, events) = track(words, listOf(heard("قُلْ هُوَ أَحَدٌ اللَّهُ الصَّمَدُ")))
+        assertEquals(listOf(RecitationEvent.Missed(WordRef(VerseKey(112, 1), 3))), events.filterIsInstance<RecitationEvent.Missed>())
+        assertEquals(6, events.size)
+    }
+
+    @Test
+    fun aConfidentWrongWordIsFlaggedButAnUnsureOneIsNot() {
+        val words = expected(VerseKey(1, 4))
+        val (_, confident) = track(words, listOf(heard("مَالِكِ يَوْمِ الْقِيَامَةِ"), heard("إِيَّاكَ")))
+        assertEquals(listOf(RecitationEvent.Wrong(WordRef(VerseKey(1, 4), 3), "الْقِيَامَةِ")), confident.filterNot { it is RecitationEvent.Recited })
+
+        val (_, unsure) = track(words, listOf(heard("مَالِكِ يَوْمِ") + heard("الْقِيَامَةِ", 0.4f) + heard("إِيَّاكَ")))
+        assertTrue(unsure.all { it is RecitationEvent.Recited })
+    }
+
+    @Test
+    fun repeatingWordsAndAyatIsNeverAMistake() {
+        val words = expected(VerseKey(112, 1), VerseKey(112, 2), VerseKey(112, 3))
+        val (tracker, events) = track(words, listOf(
+            heard("قُلْ هُوَ اللَّهُ أَحَدٌ"),
+            heard("قُلْ هُوَ اللَّهُ أَحَدٌ اللَّهُ الصَّمَدُ"),
+            heard("الصَّمَدُ لَمْ يَلِدْ لَمْ يَلِدْ وَلَمْ يُولَدْ")
+        ))
+        assertTrue(events.all { it is RecitationEvent.Recited })
+        assertTrue(tracker.finished)
+    }
+
+    @Test
+    fun aWordHeardAtTheEndOfAPieceWaitsForTheNextPiece() {
+        val words = expected(VerseKey(112, 1), VerseKey(112, 2))
+        val tracker = RecitationTracker(words)
+        assertEquals(2, tracker.hear(heard("قُلْ هُوَ أَحَدٌ")).size)
+        // أَحَدٌ could be a skip of ٱللَّهُ or a wrong word until the next piece shows where the reciter went.
+        val next = tracker.hear(heard("اللَّهُ الصَّمَدُ"))
+        assertEquals(RecitationEvent.Missed(WordRef(VerseKey(112, 1), 3)), next.first())
+        assertTrue(tracker.finished)
+    }
+}
