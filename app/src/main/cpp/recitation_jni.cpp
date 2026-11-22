@@ -2,6 +2,7 @@
 #include <jni.h>
 #include <android/log.h>
 #include <algorithm>
+#include <cmath>
 #include <string>
 #include "whisper.h"
 
@@ -47,8 +48,18 @@ Java_io_github_mrafik92_quran_WhisperRecognizer_nativeTranscribe(
     params.print_special = false;
     params.print_timestamps = false;
     params.suppress_blank = true;
+    // Retrying at higher temperatures when unsure multiplies the time a preview of half a phrase takes, and
+    // the matcher already allows for words the recognizer gets wrong.
+    params.temperature_inc = 0.0f;
 
     jsize count = env->GetArrayLength(audio);
+    // Whisper encodes 30 seconds whatever the audio's length. Encode only the audio, with a margin, since the
+    // encoder's time grows with its context: 2 seconds encode about ten times faster. A context only just covering
+    // the audio makes the decoder repeat itself.
+    const float seconds = static_cast<float>(count) / WHISPER_SAMPLE_RATE;
+    params.audio_ctx = std::min(1500, static_cast<int>(std::ceil((seconds * 75.0f + 64.0f) / 64.0f)) * 64);
+    // A recitation runs a few tokens a second, so many more means the decoder is looping.
+    params.max_tokens = static_cast<int>(seconds * 30.0f) + 48;
     jfloat *samples = env->GetFloatArrayElements(audio, nullptr);
     int result = whisper_full(context, params, samples, count);
     env->ReleaseFloatArrayElements(audio, samples, JNI_ABORT);

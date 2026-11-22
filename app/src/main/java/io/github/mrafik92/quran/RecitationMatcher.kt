@@ -103,7 +103,8 @@ private fun editDistance(a: String, b: String): Int {
  *   usually the recognizer blurring the right word.
  * - A single word missing where a piece of speech begins is let through, since the recognizer often drops one there.
  *
- * Heard words that can't be decided yet, at the end of a piece, are kept for the next piece.
+ * Heard words that can't be decided yet, at the end of a piece, are kept for the next piece, unless the reciter
+ * paused there. A reciter who stops after a word wants to know at once whether it was right.
  */
 internal class RecitationTracker private constructor(
     private val expected: List<ExpectedWord>,
@@ -132,10 +133,15 @@ internal class RecitationTracker private constructor(
      * has been heard.
      */
     fun preview(piece: List<HeardWord>): List<WordRef> =
-        RecitationTracker(expected, targets, cursor, pending).hear(piece)
+        RecitationTracker(expected, targets, cursor, pending).hear(piece, paused = false)
             .takeWhile { it is RecitationEvent.Recited }.map { it.word }
 
-    fun hear(piece: List<HeardWord>): List<RecitationEvent> {
+    /**
+     * Follows the reciter through a piece of speech. When the reciter [paused] after it, a last word that is not
+     * the expected one is decided now: a word a little further on is a skip, and anything else is judged as said
+     * in place of the expected word.
+     */
+    fun hear(piece: List<HeardWord>, paused: Boolean = true): List<RecitationEvent> {
         val fresh = piece.map { it to recitationSkeleton(it.text) }.filter { it.second.isNotEmpty() }
         val heard = pending + fresh
         val pieceStart = pending.size
@@ -157,8 +163,29 @@ internal class RecitationTracker private constructor(
                 i++
                 continue
             }
-            // Undecided until more is heard: the word might be the start of a skip or a wrong word.
-            if (heard.size - i < 2) break
+            if (heard.size - i < 2) {
+                // Undecided until more is heard, since the word might be the start of a skip or a wrong word,
+                // unless the reciter stopped here. A word cut short, or one the recognizer is unsure of at the
+                // end of the audio, still waits.
+                if (!paused || targets[cursor].startsWith(heard[i].second)) break
+                val skip = (1..2).firstOrNull { match(cursor + it, heard, i) != null }
+                if (skip == null) {
+                    if (!wrong(stray + heard[i], 1, SureAtPause)) break
+                    stray += heard[i]
+                    events += judge(stray, 1)
+                    cursor++
+                    i++
+                } else {
+                    events += when {
+                        stray.isNotEmpty() -> judge(stray, skip)
+                        i == pieceStart && skip == 1 -> (0 until skip).map { RecitationEvent.Recited(expected[cursor + it].ref) }
+                        else -> (0 until skip).map { RecitationEvent.Missed(expected[cursor + it].ref) }
+                    }
+                    cursor += skip
+                }
+                stray.clear()
+                continue
+            }
             val skip = (1..MaxSkip).firstOrNull { distance ->
                 val ahead = match(cursor + distance, heard, i) ?: return@firstOrNull false
                 // A longer jump needs more of what follows to match before words are counted as missed.
@@ -192,19 +219,25 @@ internal class RecitationTracker private constructor(
 
     /** Decides the [count] expected words from the cursor, which the reciter said as [stray] instead. */
     private fun judge(stray: List<Pair<HeardWord, String>>, count: Int): List<RecitationEvent> {
-        val said = stray.joinToString("") { it.second }
-        val target = (cursor until cursor + count).joinToString("") { targets[it] }
-        // A near miss counts only when the recognizer was sure of every word, and anything else when it was fairly
-        // sure of one of them.
-        val wrong = if (recitedSimilarity(said, target) >= NearMiss) {
-            stray.minOf { it.first.confidence } >= SureOfNearMiss
-        } else {
-            stray.maxOf { it.first.confidence } >= SureOfWrongWord
-        }
+        val wrong = wrong(stray, count, SureOfWrongWord)
         val text = stray.joinToString(" ") { it.first.text }
         return (cursor until cursor + count).map { index ->
             val ref = expected[index].ref
             if (wrong) RecitationEvent.Wrong(ref, text) else RecitationEvent.Recited(ref)
+        }
+    }
+
+    /**
+     * Whether [stray] was said in place of the [count] expected words from the cursor. A near miss counts only
+     * when the recognizer was sure of every word, and anything else when it was at least [sure] of one of them.
+     */
+    private fun wrong(stray: List<Pair<HeardWord, String>>, count: Int, sure: Float): Boolean {
+        val said = stray.joinToString("") { it.second }
+        val target = (cursor until cursor + count).joinToString("") { targets[it] }
+        return if (recitedSimilarity(said, target) >= NearMiss) {
+            stray.minOf { it.first.confidence } >= SureOfNearMiss
+        } else {
+            stray.maxOf { it.first.confidence } >= sure
         }
     }
 
@@ -260,6 +293,8 @@ internal class RecitationTracker private constructor(
         const val NearMiss = 0.5f
         const val SureOfNearMiss = 0.85f
         const val SureOfWrongWord = 0.5f
+        /** The recognizer often blurs the last word before a pause, so a word judged there needs more confidence. */
+        const val SureAtPause = 0.7f
     }
 }
 

@@ -187,10 +187,10 @@ internal class RecitationController(private val context: Context, private val sc
         follow()
     }
 
-    private fun piece(words: List<HeardWord>, timing: RecognitionTiming) {
-        timings += timing
+    private fun piece(piece: HeardPiece) {
+        timings += piece.timing
         val current = synced() ?: return
-        val events = current.hear(words)
+        val events = current.hear(piece.words, piece.paused)
         if (Log.isLoggable(Tag, Log.DEBUG)) Log.d(Tag, "events " + events.joinToString(" "))
         val byRef = expected.associateBy { it.ref }
         val marks = mutableMapOf<WordRef, WordMark>()

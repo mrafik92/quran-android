@@ -26,11 +26,14 @@ import kotlin.math.sqrt
 /** How long recognition took for a piece of speech, to check the reader keeps up on a device. */
 internal data class RecognitionTiming(val audioSeconds: Float, val seconds: Float)
 
+/** A piece of speech the recognizer heard, and whether the reciter paused after it rather than it running long. */
+internal class HeardPiece(val words: List<HeardWord>, val paused: Boolean, val timing: RecognitionTiming)
+
 /**
  * Listens to the microphone and cuts the recitation into pieces of speech at the reciter's pauses, then has the
  * recognizer transcribe each piece. Whisper needs a few seconds of context, so a piece ends at a pause only once
- * it is four seconds long, or after a long pause. While a piece is still being spoken, it is transcribed about
- * every second for a preview, so words appear without waiting for the pause.
+ * it is four seconds long, or after a pause of a second. While a piece is still being spoken, it is transcribed
+ * twice a second for a preview, so words appear without waiting for the pause.
  *
  * Speech is told from noise by the [detector], or by loudness without one, and Android's noise suppressor runs
  * where the device has it. Silence is never sent to the recognizer, since Whisper makes up words for it.
@@ -41,7 +44,7 @@ internal class RecitationListener(
     private val detector: SpeechDetector?,
     private val scope: CoroutineScope,
     private val onPreview: (List<HeardWord>) -> Unit,
-    private val onPiece: (List<HeardWord>, RecognitionTiming) -> Unit,
+    private val onPiece: (HeardPiece) -> Unit,
     private val onSilence: () -> Unit,
     private val onError: () -> Unit
 ) {
@@ -86,7 +89,7 @@ internal class RecitationListener(
         job = null
     }
 
-    private class Speech(val piece: Int, val samples: FloatArray, val final: Boolean)
+    private class Speech(val piece: Int, val samples: FloatArray, val final: Boolean, val paused: Boolean = false)
 
     private suspend fun recognize(pieces: Channel<Speech>, previews: Channel<Speech>) {
         var lastFinal = -1
@@ -110,7 +113,7 @@ internal class RecitationListener(
             withContext(Dispatchers.Main) {
                 when {
                     words == null -> if (speech.final) onError()
-                    speech.final -> onPiece(words, RecognitionTiming(speech.samples.size / Rate.toFloat(), seconds))
+                    speech.final -> onPiece(HeardPiece(words, speech.paused, RecognitionTiming(speech.samples.size / Rate.toFloat(), seconds)))
                     else -> onPreview(words)
                 }
             }
@@ -184,7 +187,7 @@ internal class RecitationListener(
                         // Keep a little of the pause, so the last word is not clipped.
                         val keep = current.size - quietFrames + TrailFrames
                         if (speechFrames * FrameSeconds >= MinSpeechSeconds) {
-                            pieces.send(Speech(pieceNumber, join(current.subList(0, keep.coerceAtMost(current.size))), true))
+                            pieces.send(Speech(pieceNumber, join(current.subList(0, keep.coerceAtMost(current.size))), final = true, paused = true))
                         }
                         pieceNumber++
                         piece = null
@@ -193,7 +196,7 @@ internal class RecitationListener(
                         // Cut at the quietest moment of the last three seconds, and carry the rest into a new piece.
                         val from = current.size - (3f / FrameSeconds).toInt()
                         val cut = (from until current.size).minBy { index -> current[index].fold(0f) { s, v -> s + v * v } }
-                        pieces.send(Speech(pieceNumber, join(current.subList(0, cut + 1)), true))
+                        pieces.send(Speech(pieceNumber, join(current.subList(0, cut + 1)), final = true))
                         pieceNumber++
                         val rest = current.subList(cut + 1, current.size).toMutableList()
                         piece = rest
@@ -233,12 +236,12 @@ internal class RecitationListener(
         const val PreRollFrames = 10
         const val TrailFrames = 7
         const val PieceEndPause = 0.6f
-        const val LongPause = 1.5f
+        const val LongPause = 1f
         const val MinPieceSeconds = 4f
         const val MaxPieceSeconds = 24f
         const val MinSpeechSeconds = 0.4f
-        const val PreviewEverySeconds = 0.8f
-        const val MinPreviewSeconds = 1f
+        const val PreviewEverySeconds = 0.5f
+        const val MinPreviewSeconds = 0.6f
         const val SilenceTimeoutFrames = (20f / FrameSeconds).toInt()
     }
 }

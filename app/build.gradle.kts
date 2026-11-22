@@ -13,8 +13,8 @@ android {
         applicationId = "io.github.mrafik92.quran"
         minSdk = 24
         targetSdk = 35
-        versionCode = 29
-        versionName = "0.7.18"
+        versionCode = 30
+        versionName = "0.7.19"
         // The recitation recognizer is native. arm64 covers phones, and x86_64 the emulator.
         ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }

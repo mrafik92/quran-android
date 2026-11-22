@@ -122,13 +122,39 @@ class RecitationMatcherTest {
     }
 
     @Test
-    fun aWordHeardAtTheEndOfAPieceWaitsForTheNextPiece() {
+    fun aWordHeardAtTheEndOfAPieceWaitsForTheNextPieceUnlessTheReciterPaused() {
         val words = expected(VerseKey(112, 1), VerseKey(112, 2))
         val tracker = RecitationTracker(words)
-        assertEquals(2, tracker.hear(heard("قُلْ هُوَ أَحَدٌ")).size)
+        assertEquals(2, tracker.hear(heard("قُلْ هُوَ أَحَدٌ"), paused = false).size)
         // أَحَدٌ could be a skip of ٱللَّهُ or a wrong word until the next piece shows where the reciter went.
         val next = tracker.hear(heard("اللَّهُ الصَّمَدُ"))
         assertEquals(RecitationEvent.Missed(WordRef(VerseKey(112, 1), 3)), next.first())
         assertTrue(tracker.finished)
+
+        val paused = RecitationTracker(words).hear(heard("قُلْ هُوَ أَحَدٌ"))
+        assertEquals(RecitationEvent.Missed(WordRef(VerseKey(112, 1), 3)), paused[2])
+        assertEquals(RecitationEvent.Recited(WordRef(VerseKey(112, 1), 4)), paused[3])
+    }
+
+    @Test
+    fun aWrongWordBeforeAPauseIsFlaggedAtOnce() {
+        // A reciter who says قُلْ هُوَ اللَّهُ كَبِيرٌ and stops to check should not have to go on to see the mistake.
+        val words = expected(VerseKey(112, 1), VerseKey(112, 2))
+        val (_, events) = track(words, listOf(heard("قُلْ هُوَ اللَّهُ كَبِيرٌ")))
+        assertEquals(listOf(RecitationEvent.Wrong(WordRef(VerseKey(112, 1), 4), "كَبِيرٌ")), events.filterNot { it is RecitationEvent.Recited })
+
+        val slip = track(expected(VerseKey(2, 13)).drop(16), listOf(heard("وَلَكِنْ لَا تَعْلَمُونَ")))
+        assertEquals(listOf(RecitationEvent.Wrong(WordRef(VerseKey(2, 13), 19), "تَعْلَمُونَ")), slip.second.filterNot { it is RecitationEvent.Recited })
+    }
+
+    @Test
+    fun aWordCutShortOrUnsureBeforeAPauseWaits() {
+        val words = expected(VerseKey(1, 7))
+        val (cut, cutEvents) = track(words, listOf(heard("صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ الْمَغْ")))
+        assertEquals(5, cutEvents.size)
+        assertEquals(5, cut.cursor)
+        val (unsure, unsureEvents) = track(words, listOf(heard("صِرَاطَ الَّذِينَ أَنْعَمْتَ عَلَيْهِمْ غَيْرِ") + heard("الم", 0.5f)))
+        assertTrue(unsureEvents.all { it is RecitationEvent.Recited })
+        assertEquals(5, unsure.cursor)
     }
 }
