@@ -74,6 +74,17 @@
     <string name="recite_mistake_missed">الآية %1$s: %2$s، فاتت</string>
     <string name="recite_mistake_wrong">الآية %1$s: %2$s، وسُمع بدلها: %3$s</string>
     <string name="recite_summary_timing">متوسط زمن التعرّف %1$s ث لكل مقطع مدته %2$s ث</string>
+    <string name="recite_debug">نافذة تشخيص التسميع</string>
+    <string name="recite_debug_hint">تعرض أثناء التسميع ما يسمعه النموذج وقراره في كل مقطع</string>
+    <string name="recite_debug_title">ما يسمعه النموذج</string>
+    <string name="recite_debug_close">إغلاق نافذة التشخيص</string>
+    <string name="recite_debug_expected">المتوقّع: %1$s (%2$s)</string>
+    <string name="recite_debug_waiting">بانتظار الكلام…</string>
+    <string name="recite_debug_undecided">لم يُحسم بعد</string>
+    <string name="recite_debug_recited">صحيحة: %1$s</string>
+    <string name="recite_debug_missed">فاتت: %1$s</string>
+    <string name="recite_debug_wrong">خطأ: %1$s ← %2$s</string>
+    <string name="recite_debug_timing">صوت %1$s ث، تعرّف %2$s ث</string>
     <string name="recite_word_missed">فاتت كلمة: %1$s</string>
     <string name="recite_word_wrong">كلمة مختلفة: %1$s</string>
     <string name="recall_ayah_partial">الآية %1$s، %2$s، الكلمات المخفية: %3$s</string>

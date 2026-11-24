@@ -2,6 +2,7 @@ package io.github.mrafik92.quran
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,10 +41,28 @@ class RecitationMatcherTest {
         listOf(
             "ٱلرَّحْمَـٰنِ" to "الرَّحْمَنِ", "ٱلْعَـٰلَمِينَ" to "الْعَالَمِينَ", "ٱلصِّرَٰطَ" to "الصِّرَاطَ",
             "ٱلسَّمَـٰوَٰتِ" to "السَّمَاوَاتِ", "شَىْءٍ" to "شَيْءٍ", "لَهُۥ" to "لَهُ", "إِلَـٰهَ" to "إِلَهَ",
-            "يَـُٔودُهُۥ" to "يَأُودُهُ", "إِحْدَىٰهُمَا" to "إِحْدَاهُمَا"
+            "يَـُٔودُهُۥ" to "يَأُودُهُ", "إِحْدَىٰهُمَا" to "إِحْدَاهُمَا",
+            "وَزَكَوٰةً" to "وَزَكَاةً", "ٱلصَّلَوٰةَ" to "الصَّلَاةَ", "ٱلْحَيَوٰةِ" to "الْحَيَاةِ", "ٱلَّيْلِ" to "اللَّيْلِ",
+            "إِبْرَٰهِـۧمَ" to "إِبْرَاهِيمَ", "دَاوُۥدَ" to "دَاوُودَ", "يُحْىِۦ" to "يُحْيِي", "ٱلرُّءْيَا" to "الرُّؤْيَا"
         ).forEach { (uthmani, standard) ->
             assertEquals(uthmani, recitationSkeleton(uthmani), recitationSkeleton(standard))
         }
+    }
+
+    @Test
+    fun normalizingSpellingsKeepsDifferentWordsApart() {
+        assertNotEquals(recitationSkeleton("ٱللَّهُ"), recitationSkeleton("لَهُ"))
+        assertTrue("و of السماوات is a letter", 'و' in recitationSkeleton("ٱلسَّمَـٰوَٰتِ"))
+        assertNotEquals(recitationSkeleton("فَبِأَىِّ"), recitationSkeleton("فَبِ"))
+    }
+
+    @Test
+    fun theStandardSpellingOfZakahCountsAsRecited() {
+        // From a phone: وَزَكَاةً said six times stayed undecided against Uthmani's وَزَكَوٰةً.
+        val words = expected(VerseKey(19, 13)).drop(3)
+        val (tracker, events) = track(words, listOf(heard("وَزَكَاةً", 0.66f)))
+        assertEquals(listOf<RecitationEvent>(RecitationEvent.Recited(WordRef(VerseKey(19, 13), 4))), events)
+        assertEquals(1, tracker.cursor)
     }
 
     @Test
@@ -105,7 +124,7 @@ class RecitationMatcherTest {
     @Test
     fun aDifferentWordNeedsOnlyFairConfidence() {
         val words = expected(VerseKey(1, 4))
-        val (_, events) = track(words, listOf(heard("مَالِكِ") + heard("يَوْمَ", 1f) + heard("الْقِيَامَةِ", 0.6f) + heard("إِيَّاكَ")))
+        val (_, events) = track(words, listOf(heard("مَالِكِ") + heard("يَوْمَ", 1f) + heard("الْقِيَامَةِ", 0.75f) + heard("إِيَّاكَ")))
         assertEquals(listOf(RecitationEvent.Wrong(WordRef(VerseKey(1, 4), 3), "الْقِيَامَةِ")), events.filterNot { it is RecitationEvent.Recited })
     }
 
@@ -145,6 +164,100 @@ class RecitationMatcherTest {
 
         val slip = track(expected(VerseKey(2, 13)).drop(16), listOf(heard("وَلَكِنْ لَا تَعْلَمُونَ")))
         assertEquals(listOf(RecitationEvent.Wrong(WordRef(VerseKey(2, 13), 19), "تَعْلَمُونَ")), slip.second.filterNot { it is RecitationEvent.Recited })
+    }
+
+    @Test
+    fun aFinishedAyahDoesNotFlagTheStartOfTheNextOne() {
+        // From a phone: previews show all of 19:7, then the finished piece is heard from where it began.
+        val words = expected(VerseKey(19, 7), VerseKey(19, 8))
+        val tracker = RecitationTracker(words)
+        val ayah = heard("يَا زَكَرِيَّا إِنَّا نُبَشِّرُكَ بِغُلَامٍ اسْمُهُ يَحْيَى لَمْ نَجْعَلْ لَهُ مِنْ قَبْلُ سَمِيًّا")
+        assertTrue(tracker.preview(ayah).isEmpty())
+        assertEquals(12, tracker.preview(ayah).size)
+        assertEquals(0, tracker.cursor)
+        val events = tracker.hear(ayah)
+        assertTrue(events.toString(), events.all { it is RecitationEvent.Recited })
+        assertEquals(WordRef(VerseKey(19, 8), 1), words[tracker.cursor].ref)
+        // Saying the ayah's last word again is a repetition, not a wrong start of the next ayah.
+        assertTrue(tracker.hear(heard("سَمِيًّا")).isEmpty())
+    }
+
+    @Test
+    fun aPreviewRevealsOnlyWordsTheRecognizerHasSettledOn() {
+        val tracker = RecitationTracker(expected(VerseKey(112, 1)))
+        assertTrue(tracker.preview(heard("قُلْ هُوَ")).isEmpty())
+        assertEquals(listOf(WordRef(VerseKey(112, 1), 1)), tracker.preview(heard("قُلْ هَلْ اللَّهُ")))
+    }
+
+    @Test
+    fun aGarbledStretchIsLetThroughOnceTheReciterIsFoundAgain() {
+        // From a phone in a noisy room, reciting 2:1-2 correctly.
+        val words = expected(VerseKey(2, 1), VerseKey(2, 2), VerseKey(2, 3))
+        val tracker = RecitationTracker(words)
+        val first = tracker.hear(
+            heard("الر", 0.55f) + heard("كِتَابُنَا", 0.6f) + heard("رَيْبَ فِيهِ")
+        )
+        val second = tracker.hear(heard("هُدَمْكِ", 0.62f) + heard("مُسْلِمِينَ") + heard("الَّذِينَ يُؤْمِنُونَ"))
+        assertTrue((first + second).toString(), (first + second).all { it is RecitationEvent.Recited })
+        assertEquals(WordRef(VerseKey(2, 3), 3), words[tracker.cursor].ref)
+    }
+
+    @Test
+    fun startingAnAyahFromItsSecondHalfMissesTheFirstHalf() {
+        // From a phone: after 19:16 the reciter said only فَأَرْسَلْنَا إِلَيْهَا رُوحَنَا of 19:17.
+        val words = expected(VerseKey(19, 16), VerseKey(19, 17)).drop(9)
+        val tracker = RecitationTracker(words)
+        tracker.hear(heard("شُرْكِيَةً", 0.72f))
+        tracker.hear(heard("سَرْتِيَا", 0.78f))
+        tracker.hear(heard("فَاقْيَمْ", 0.37f))
+        val events = tracker.hear(heard("فَأَرْسَلْنَ", 0.7f) + heard("إِلَيْهَا", 0.68f) + heard("رُوحَنَا"))
+        val missed = events.filterIsInstance<RecitationEvent.Missed>().map { it.word.position }
+        assertEquals(listOf(2, 3, 4), missed)
+        assertEquals(RecitationEvent.Recited(WordRef(VerseKey(19, 17), 5)), events[events.size - 3])
+    }
+
+    @Test
+    fun aClippedOrPaddedWordIsNotWrong() {
+        // From a phone: قَالَ heard as ك, then رَبِّ as رَبِّي, each before a pause.
+        val words = expected(VerseKey(19, 8))
+        val tracker = RecitationTracker(words)
+        assertTrue(tracker.hear(heard("ك", 0.82f)).isEmpty())
+        val events = tracker.hear(heard("رَبِّ أَنَّى يَكُونُ"))
+        assertTrue(events.toString(), events.all { it is RecitationEvent.Recited })
+        val padded = RecitationTracker(words.drop(1)).hear(heard("رَبِّي") + heard("أَنَّى يَكُونُ"))
+        assertTrue(padded.toString(), padded.none { it is RecitationEvent.Wrong })
+    }
+
+    @Test
+    fun theTrackerFindsTheReciterAgainAfterLosingThemForLongerThanASkip() {
+        val words = expected(VerseKey(19, 10), VerseKey(19, 11))
+        val tracker = RecitationTracker(words)
+        tracker.hear(heard("كَمْرَ", 0.34f))
+        tracker.hear(heard("مِنَ الْمِحْرَامِ", 0.67f))
+        assertEquals(WordRef(VerseKey(19, 11), 6), words[tracker.cursor].ref)
+    }
+
+    @Test
+    fun theDebugRecordShowsWhatEachPieceDecided() {
+        val words = expected(VerseKey(112, 1))
+        val events = listOf(
+            RecitationEvent.Recited(words[0].ref),
+            RecitationEvent.Missed(words[1].ref),
+            RecitationEvent.Wrong(words[2].ref, "كَبِيرٌ")
+        )
+        val piece = debugPiece(3, heard("قُلْ كَبِيرٌ"), events, words.associateBy { it.ref }, RecognitionTiming(2f, 0.1f))
+        assertEquals(1, piece.recited)
+        assertEquals(listOf(words[1].text), piece.missed)
+        assertEquals(listOf(words[2].text to "كَبِيرٌ"), piece.wrong)
+    }
+
+    @Test
+    fun aRecognizerLoopIsIgnored() {
+        val words = expected(VerseKey(19, 10))
+        val tracker = RecitationTracker(words)
+        val events = tracker.hear(heard("قَالَ رَبِّ") + List(30) { HeardWord("لَا", 0.45f) })
+        assertEquals(2, events.size)
+        assertTrue(events.all { it is RecitationEvent.Recited })
     }
 
     @Test

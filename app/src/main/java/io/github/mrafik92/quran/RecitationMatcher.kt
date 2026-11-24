@@ -22,21 +22,43 @@ private val MedialAlifMaqsura = Regex("""ى(?=[\u064B-\u065F]*\u0670[\u064B-\u06
 // Harakat, the dagger alif, Quranic annotation marks, tatweel and the joiners and spaces the text uses.
 private val RecitationMarks = Regex("[ً-ٰٟۖ-ۭـ​-‏  ]")
 
+// Uthmani writes the long a of صلاة, زكاة and حياة as و with a dagger alif and no vowel of its own.
+private val WawForLongA = Regex("""و\u0670""")
+
+// Uthmani seats a final hamza on و, as in يبدؤا and شركؤا, where the standard spelling writes يبدأ and شركاء.
+private val FinalHamzaOnWaw = Regex("""ؤ[\u064B-\u065F\u06D6-\u06ED]*ا?[\u064B-\u065F\u06D6-\u06ED]*$""")
+
+// The standard spelling seats the hamza of رؤيا on و, where Uthmani writes رءيا.
+private val HamzaOnWawBeforeYa = Regex("""ؤ(?=[\u064B-\u065F]*ي)""")
+
+// The standard spelling keeps both lams of الليل and اللاتي, where Uthmani writes one. الله keeps both in each.
+private val DoubledDefiniteLam = Regex("""^([وفب]?[\u064B-\u0652]*[اٱ]ل[\u064B-\u0652]*)ل(?![\u064B-\u065F]*ه)""")
+
+// A ya marked silent, as in ملإيه and نبإى, and the ى after a hamza in رأى, which Uthmani writes رءا.
+private val UnwrittenYa = Regex("""[يى]\u06DF|(?<=[أءئ]\u064E)ى[\u0670\u06D6-\u06ED]*$""")
+
 /**
  * A word's consonant skeleton, so Tanzil's Uthmani spelling and the recognizer's standard spelling compare
- * equal: no vowel marks, one form of each letter, and no alif or hamza, which the two spellings write differently.
+ * equal: no vowel marks, one form of each letter, no alif or hamza, which the two spellings write differently,
+ * and one of a doubled و or ي, since Uthmani often writes the second as a small letter or leaves it out.
  */
-internal fun recitationSkeleton(word: String): String = buildString {
-    // Uthmani writes a long a inside a word as ى with a dagger alif, where the standard spelling writes ا.
-    for (letter in word.replace(MedialAlifMaqsura, "").replace(RecitationMarks, "")) {
-        when (letter) {
-            'ٱ', 'أ', 'إ', 'آ', 'ٲ', 'ٳ', 'ا', 'ء', 'ئ' -> Unit
-            'ى', 'ی' -> append('ي')
-            'ؤ' -> append('و')
-            'ة' -> append('ه')
-            else -> if (letter.isLetter()) append(letter)
+internal fun recitationSkeleton(word: String): String {
+    val spelled = word.replace(WawForLongA, "").replace(UnwrittenYa, "").replace(FinalHamzaOnWaw, "").replace(HamzaOnWawBeforeYa, "").replace(DoubledDefiniteLam, "$1")
+        // The small ya of إبراهيم is a letter the standard spelling writes in full.
+        .replace('\u06E7', 'ي')
+    val letters = buildString {
+        // Uthmani writes a long a inside a word as ى with a dagger alif, where the standard spelling writes ا.
+        for (letter in spelled.replace(MedialAlifMaqsura, "").replace(RecitationMarks, "")) {
+            when (letter) {
+                'ٱ', 'أ', 'إ', 'آ', 'ٲ', 'ٳ', 'ا', 'ء', 'ئ' -> Unit
+                'ى', 'ی' -> append('ي')
+                'ؤ' -> append('و')
+                'ة' -> append('ه')
+                else -> if (letter.isLetter()) append(letter)
+            }
         }
     }
+    return letters.replace("وو", "و").replace("يي", "ي")
 }
 
 /**
@@ -98,9 +120,10 @@ private fun editDistance(a: String, b: String): Int {
  * - Extra words are ignored, so repeating a word or an ayah, the basmala or a filler never counts as a mistake.
  *   A heard word that matches one of the words just recited is taken as a repetition.
  * - A word is flagged only once the reciter has clearly moved on: the words after it match what was heard.
- * - Words said in place of the expected ones count as wrong when the recognizer was fairly sure of them. When
- *   they are close to the expected words, such as one letter apart, it must be very sure, since a near miss is
- *   usually the recognizer blurring the right word.
+ * - Words said in place of the expected ones count as wrong only one for one, and when the recognizer was sure of
+ *   every one. When they are close to the expected words, such as one letter apart, it must be very sure, since
+ *   a near miss is usually the recognizer blurring the right word. A stretch it garbled is let through, but two or
+ *   more words in a row with nothing heard for them are missed.
  * - A single word missing where a piece of speech begins is let through, since the recognizer often drops one there.
  *
  * Heard words that can't be decided yet, at the end of a piece, are kept for the next piece, unless the reciter
@@ -123,18 +146,30 @@ internal class RecitationTracker private constructor(
 
     /** Continues from [index], after the reciter revealed words by hand. Words heard before then are dropped. */
     fun moveTo(index: Int) {
-        if (index != cursor) pending = emptyList()
+        if (index != cursor) {
+            pending = emptyList()
+            lastPreview = emptyList()
+        }
         cursor = index.coerceIn(0, expected.size)
     }
 
+    /** The piece's words in the last preview, to tell which words the recognizer has settled on. */
+    private var lastPreview = emptyList<String>()
+
     /**
-     * The words a piece of speech still being spoken would reveal, without deciding anything. Only the recited
-     * words up to the first possible mistake are returned, since a mistake is flagged only once the whole piece
-     * has been heard.
+     * The words a piece of speech still being spoken would reveal, without deciding anything. Only words the last
+     * two previews agree on count, because the recognizer revises the end of a phrase and can run ahead of the
+     * reciter. Only the recited words up to the first possible mistake are returned, since a mistake is flagged
+     * only once the whole piece has been heard.
      */
-    fun preview(piece: List<HeardWord>): List<WordRef> =
-        RecitationTracker(expected, targets, cursor, pending).hear(piece, paused = false)
+    fun preview(piece: List<HeardWord>): List<WordRef> {
+        val words = piece.filter { recitationSkeleton(it.text).isNotEmpty() }
+        val skeletons = words.map { recitationSkeleton(it.text) }
+        val settled = skeletons.zip(lastPreview).takeWhile { (now, before) -> sameRecitedWord(now, before) }.size
+        lastPreview = skeletons
+        return RecitationTracker(expected, targets, cursor, pending).hear(words.take(settled), paused = false)
             .takeWhile { it is RecitationEvent.Recited }.map { it.word }
+    }
 
     /**
      * Follows the reciter through a piece of speech. When the reciter [paused] after it, a last word that is not
@@ -142,7 +177,8 @@ internal class RecitationTracker private constructor(
      * in place of the expected word.
      */
     fun hear(piece: List<HeardWord>, paused: Boolean = true): List<RecitationEvent> {
-        val fresh = piece.map { it to recitationSkeleton(it.text) }.filter { it.second.isNotEmpty() }
+        lastPreview = emptyList()
+        val fresh = withoutLoops(piece.map { it to recitationSkeleton(it.text) }.filter { it.second.isNotEmpty() })
         val heard = pending + fresh
         val pieceStart = pending.size
         pieceEnds = setOf(pieceStart - 1, heard.lastIndex)
@@ -159,7 +195,7 @@ internal class RecitationTracker private constructor(
                 stray.clear()
                 continue
             }
-            if (repeats(heard, i)) {
+            if (repeats(heard, i, alone = paused && i == heard.lastIndex)) {
                 i++
                 continue
             }
@@ -170,9 +206,8 @@ internal class RecitationTracker private constructor(
                 if (!paused || targets[cursor].startsWith(heard[i].second)) break
                 val skip = (1..2).firstOrNull { match(cursor + it, heard, i) != null }
                 if (skip == null) {
-                    if (!wrong(stray + heard[i], 1, SureAtPause)) break
-                    stray += heard[i]
-                    events += judge(stray, 1)
+                    if (stray.isNotEmpty() || !wrong(listOf(heard[i]), 1)) break
+                    events += judge(listOf(heard[i]), 1)
                     cursor++
                     i++
                 } else {
@@ -186,10 +221,13 @@ internal class RecitationTracker private constructor(
                 stray.clear()
                 continue
             }
-            val skip = (1..MaxSkip).firstOrNull { distance ->
+            val skip = (1..MaxJump).firstOrNull { distance ->
                 val ahead = match(cursor + distance, heard, i) ?: return@firstOrNull false
-                // A longer jump needs more of what follows to match before words are counted as missed.
-                confirms(cursor + distance + ahead.first, heard, i + ahead.second, if (distance <= 2) 1 else 2)
+                if (distance > MaxSkip) return@firstOrNull anchors(cursor + distance, ahead, heard, i)
+                // A longer jump needs more of what follows to match before words are counted as missed, unless
+                // words already heard in the gap make it the recognizer garbling them.
+                val heardInGap = stray.size >= distance - 2
+                confirms(cursor + distance + ahead.first, heard, i + ahead.second, if (heardInGap) 1 else 2)
             }
             if (skip != null) {
                 val lenient = stray.isEmpty() && i == pieceStart && skip == 1
@@ -213,42 +251,86 @@ internal class RecitationTracker private constructor(
             stray += heard[i]
             i++
         }
-        pending = if (finished) emptyList() else heard.drop(i).takeLast(MaxPending)
+        // Undecided words stay, so a later match knows the reciter said something in the gap and didn't skip it.
+        pending = if (finished) emptyList() else (stray + heard.drop(i)).takeLast(MaxPending)
         return events
+    }
+
+    /** Drops a word said three or more times in a row, which is the recognizer stuck in a loop. */
+    private fun withoutLoops(words: List<Pair<HeardWord, String>>): List<Pair<HeardWord, String>> {
+        val kept = mutableListOf<Pair<HeardWord, String>>()
+        var start = 0
+        for (end in 1..words.size) {
+            if (end < words.size && words[end].second == words[start].second) continue
+            if (end - start < 3) kept += words.subList(start, end)
+            start = end
+        }
+        return kept
     }
 
     /** Decides the [count] expected words from the cursor, which the reciter said as [stray] instead. */
     private fun judge(stray: List<Pair<HeardWord, String>>, count: Int): List<RecitationEvent> {
-        val wrong = wrong(stray, count, SureOfWrongWord)
         val text = stray.joinToString(" ") { it.first.text }
+        if (wrong(stray, count)) return (cursor until cursor + count).map { RecitationEvent.Wrong(expected[it].ref, text) }
+        val skipped = skippedInGap(stray, count)
         return (cursor until cursor + count).map { index ->
             val ref = expected[index].ref
-            if (wrong) RecitationEvent.Wrong(ref, text) else RecitationEvent.Recited(ref)
+            if (index in skipped) RecitationEvent.Missed(ref) else RecitationEvent.Recited(ref)
         }
     }
 
     /**
-     * Whether [stray] was said in place of the [count] expected words from the cursor. A near miss counts only
-     * when the recognizer was sure of every word, and anything else when it was at least [sure] of one of them.
+     * Which of the [count] expected words from the cursor the reciter left out, given the [stray] words heard before
+     * they went on. A heard word accounts for the expected word it resembles, or else for the next one nothing
+     * resembles, as a garbled version of it. A single word left over is the recognizer dropping it, so only two or
+     * more in a row count.
      */
-    private fun wrong(stray: List<Pair<HeardWord, String>>, count: Int, sure: Float): Boolean {
+    private fun skippedInGap(stray: List<Pair<HeardWord, String>>, count: Int): Set<Int> {
+        val end = cursor + count
+        val resembled = mutableSetOf<Int>()
+        var garbled = 0
+        var from = cursor
+        for ((_, word) in stray) {
+            // A reciter retrying a word resembles the same one again, so the search stays on it.
+            val found = (from until end).firstOrNull { recitedSimilarity(word, targets[it]) >= NearMiss }
+            if (found == null) {
+                garbled++
+            } else {
+                resembled += found
+                from = found
+            }
+        }
+        val left = (cursor until end).filterNot { it in resembled }.drop(garbled).toSet()
+        return left.filterTo(mutableSetOf()) { it - 1 in left || it + 1 in left }
+    }
+
+    /**
+     * Whether [stray] was said in place of the [count] expected words from the cursor, word for word, with the
+     * recognizer sure of each one. A lone letter, or a word that starts or extends the expected one, is the
+     * recognizer clipping or padding what it heard.
+     */
+    private fun wrong(stray: List<Pair<HeardWord, String>>, count: Int): Boolean {
+        if (stray.size != count) return false
+        if (stray.withIndex().any { (index, heard) ->
+                val word = heard.second
+                val target = targets[cursor + index]
+                word.length < 2 || word.startsWith(target) || target.startsWith(word)
+            }) return false
         val said = stray.joinToString("") { it.second }
         val target = (cursor until cursor + count).joinToString("") { targets[it] }
-        return if (recitedSimilarity(said, target) >= NearMiss) {
-            stray.minOf { it.first.confidence } >= SureOfNearMiss
-        } else {
-            stray.maxOf { it.first.confidence } >= sure
-        }
+        val sure = if (recitedSimilarity(said, target) >= NearMiss) SureOfNearMiss else SureOfWrongWord
+        return stray.minOf { it.first.confidence } >= sure
     }
 
     /**
      * Whether the heard word at [h] repeats one just recited. A short word such as و or من also needs the word
-     * after it to repeat, since it occurs so often that matching it alone says little.
+     * after it to repeat, since it occurs so often that matching it alone says little, unless it is [alone], the
+     * last word before a pause, with nothing after it to check.
      */
-    private fun repeats(heard: List<Pair<HeardWord, String>>, h: Int): Boolean =
+    private fun repeats(heard: List<Pair<HeardWord, String>>, h: Int, alone: Boolean): Boolean =
         ((cursor - RepeatWindow).coerceAtLeast(0) until cursor).any { e ->
             val found = match(e, heard, h) ?: return@any false
-            heard[h].second.length >= 4 || match(e + found.first, heard, h + found.second) != null
+            alone || heard[h].second.length >= 4 || match(e + found.first, heard, h + found.second) != null
         }
 
     /** Indexes of heard words that end a piece of speech, where the recognizer sometimes adds an ending. */
@@ -272,6 +354,16 @@ internal class RecitationTracker private constructor(
         }
     }
 
+    /**
+     * Whether the match of [found] words at [e] and the next word together are distinctive enough to find the
+     * reciter again far ahead, after the recognizer lost them for longer than a skip.
+     */
+    private fun anchors(e: Int, found: Pair<Int, Int>, heard: List<Pair<HeardWord, String>>, h: Int): Boolean {
+        val after = e + found.first
+        val next = match(after, heard, h + found.second) ?: return false
+        return (e until after + next.first).sumOf { targets[it].length } >= MinAnchorLetters
+    }
+
     /** Whether [count] words from [e] and [h] on match, or the passage ends at [e]. */
     private fun confirms(e: Int, heard: List<Pair<HeardWord, String>>, h: Int, count: Int): Boolean {
         var expectedAt = e
@@ -287,14 +379,14 @@ internal class RecitationTracker private constructor(
 
     private companion object {
         const val MaxSkip = 8
+        const val MaxJump = 32
+        const val MinAnchorLetters = 7
         const val RepeatWindow = 12
-        const val MaxPending = 3
+        const val MaxPending = 6
         /** Heard words this alike to the expected ones are a near miss. */
         const val NearMiss = 0.5f
-        const val SureOfNearMiss = 0.85f
-        const val SureOfWrongWord = 0.5f
-        /** The recognizer often blurs the last word before a pause, so a word judged there needs more confidence. */
-        const val SureAtPause = 0.7f
+        const val SureOfNearMiss = 0.95f
+        const val SureOfWrongWord = 0.7f
     }
 }
 

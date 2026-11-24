@@ -73,6 +73,9 @@ internal class RecitationController(private val context: Context, private val sc
 
     var summary by mutableStateOf<RecitationSummary?>(null)
 
+    /** What the recognizer hears, for the debugging panel. */
+    val debugLog = RecitationDebugLog()
+
     private var recognizer: WhisperRecognizer? = null
     private var detector: SpeechDetector? = null
     private var listener: RecitationListener? = null
@@ -85,6 +88,9 @@ internal class RecitationController(private val context: Context, private val sc
     private var prompted = 0
     private val mistakes = mutableListOf<RecitationMistake>()
     private val timings = mutableListOf<RecognitionTiming>()
+
+    /** Words shown by previews that the tracker hasn't decided yet, which it does as finished pieces reach them. */
+    private val previewed = mutableSetOf<WordRef>()
 
     /**
      * Starts listening from [from]. [revealed] reads the practice's revealed words, and [apply] receives the new
@@ -107,6 +113,8 @@ internal class RecitationController(private val context: Context, private val sc
         prompted = 0
         mistakes.clear()
         timings.clear()
+        previewed.clear()
+        debugLog.clear()
         summary = null
         state = RecitationState.Preparing
         scope.launch {
@@ -136,6 +144,7 @@ internal class RecitationController(private val context: Context, private val sc
         if (state == RecitationState.Idle) return
         expected = recitationWords(quran, from)
         tracker = RecitationTracker(expected)
+        previewed.clear()
         follow()
     }
 
@@ -152,6 +161,7 @@ internal class RecitationController(private val context: Context, private val sc
         listener = null
         state = RecitationState.Idle
         currentAyah = null
+        debugLog.clear()
         recognizer?.close()
         recognizer = null
         detector?.close()
@@ -165,34 +175,48 @@ internal class RecitationController(private val context: Context, private val sc
         val listened = state == RecitationState.Listening
         state = RecitationState.Idle
         currentAyah = null
+        debugLog.live = emptyList()
+        debugLog.expected = null
         if (message != null) onMessage(message)
         if (listened && (recited > 0 || mistakes.isNotEmpty() || prompted > 0)) {
             summary = RecitationSummary(recited, mistakes.toList(), prompted, timings.toList())
         }
     }
 
-    /** Continues from the first expected word that is still hidden. */
+    /**
+     * Continues from the first expected word that is still hidden or only previewed, so the finished piece is
+     * matched from where it began rather than from where its preview got to.
+     */
     private fun synced(): RecitationTracker? {
         val current = tracker ?: return null
-        val shown = revealed()
+        val shown = revealed() - previewed
         val next = expected.indexOfFirst { it.ref !in shown }
         current.moveTo(if (next < 0) expected.size else next)
         return current
     }
 
     private fun preview(words: List<HeardWord>) {
+        debugLog.live = words
         val current = synced() ?: return
         val reveal = current.preview(words)
-        if (reveal.isNotEmpty()) apply(revealed() + reveal, emptyMap())
+        if (reveal.isNotEmpty()) {
+            previewed += reveal.filterNot { it in revealed() }
+            apply(revealed() + reveal, emptyMap())
+        }
         follow()
     }
 
     private fun piece(piece: HeardPiece) {
         timings += piece.timing
         val current = synced() ?: return
-        val events = current.hear(piece.words, piece.paused)
+        // A word the previews settled on was heard, even if the finished piece garbled it.
+        val events = current.hear(piece.words, piece.paused).map { event ->
+            if (event is RecitationEvent.Missed && event.word in previewed) RecitationEvent.Recited(event.word) else event
+        }
+        previewed -= events.map { it.word }.toSet()
         if (Log.isLoggable(Tag, Log.DEBUG)) Log.d(Tag, "events " + events.joinToString(" "))
         val byRef = expected.associateBy { it.ref }
+        debugLog.add(debugPiece(debugLog.nextId, piece.words, events, byRef, piece.timing))
         val marks = mutableMapOf<WordRef, WordMark>()
         events.forEach { event ->
             when (event) {
@@ -213,6 +237,7 @@ internal class RecitationController(private val context: Context, private val sc
     private fun follow() {
         val shown = revealed()
         currentAyah = expected.firstOrNull { it.ref !in shown }?.ref?.key
+        debugLog.expected = tracker?.let { expected.getOrNull(it.cursor) }
     }
 
     private fun log(entries: List<RecitationMistake>) {

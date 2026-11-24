@@ -1,6 +1,7 @@
 package io.github.mrafik92.quran
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
@@ -46,7 +47,10 @@ internal class RecitationControls(
     val state: RecitationState,
     val onStart: (from: WordRef) -> Unit,
     val onStop: () -> Unit,
-    val onDenied: () -> Unit
+    val onDenied: () -> Unit,
+    /** What the recognizer hears, when the debugging panel is on. */
+    val debug: RecitationDebugLog? = null,
+    val onCloseDebug: () -> Unit = {}
 )
 
 /**
@@ -117,24 +121,29 @@ internal val RevealedWordsSaver = Saver<Set<WordRef>, ArrayList<String>>(
 internal fun RecallBar(practice: RecallPractice, order: List<WordRef>, modifier: Modifier = Modifier) {
     val anyHidden = practice.nextHidden(order) != null
     val anyRevealed = order.any { !practice.isHidden(it) }
-    Row(
-        modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    Column(modifier.fillMaxWidth()) {
         practice.recitation?.let { recitation ->
-            ReciteButton(
-                recitation.state,
-                onStart = { practice.nextHidden(order)?.let(recitation.onStart) },
-                onStop = recitation.onStop,
-                onDenied = recitation.onDenied
-            )
+            recitation.debug?.let { RecitationDebugPanel(it, recitation.state != RecitationState.Idle, recitation.onCloseDebug) }
         }
-        // While listening, the next word is a prompt for a reciter who is stuck.
-        val next = if (practice.recitation?.state == RecitationState.Listening) R.string.recite_prompt else R.string.reveal_next_word
-        RecallButton(stringResource(next), anyHidden, Modifier.weight(1f)) { practice.revealNext(order) }
-        RecallButton(stringResource(R.string.reveal_rest_of_ayah), anyHidden, Modifier.weight(1f)) { practice.revealAyah(order) }
-        RecallButton(stringResource(R.string.hide_page_again), anyRevealed, Modifier.weight(1f)) { practice.hideAgain(order) }
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            practice.recitation?.let { recitation ->
+                ReciteButton(
+                    recitation.state,
+                    onStart = { practice.nextHidden(order)?.let(recitation.onStart) },
+                    onStop = recitation.onStop,
+                    onDenied = recitation.onDenied
+                )
+            }
+            // While listening, the next word is a prompt for a reciter who is stuck.
+            val next = if (practice.recitation?.state == RecitationState.Listening) R.string.recite_prompt else R.string.reveal_next_word
+            RecallButton(stringResource(next), anyHidden, Modifier.weight(1f)) { practice.revealNext(order) }
+            RecallButton(stringResource(R.string.reveal_rest_of_ayah), anyHidden, Modifier.weight(1f)) { practice.revealAyah(order) }
+            RecallButton(stringResource(R.string.hide_page_again), anyRevealed, Modifier.weight(1f)) { practice.hideAgain(order) }
+        }
     }
 }
 

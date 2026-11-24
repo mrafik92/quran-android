@@ -312,6 +312,11 @@ class MainActivity : ComponentActivity() {
         val recitationScope = rememberCoroutineScope()
         val recitation = remember { RecitationController(applicationContext, recitationScope) }
         DisposableEffect(recitation) { onDispose { recitation.release() } }
+        var showRecitationDebug by rememberSaveable { mutableStateOf(preferences.getBoolean("recitationDebug", false)) }
+        val changeRecitationDebug = { show: Boolean ->
+            showRecitationDebug = show
+            preferences.edit().putBoolean("recitationDebug", show).apply()
+        }
         val view = androidx.compose.ui.platform.LocalView.current
         var searching by rememberSaveable { mutableStateOf(false) }
         var query by rememberSaveable { mutableStateOf("") }
@@ -738,7 +743,9 @@ class MainActivity : ComponentActivity() {
                                     recitation.state,
                                     onStart = { from -> startReciting(content, from) },
                                     onStop = recitation::stop,
-                                    onDenied = { tell(R.string.mic_denied) }
+                                    onDenied = { tell(R.string.mic_denied) },
+                                    debug = recitation.debugLog.takeIf { showRecitationDebug },
+                                    onCloseDebug = { changeRecitationDebug(false) }
                                 ) else null,
                                 onPrompt = { words ->
                                     wordMarks = wordMarks + words.associateWith { WordMark.Prompted }
@@ -815,6 +822,8 @@ class MainActivity : ComponentActivity() {
                     showPassages = it
                     preferences.edit().putBoolean("thematicShading", it).apply()
                 },
+                recitationDebug = showRecitationDebug.takeIf { recitation.available },
+                onRecitationDebug = changeRecitationDebug,
                 reciter = reciter,
                 onReciter = ::changeReciter,
                 onSources = { showSources = true },
