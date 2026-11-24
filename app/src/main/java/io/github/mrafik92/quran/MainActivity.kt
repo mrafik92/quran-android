@@ -439,6 +439,14 @@ class MainActivity : ComponentActivity() {
             }
         }
         BackHandler(chapter != 0) { leaveReader() }
+        fun endPractice() {
+            hideWording = false
+            revealedWords = emptySet()
+            wordMarks = emptyMap()
+            recitation.release()
+        }
+        // Back leaves practice before it leaves the page.
+        BackHandler(hideWording && chapter != 0 && !study) { endPractice() }
         val content = quran
         val surah = content?.surahs?.getOrNull(chapter - 1)
         fun selectAyah(key: VerseKey) {
@@ -481,27 +489,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         val cancelRepeat = { repeatSurah = 0 }
-        // The reader's actions. Everything that is set once and left alone lives in the settings sheet.
+        // The reader's actions. The row is for finding a place in the mushaf, so recall practice starts from an
+        // ayah's sheet and ends from its own bar, and everything set once lives in the settings sheet.
         val readerActions: @Composable RowScope.() -> Unit = {
-            // Hidden wording is switched on and off while practicing, so it stays in the row.
-            IconToggleButton(
-                checked = hideWording,
-                onCheckedChange = {
-                    hideWording = it
-                    // Each practice starts with every word hidden.
-                    revealedWords = emptySet()
-                    wordMarks = emptyMap()
-                    if (!it) recitation.release()
-                },
-                colors = IconButtonDefaults.iconToggleButtonColors(
-                    containerColor = Color.Transparent,
-                    checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MushafGold,
-                    checkedContentColor = MushafGold
-                )
-            ) {
-                Icon(PlayerIcons.HideWording, contentDescription = stringResource(R.string.hide_wording))
-            }
             IconButton(onClick = {
                 searchReturn = VerseKey(chapter, startAyah).toString()
                 searchReturnHighlight = showAyahHighlight
@@ -612,7 +602,9 @@ class MainActivity : ComponentActivity() {
                     fixedReader -> ReaderFooter(
                         repeatMessage, cancelRepeat, playerControls.takeIf { showPlayer },
                         hint = stringResource(R.string.hint_word_meaning).takeIf { hasWords && !hints.wordMeaningSeen },
-                        onHintDismissed = hints::learnedWordMeaning
+                        onHintDismissed = hints::learnedWordMeaning,
+                        // The practice controls are as tall as this slot and take its place.
+                        practicing = hideWording
                     )
                     // Outside the mushaf reader the bar is as tall as the reader's slot rather than the default 80dp.
                     showPlayer -> BottomAppBar(
@@ -724,6 +716,7 @@ class MainActivity : ComponentActivity() {
                                 tapReveals = repeatSurah == 0,
                                 marks = wordMarks,
                                 startAyah = VerseKey(chapter, startAyah),
+                                onExit = ::endPractice,
                                 onSelectStart = { key ->
                                     chapter = key.surah
                                     startAyah = key.ayah
@@ -799,6 +792,14 @@ class MainActivity : ComponentActivity() {
                 onStudy = {
                     showAyahSheet = false
                     study = true
+                },
+                // Practice hides the page view's words, so the ayah-by-ayah landscape reader doesn't offer it.
+                onPractice = if (ayahMode) null else { ->
+                    showAyahSheet = false
+                    // Each practice starts with every word hidden, from this ayah.
+                    revealedWords = emptySet()
+                    wordMarks = emptyMap()
+                    hideWording = true
                 }
             )
         }
@@ -849,12 +850,16 @@ private fun ReaderFooter(
     onCancelRepeat: () -> Unit,
     playerControls: (@Composable RowScope.() -> Unit)?,
     hint: String?,
-    onHintDismissed: () -> Unit
+    onHintDismissed: () -> Unit,
+    practicing: Boolean
 ) {
+    // During recall practice an idle slot gives its room to the practice controls, which are the same height,
+    // so starting and ending practice never resizes the page.
+    val yielded = practicing && repeatMessage == null && playerControls == null
     Box(
         Modifier.fillMaxWidth().background(MushafPaper)
             .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
-            .height(playerSlotHeight())
+            .height(if (yielded) 0.dp else playerSlotHeight())
     ) {
         when {
             repeatMessage != null -> RepeatPrompt(repeatMessage, onCancelRepeat, Modifier.fillMaxSize())
@@ -864,7 +869,7 @@ private fun ReaderFooter(
                 contentPadding = PaddingValues(0.dp),
                 content = playerControls
             )
-            hint != null -> Row(
+            hint != null && !yielded -> Row(
                 Modifier.fillMaxSize().padding(start = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -881,7 +886,7 @@ private fun ReaderFooter(
 
 /** Room for two lines of body text, as the repeat prompt, audio errors and player title wrap, and a touch target. */
 @Composable
-private fun playerSlotHeight(): Dp {
+internal fun playerSlotHeight(): Dp {
     val lineHeight = MaterialTheme.typography.bodyLarge.lineHeight
     return with(LocalDensity.current) { maxOf(ReaderControlSize, lineHeight.toDp() * 2) } + 8.dp
 }

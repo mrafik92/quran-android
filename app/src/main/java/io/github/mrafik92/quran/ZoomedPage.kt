@@ -150,7 +150,7 @@ internal fun ZoomedMadaniPage(
                     )
                 }
         ) {
-            drawMushafHighlights(bands, highlight.value, shadedPassages, palette)
+            drawMushafHighlights(bands, highlight.value, shadedPassages, palette, fill = recall == null)
             val paint = layout.paint
             if (pressedWord != null) {
                 layout.rows.filterIsInstance<ZoomRow.Words>().firstNotNullOfOrNull { row ->

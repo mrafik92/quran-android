@@ -49,7 +49,9 @@
     <string name="large_text_hint">قرّب إصبعين أو باعد بينهما على الصفحة لتغيير الحجم.</string>
     <string name="passages">المقاطع الموضوعية</string>
     <string name="passages_hint">تظليل يتبدّل لونه مع كل مقطع جديد.</string>
-    <string name="hide_wording">إخفاء الكلمات للمراجعة</string>
+    <string name="action_practice">مراجعة</string>
+    <string name="practice_from_here">إخفاء الكلمات للمراجعة من هذه الآية</string>
+    <string name="end_practice">إنهاء المراجعة</string>
     <string name="reveal_next_word">الكلمة التالية</string>
     <string name="reveal_next_word_action">إظهار الكلمة التالية</string>
     <string name="reveal_rest_of_ayah">بقية الآية</string>
@@ -78,6 +80,8 @@
     <string name="recite_debug_hint">تعرض أثناء التسميع ما يسمعه النموذج وقراره في كل مقطع</string>
     <string name="recite_debug_title">ما يسمعه النموذج</string>
     <string name="recite_debug_close">إغلاق نافذة التشخيص</string>
+    <string name="recite_debug_expand">عرض سجلّ ما سُمع</string>
+    <string name="recite_debug_collapse">طيّ سجلّ ما سُمع</string>
     <string name="recite_debug_expected">المتوقّع: %1$s (%2$s)</string>
     <string name="recite_debug_waiting">بانتظار الكلام…</string>
     <string name="recite_debug_undecided">لم يُحسم بعد</string>

@@ -280,7 +280,9 @@ internal fun MadaniPageBody(
                 }
         ) {
             // Keep the selection cue in the margin opposite the hizb markers.
-            drawMushafHighlights(bands, highlight.value, shadedPassages, palette, cueOnRight = !outerMarginRight)
+            drawMushafHighlights(
+                bands, highlight.value, shadedPassages, palette, cueOnRight = !outerMarginRight, fill = recall == null
+            )
             val paint = layout.paint
             if (pressedWord != null) {
                 layout.lines.firstNotNullOfOrNull { row ->

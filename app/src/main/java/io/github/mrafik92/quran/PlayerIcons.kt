@@ -78,6 +78,9 @@ internal object PlayerIcons {
         "M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z"
     )
 
+    /** Material expand_less (Apache 2.0), for opening the panel that sits above the practice controls. */
+    val ExpandLess: ImageVector = material("ExpandLess", "M12,8l-6,6 1.41,1.41L12,10.83l4.59,4.59L18,14z")
+
     /** Three vertical dots (Material Symbols more_vert), for the ayah options in landscape. */
     val More: ImageVector = material(
         "More",
@@ -109,6 +112,16 @@ internal object PlayerIcons {
             "M7.53,9.8l1.55,1.55c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.66 1.34,3 3,3 0.22,0 0.44,-0.03 0.65,-0.08" +
             "l1.55,1.55c-0.67,0.33 -1.41,0.53 -2.2,0.53 -2.76,0 -5,-2.24 -5,-5 0,-0.79 0.2,-1.53 0.53,-2.2z" +
             "M11.84,9.02l3.15,3.15 0.02,-0.16c0,-1.66 -1.34,-3 -3,-3l-0.17,0.01z"
+    )
+
+    /** Material record_voice_over (Apache 2.0), for reciting an ayah from memory with its words hidden. */
+    val Recite: ImageVector = material(
+        "Recite",
+        "M9,13c2.21,0 4,-1.79 4,-4s-1.79,-4 -4,-4 -4,1.79 -4,4 1.79,4 4,4z" +
+            "M9,15c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z" +
+            "M16.76,5.36l-1.68,1.69c0.84,1.18 0.84,2.71 0,3.89l1.68,1.69c2.02,-2.02 2.02,-5.07 0,-7.27z" +
+            "M20.07,2l-1.63,1.63c2.77,3.02 2.77,7.56 0,10.74L20.07,16c3.9,-3.89 3.91,-9.95 0,-14z",
+        autoMirror = true
     )
 
     private fun material(

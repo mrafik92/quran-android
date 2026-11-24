@@ -1,9 +1,14 @@
 package io.github.mrafik92.quran
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -12,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 
 /** One word of an ayah, by its place among the ayah's words, counted from 1. */
 internal data class WordRef(val key: VerseKey, val position: Int) {
@@ -68,6 +74,8 @@ internal class RecallPractice(
     /** Whether a tap on the page reveals the next word. Off while a repeat range is being chosen. */
     val tapReveals: Boolean,
     val startAyah: VerseKey? = null,
+    /** Ends practice and shows the page again. */
+    val onExit: () -> Unit = {},
     val onSelectStart: (VerseKey) -> Unit = {},
     val marks: Map<WordRef, WordMark> = emptyMap(),
     val recitation: RecitationControls? = null,
@@ -116,7 +124,11 @@ internal val RevealedWordsSaver = Saver<Set<WordRef>, ArrayList<String>>(
     restore = { saved -> saved.mapNotNull(WordRef::parse).toSet() }
 )
 
-/** The page's reveal controls, shown below the page while recall practice is on. */
+/**
+ * The page's practice controls, shown below the page while recall practice is on. Reciting and the two ways to
+ * reveal sit together at the start, in the order they are reached for. Hiding the page again and ending practice
+ * undo them, so they sit apart at the end as quieter icons.
+ */
 @Composable
 internal fun RecallBar(practice: RecallPractice, order: List<WordRef>, modifier: Modifier = Modifier) {
     val anyHidden = practice.nextHidden(order) != null
@@ -125,11 +137,8 @@ internal fun RecallBar(practice: RecallPractice, order: List<WordRef>, modifier:
         practice.recitation?.let { recitation ->
             recitation.debug?.let { RecitationDebugPanel(it, recitation.state != RecitationState.Idle, recitation.onCloseDebug) }
         }
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        // As tall as the reader's bottom slot, which makes way for these controls while it is idle.
+        Row(Modifier.fillMaxWidth().heightIn(min = playerSlotHeight()), verticalAlignment = Alignment.CenterVertically) {
             practice.recitation?.let { recitation ->
                 ReciteButton(
                     recitation.state,
@@ -138,18 +147,29 @@ internal fun RecallBar(practice: RecallPractice, order: List<WordRef>, modifier:
                     onDenied = recitation.onDenied
                 )
             }
-            // While listening, the next word is a prompt for a reciter who is stuck.
-            val next = if (practice.recitation?.state == RecitationState.Listening) R.string.recite_prompt else R.string.reveal_next_word
-            RecallButton(stringResource(next), anyHidden, Modifier.weight(1f)) { practice.revealNext(order) }
-            RecallButton(stringResource(R.string.reveal_rest_of_ayah), anyHidden, Modifier.weight(1f)) { practice.revealAyah(order) }
-            RecallButton(stringResource(R.string.hide_page_again), anyRevealed, Modifier.weight(1f)) { practice.hideAgain(order) }
+            Row(Modifier.weight(1f)) {
+                // While listening, the next word is a prompt for a reciter who is stuck.
+                val next = if (practice.recitation?.state == RecitationState.Listening) R.string.recite_prompt else R.string.reveal_next_word
+                RecallButton(stringResource(next), anyHidden, Modifier.weight(1f, fill = false)) { practice.revealNext(order) }
+                RecallButton(stringResource(R.string.reveal_rest_of_ayah), anyHidden, Modifier.weight(1f, fill = false)) {
+                    practice.revealAyah(order)
+                }
+            }
+            val quiet = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+            IconButton(onClick = { practice.hideAgain(order) }, enabled = anyRevealed, colors = quiet) {
+                Icon(PlayerIcons.HideWording, stringResource(R.string.hide_page_again))
+            }
+            IconButton(onClick = practice.onExit, colors = quiet) {
+                Icon(PlayerIcons.Close, stringResource(R.string.end_practice))
+            }
         }
     }
 }
 
 @Composable
 private fun RecallButton(label: String, enabled: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    TextButton(onClick = onClick, enabled = enabled, modifier = modifier) {
+    // Narrower sides than the default, so the labels fit whole at larger text sizes.
+    TextButton(onClick = onClick, enabled = enabled, modifier = modifier, contentPadding = PaddingValues(horizontal = 8.dp)) {
         Text(label, color = if (enabled) MushafGold else MushafGold.copy(alpha = 0.38f), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
