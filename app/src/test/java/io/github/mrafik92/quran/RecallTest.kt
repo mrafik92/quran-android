@@ -60,6 +60,21 @@ class RecallTest {
     }
 
     @Test
+    fun practiceStartsFromTheChosenAyahOnAPageWithTwoSurahs() {
+        // Page 604 ends al-Falaq and holds an-Nas. Choosing 114:1 leaves al-Falaq hidden.
+        val falaq = WordRef(VerseKey(113, 5), 1)
+        val nas = WordRef(VerseKey(114, 1), 1)
+        val page = listOf(falaq, WordRef(VerseKey(113, 5), 2), nas, WordRef(VerseKey(114, 1), 2))
+        var revealed = emptySet<WordRef>()
+        val practice = RecallPractice(revealed, tapReveals = true, startAyah = VerseKey(114, 1)) { revealed = it }
+        assertEquals(nas, practice.nextHidden(page))
+        practice.revealAyah(page)
+        assertEquals(setOf(nas, WordRef(VerseKey(114, 1), 2)), revealed)
+        // A start on another page leaves this page's words in order.
+        assertEquals(falaq, RecallPractice(emptySet(), tapReveals = true, startAyah = VerseKey(2, 1)) {}.nextHidden(page))
+    }
+
+    @Test
     fun hideAgainResetsOnlyThisPage() {
         val elsewhere = WordRef(VerseKey(3, 1), 1)
         val (practice, result) = practice(order.toSet() + elsewhere)

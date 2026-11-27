@@ -72,7 +72,7 @@ internal fun ZoomedMadaniPage(
     val showWord by rememberUpdatedState(onWord)
     val practice by rememberUpdatedState(recall)
     val order = remember(page) { page.recallOrder() }
-    val nextHidden = recall?.let { nextHiddenWord(order, it.revealed) }
+    val nextHidden = recall?.nextHidden(order)
     val scroll = rememberScrollState()
     val placement = remember { arrayOfNulls<LayoutCoordinates>(1) }
     BoxWithConstraints(modifier) {
@@ -138,15 +138,19 @@ internal fun ZoomedMadaniPage(
                             }
                         },
                         onLongPress = { point ->
-                            layout.rows.asSequence().filterIsInstance<ZoomRow.Words>().flatMap { it.words.asSequence() }
+                            val pressed = layout.rows.asSequence().filterIsInstance<ZoomRow.Words>().flatMap { it.words.asSequence() }
                                 .firstOrNull { !it.word.marker && it.bounds.contains(point) }
-                                ?.takeUnless { practice?.isHidden(it.word.ref) == true }
-                                ?.let { showWord(it.word, placement[0]?.inWindow(it.bounds) ?: it.bounds) }
+                            val recalling = practice
+                            when {
+                                pressed == null -> Unit
+                                recalling != null && recalling.isHidden(pressed.word.ref) -> recalling.onSelectStart(pressed.word.key)
+                                else -> showWord(pressed.word, placement[0]?.inWindow(pressed.bounds) ?: pressed.bounds)
+                            }
                         }
                     )
                 }
         ) {
-            drawMushafHighlights(bands, highlight.value, shadedPassages, palette)
+            drawMushafHighlights(bands, highlight.value, shadedPassages, palette, fill = recall == null)
             val paint = layout.paint
             if (pressedWord != null) {
                 layout.rows.filterIsInstance<ZoomRow.Words>().firstNotNullOfOrNull { row ->
@@ -172,6 +176,12 @@ internal fun ZoomedMadaniPage(
                                 } else {
                                     paint.color = (if (word.marker) palette.gold else palette.ink).toArgb()
                                     canvas.nativeCanvas.drawText(word.glyphs, placed.x, baseline, paint)
+                                    recall?.marks?.get(word.ref)?.let { mark ->
+                                        drawWordMark(
+                                            placed.x, row.top, placed.x + paint.measureText(word.glyphs),
+                                            row.top + layout.lineHeight, mark, palette
+                                        )
+                                    }
                                 }
                             }
                         }

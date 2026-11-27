@@ -1,7 +1,9 @@
 package io.github.mrafik92.quran
 
 import android.animation.ValueAnimator
+import android.Manifest
 import android.content.ComponentName
+import android.content.pm.PackageManager
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
@@ -10,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -77,6 +80,8 @@ class MainActivity : ComponentActivity() {
     private var speed by mutableFloatStateOf(1f)
     private var darkTheme by mutableStateOf(false)
     private var readerForeground by mutableStateOf(false)
+    // Recitation stops once the app is no longer visible, such as when the screen locks.
+    private var appVisible by mutableStateOf(false)
 
     private companion object {
         var openedInProcess = false
@@ -222,6 +227,16 @@ class MainActivity : ComponentActivity() {
         audioError = null
     }
 
+    override fun onStart() {
+        super.onStart()
+        appVisible = true
+    }
+
+    override fun onStop() {
+        appVisible = false
+        super.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         readerForeground = true
@@ -293,6 +308,16 @@ class MainActivity : ComponentActivity() {
         // Recall practice lasts the session: reopening the app shows the page rather than blank slots.
         var hideWording by rememberSaveable { mutableStateOf(false) }
         var revealedWords by rememberSaveable(stateSaver = RevealedWordsSaver) { mutableStateOf(emptySet<WordRef>()) }
+        var wordMarks by remember { mutableStateOf(emptyMap<WordRef, WordMark>()) }
+        val recitationScope = rememberCoroutineScope()
+        val recitation = remember { RecitationController(applicationContext, recitationScope) }
+        DisposableEffect(recitation) { onDispose { recitation.release() } }
+        var showRecitationDebug by rememberSaveable { mutableStateOf(preferences.getBoolean("recitationDebug", false)) }
+        val changeRecitationDebug = { show: Boolean ->
+            showRecitationDebug = show
+            preferences.edit().putBoolean("recitationDebug", show).apply()
+        }
+        val view = androidx.compose.ui.platform.LocalView.current
         var searching by rememberSaveable { mutableStateOf(false) }
         var query by rememberSaveable { mutableStateOf("") }
         // The reader position search was opened from, restored when search is closed.
@@ -332,6 +357,28 @@ class MainActivity : ComponentActivity() {
         fun changeReciter(value: Reciter) {
             reciter = value
             preferences.edit().putString("reciter", value.name).apply()
+        }
+        // Recitation's few messages, such as a failed microphone, show as a toast since the reader has no snackbar.
+        fun tell(message: Int, vararg args: Any) = Toast.makeText(this@MainActivity, getString(message, *args), Toast.LENGTH_SHORT).show()
+        fun startReciting(content: Quran, from: WordRef) {
+            recitation.start(
+                content, from,
+                revealed = { revealedWords },
+                apply = { shown, marks ->
+                    revealedWords = shown
+                    if (marks.isNotEmpty()) {
+                        wordMarks = wordMarks + marks
+                        // Spoken only with a screen reader on, so it doesn't talk over the reciter.
+                        marks.forEach { (word, mark) ->
+                            val spelling = recitationWords(content, word).firstOrNull()?.text.orEmpty()
+                            val label = if (mark == WordMark.Wrong) R.string.recite_word_wrong else R.string.recite_word_missed
+                            @Suppress("DEPRECATION")
+                            view.announceForAccessibility(getString(label, spelling))
+                        }
+                    }
+                },
+                onMessage = { tell(it) }
+            )
         }
         var studyOptions by remember {
             mutableStateOf(StudyOptions(
@@ -392,6 +439,14 @@ class MainActivity : ComponentActivity() {
             }
         }
         BackHandler(chapter != 0) { leaveReader() }
+        fun endPractice() {
+            hideWording = false
+            revealedWords = emptySet()
+            wordMarks = emptyMap()
+            recitation.release()
+        }
+        // Back leaves practice before it leaves the page.
+        BackHandler(hideWording && chapter != 0 && !study) { endPractice() }
         val content = quran
         val surah = content?.surahs?.getOrNull(chapter - 1)
         fun selectAyah(key: VerseKey) {
@@ -434,25 +489,9 @@ class MainActivity : ComponentActivity() {
             }
         }
         val cancelRepeat = { repeatSurah = 0 }
-        // The reader's actions. Everything that is set once and left alone lives in the settings sheet.
+        // The reader's actions. The row is for finding a place in the mushaf, so recall practice starts from an
+        // ayah's sheet and ends from its own bar, and everything set once lives in the settings sheet.
         val readerActions: @Composable RowScope.() -> Unit = {
-            // Hidden wording is switched on and off while practicing, so it stays in the row.
-            IconToggleButton(
-                checked = hideWording,
-                onCheckedChange = {
-                    hideWording = it
-                    // Each practice starts with every word hidden.
-                    revealedWords = emptySet()
-                },
-                colors = IconButtonDefaults.iconToggleButtonColors(
-                    containerColor = Color.Transparent,
-                    checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MushafGold,
-                    checkedContentColor = MushafGold
-                )
-            ) {
-                Icon(PlayerIcons.HideWording, contentDescription = stringResource(R.string.hide_wording))
-            }
             IconButton(onClick = {
                 searchReturn = VerseKey(chapter, startAyah).toString()
                 searchReturnHighlight = showAyahHighlight
@@ -563,7 +602,9 @@ class MainActivity : ComponentActivity() {
                     fixedReader -> ReaderFooter(
                         repeatMessage, cancelRepeat, playerControls.takeIf { showPlayer },
                         hint = stringResource(R.string.hint_word_meaning).takeIf { hasWords && !hints.wordMeaningSeen },
-                        onHintDismissed = hints::learnedWordMeaning
+                        onHintDismissed = hints::learnedWordMeaning,
+                        // The practice controls are as tall as this slot and take its place.
+                        practicing = hideWording
                     )
                     // Outside the mushaf reader the bar is as tall as the reader's slot rather than the default 80dp.
                     showPlayer -> BottomAppBar(
@@ -653,7 +694,8 @@ class MainActivity : ComponentActivity() {
                             showAyahHighlight -> VerseKey(chapter, startAyah)
                             else -> recitingAyah
                         },
-                        followAyah = recitingAyah.takeIf { readerForeground },
+                        // While reciting from memory, the page turns with the reciter like it does with audio.
+                        followAyah = (recitation.currentAyah ?: recitingAyah).takeIf { readerForeground },
                         shadedPassages = if (showPassages) content.shadedPassages.orEmpty() else emptySet(),
                         tajweed = showTajweed && content.hasTajweed,
                         onPage = { index ->
@@ -669,7 +711,40 @@ class MainActivity : ComponentActivity() {
                         onWord = hints::learnedWordMeaning,
                         onBack = { leaveReader() },
                         recall = if (hideWording) {
-                            RecallPractice(revealedWords, tapReveals = repeatSurah == 0) { revealedWords = it }
+                            RecallPractice(
+                                revealedWords,
+                                tapReveals = repeatSurah == 0,
+                                marks = wordMarks,
+                                startAyah = VerseKey(chapter, startAyah),
+                                onExit = ::endPractice,
+                                onSelectStart = { key ->
+                                    chapter = key.surah
+                                    startAyah = key.ayah
+                                    showAyahHighlight = true
+                                    saveReadingPosition(key, highlight = true)
+                                    val from = recitationWords(content, WordRef(key, 1)).firstOrNull { it.ref !in revealedWords }?.ref
+                                    val micAllowed = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) ==
+                                        PackageManager.PERMISSION_GRANTED
+                                    when {
+                                        from == null -> Unit
+                                        recitation.state != RecitationState.Idle -> recitation.retarget(content, from)
+                                        recitation.available && micAllowed -> startReciting(content, from)
+                                        else -> tell(R.string.recite_start_here, arabicNumber(key.ayah))
+                                    }
+                                },
+                                recitation = if (recitation.available) RecitationControls(
+                                    recitation.state,
+                                    onStart = { from -> startReciting(content, from) },
+                                    onStop = recitation::stop,
+                                    onDenied = { tell(R.string.mic_denied) },
+                                    debug = recitation.debugLog.takeIf { showRecitationDebug },
+                                    onCloseDebug = { changeRecitationDebug(false) }
+                                ) else null,
+                                onPrompt = { words ->
+                                    wordMarks = wordMarks + words.associateWith { WordMark.Prompted }
+                                    recitation.notePrompted(words.size)
+                                }
+                            ) { revealedWords = it }
                         } else {
                             null
                         },
@@ -692,6 +767,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // Listen only while the page view is open and visible.
+        val reciteHere = hideWording && appVisible && content != null && surah != null && !study && !ayahMode && !searching
+        LaunchedEffect(reciteHere) { if (!reciteHere) recitation.stop() }
+        recitation.summary?.let { summary -> RecitationSummaryDialog(summary) { recitation.summary = null } }
         if (showAyahSheet && content != null && surah != null) {
             val verse = content.verses.getValue(surah.number)[startAyah - 1]
             AyahSheet(
@@ -713,6 +792,14 @@ class MainActivity : ComponentActivity() {
                 onStudy = {
                     showAyahSheet = false
                     study = true
+                },
+                // Practice hides the page view's words, so the ayah-by-ayah landscape reader doesn't offer it.
+                onPractice = if (ayahMode) null else { ->
+                    showAyahSheet = false
+                    // Each practice starts with every word hidden, from this ayah.
+                    revealedWords = emptySet()
+                    wordMarks = emptyMap()
+                    hideWording = true
                 }
             )
         }
@@ -736,6 +823,8 @@ class MainActivity : ComponentActivity() {
                     showPassages = it
                     preferences.edit().putBoolean("thematicShading", it).apply()
                 },
+                recitationDebug = showRecitationDebug.takeIf { recitation.available },
+                onRecitationDebug = changeRecitationDebug,
                 reciter = reciter,
                 onReciter = ::changeReciter,
                 onSources = { showSources = true },
@@ -761,12 +850,16 @@ private fun ReaderFooter(
     onCancelRepeat: () -> Unit,
     playerControls: (@Composable RowScope.() -> Unit)?,
     hint: String?,
-    onHintDismissed: () -> Unit
+    onHintDismissed: () -> Unit,
+    practicing: Boolean
 ) {
+    // During recall practice an idle slot gives its room to the practice controls, which are the same height,
+    // so starting and ending practice never resizes the page.
+    val yielded = practicing && repeatMessage == null && playerControls == null
     Box(
         Modifier.fillMaxWidth().background(MushafPaper)
             .windowInsetsPadding(BottomAppBarDefaults.windowInsets)
-            .height(playerSlotHeight())
+            .height(if (yielded) 0.dp else playerSlotHeight())
     ) {
         when {
             repeatMessage != null -> RepeatPrompt(repeatMessage, onCancelRepeat, Modifier.fillMaxSize())
@@ -776,7 +869,7 @@ private fun ReaderFooter(
                 contentPadding = PaddingValues(0.dp),
                 content = playerControls
             )
-            hint != null -> Row(
+            hint != null && !yielded -> Row(
                 Modifier.fillMaxSize().padding(start = 16.dp).semantics { liveRegion = LiveRegionMode.Polite },
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -793,7 +886,7 @@ private fun ReaderFooter(
 
 /** Room for two lines of body text, as the repeat prompt, audio errors and player title wrap, and a touch target. */
 @Composable
-private fun playerSlotHeight(): Dp {
+internal fun playerSlotHeight(): Dp {
     val lineHeight = MaterialTheme.typography.bodyLarge.lineHeight
     return with(LocalDensity.current) { maxOf(ReaderControlSize, lineHeight.toDp() * 2) } + 8.dp
 }

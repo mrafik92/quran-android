@@ -57,8 +57,8 @@ internal fun SettingsButton(tint: Color, onClick: () -> Unit) {
 }
 
 /**
- * Display and recitation options. [tajweed] and [passages] are null when their local assets are absent, which
- * leaves their rows out.
+ * Display and recitation options. [tajweed], [passages] and [recitationDebug] are null when their local assets
+ * are absent, which leaves their rows out.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -72,6 +72,8 @@ internal fun SettingsSheet(
     onTajweedLegend: () -> Unit,
     passages: Boolean?,
     onPassages: (Boolean) -> Unit,
+    recitationDebug: Boolean?,
+    onRecitationDebug: (Boolean) -> Unit,
     reciter: Reciter,
     onReciter: (Reciter) -> Unit,
     onSources: () -> Unit,
@@ -92,6 +94,9 @@ internal fun SettingsSheet(
             }
             if (passages != null) {
                 SwitchRow(stringResource(R.string.passages), stringResource(R.string.passages_hint), passages, onPassages)
+            }
+            if (recitationDebug != null) {
+                SwitchRow(stringResource(R.string.recite_debug), stringResource(R.string.recite_debug_hint), recitationDebug, onRecitationDebug)
             }
             HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             SettingsRow {

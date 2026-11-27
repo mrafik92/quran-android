@@ -81,7 +81,9 @@ internal fun AyahSheet(
     onBookmark: () -> Unit,
     onPlay: () -> Unit,
     onRepeat: () -> Unit,
-    onStudy: () -> Unit
+    onStudy: () -> Unit,
+    /** Starts recall practice from this ayah. Null where practice isn't offered. */
+    onPractice: (() -> Unit)? = null
 ) {
     // Open at half height so the page stays in view; drag up for the full ayah and its tafseer. Expanded, the
     // sheet fills the screen below the status bar, so it keeps the same stops while the tafseer loads.
@@ -117,6 +119,12 @@ internal fun AyahSheet(
                         PlayerIcons.Study, stringResource(R.string.action_study), stringResource(R.string.study_surah),
                         onClick = onStudy
                     )
+                    if (onPractice != null) {
+                        SheetAction(
+                            PlayerIcons.Recite, stringResource(R.string.action_practice), stringResource(R.string.practice_from_here),
+                            onClick = onPractice
+                        )
+                    }
                 }
                 StudyAyahCalligraphy(verse, page, tajweed, Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))

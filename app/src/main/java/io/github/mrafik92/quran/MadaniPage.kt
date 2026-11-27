@@ -226,7 +226,7 @@ internal fun MadaniPageBody(
     val showWord by rememberUpdatedState(onWord)
     val practice by rememberUpdatedState(recall)
     val order = remember(page) { page.recallOrder() }
-    val nextHidden = recall?.let { nextHiddenWord(order, it.revealed) }
+    val nextHidden = recall?.nextHidden(order)
     val palette = LocalMushafPalette.current
     val amiri = remember(context) { ResourcesCompat.getFont(context, R.font.amiri_quran) }
     val geometry = remember(page, measured) {
@@ -265,17 +265,24 @@ internal fun MadaniPageBody(
                             }
                         },
                         onLongPress = { point ->
-                            // A hidden word's meaning would give it away, so only shown words open their card.
-                            layout.lines.asSequence().flatMap { it.words.asSequence() }
+                            // A hidden word's meaning would give it away, so long-pressing one starts practice
+                            // from its ayah instead.
+                            val pressed = layout.lines.asSequence().flatMap { it.words.asSequence() }
                                 .firstOrNull { !it.word.marker && it.bounds.contains(point) }
-                                ?.takeUnless { practice?.isHidden(it.word.ref) == true }
-                                ?.let { showWord(it.word, placement[0]?.inWindow(it.bounds) ?: it.bounds) }
+                            val recalling = practice
+                            when {
+                                pressed == null -> Unit
+                                recalling != null && recalling.isHidden(pressed.word.ref) -> recalling.onSelectStart(pressed.word.key)
+                                else -> showWord(pressed.word, placement[0]?.inWindow(pressed.bounds) ?: pressed.bounds)
+                            }
                         }
                     )
                 }
         ) {
             // Keep the selection cue in the margin opposite the hizb markers.
-            drawMushafHighlights(bands, highlight.value, shadedPassages, palette, cueOnRight = !outerMarginRight)
+            drawMushafHighlights(
+                bands, highlight.value, shadedPassages, palette, cueOnRight = !outerMarginRight, fill = recall == null
+            )
             val paint = layout.paint
             if (pressedWord != null) {
                 layout.lines.firstNotNullOfOrNull { row ->
@@ -320,6 +327,10 @@ internal fun MadaniPageBody(
                                 } else {
                                     linePaint.color = if (word.marker) palette.gold.toArgb() else palette.ink.toArgb()
                                     canvas.nativeCanvas.drawText(word.glyphs, placed.x, baseline, linePaint)
+                                    recall?.marks?.get(word.ref)?.let { mark ->
+                                        val right = placed.x + linePaint.measureText(word.glyphs)
+                                        drawWordMark(placed.x, row.top, right, row.top + layout.lineHeight, mark, palette)
+                                    }
                                 }
                             }
                         }
