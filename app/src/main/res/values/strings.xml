@@ -144,6 +144,13 @@
     <string name="tafseer_edition">اختيار التفسير</string>
     <string name="translation_edition">اختيار الترجمة</string>
     <string name="tafseer_ayah">تفسير الآية %1$s</string>
+    <string name="translation_ayah">ترجمة الآية %1$s</string>
+    <string name="study_beneath">تحت كل آية</string>
+    <string name="tafseer_shared_range">تفسير الآيات %1$s</string>
+    <string name="translation_shared_range">ترجمة الآيات %1$s</string>
+    <string name="tafseer_shared_above">تفسير هذه الآية مع الآية %1$s أعلاه.</string>
+    <string name="translation_shared_above">ترجمة هذه الآية مع الآية %1$s أعلاه.</string>
+    <string name="go_to_ayah">الانتقال إلى الآية %1$s</string>
     <string name="tafseer_load_error">تعذّر تحميل التفسير. تحقّق من الاتصال.</string>
     <string name="translation_load_error">تعذّر تحميل الترجمة. تحقّق من الاتصال.</string>
     <string name="edition_rowwad">مركز روّاد الترجمة</string>
@@ -152,6 +159,9 @@
     <string name="edition_mukhtasar">المختصر في التفسير</string>
     <string name="edition_yaseer">التفسير اليسير</string>
     <string name="edition_nafahat">النفحات المكية</string>
+    <string name="edition_ibn_kathir">تفسير ابن كثير</string>
+    <string name="tafseer_quran_com_attribution">%1$s، عبر Quran.com</string>
+    <string name="no_ayah_note">لا يفرد هذا الكتاب لهذه الآية تفسيرًا مستقلًا.</string>
     <string name="tafseer_attribution">%1$s، موسوعة القرآن الكريم، الإصدار %2$s</string>
     <string name="translation_rowwad_attribution">Rowwad Translation Center</string>
     <string name="translation_noor_attribution">Noor International Center</string>
