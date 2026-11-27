@@ -13,10 +13,15 @@ import java.io.FileNotFoundException
 internal class WhisperRecognizer private constructor(private var handle: Long) : AutoCloseable {
     private val threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
 
-    /** Transcribes 16 kHz mono samples between -1 and 1, or returns null when recognition fails. */
-    fun transcribe(samples: FloatArray): List<HeardWord>? {
+    /**
+     * Transcribes 16 kHz mono samples between -1 and 1, or returns null when recognition fails. Where the
+     * recognizer is nearly undecided, it takes the word the [guide] expects, and such a word's confidence is low.
+     * A [finished] piece of speech is heard more carefully than a preview, which takes about twice as long.
+     */
+    fun transcribe(samples: FloatArray, guide: RecitationGuide, finished: Boolean): List<HeardWord>? {
         check(handle != 0L) { "Recognizer closed" }
-        val bytes = nativeTranscribe(handle, samples, threads) ?: return null
+        val expected = guide.skeletons.joinToString(" ").toByteArray()
+        val bytes = nativeTranscribe(handle, samples, threads, expected, guide.next, finished) ?: return null
         return String(bytes, Charsets.UTF_8).lineSequence().filter { it.isNotEmpty() }.mapNotNull { line ->
             val tab = line.lastIndexOf('\t')
             if (tab <= 0) null else HeardWord(line.substring(0, tab), line.substring(tab + 1).toFloatOrNull() ?: 0f)
@@ -70,7 +75,7 @@ internal class WhisperRecognizer private constructor(private var handle: Long) :
 
         @JvmStatic private external fun nativeLoad(path: String): Long
         @JvmStatic private external fun nativeFree(handle: Long)
-        @JvmStatic private external fun nativeTranscribe(handle: Long, audio: FloatArray, threads: Int): ByteArray?
+        @JvmStatic private external fun nativeTranscribe(handle: Long, audio: FloatArray, threads: Int, expected: ByteArray, next: Int, finished: Boolean): ByteArray?
     }
 }
 

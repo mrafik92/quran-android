@@ -33,7 +33,8 @@ internal class HeardPiece(val words: List<HeardWord>, val paused: Boolean, val t
  * Listens to the microphone and cuts the recitation into pieces of speech at the reciter's pauses, then has the
  * recognizer transcribe each piece. Whisper needs a few seconds of context, so a piece ends at a pause only once
  * it is four seconds long, or after a pause of a second. While a piece is still being spoken, it is transcribed
- * twice a second for a preview, so words appear without waiting for the pause.
+ * twice a second for a preview, so words appear without waiting for the pause. The [guide] tells the recognizer
+ * which words to expect, and is read on the recognition thread.
  *
  * Speech is told from noise by the [detector], or by loudness without one, and Android's noise suppressor runs
  * where the device has it. Silence is never sent to the recognizer, since Whisper makes up words for it.
@@ -43,6 +44,7 @@ internal class RecitationListener(
     private val recognizer: WhisperRecognizer,
     private val detector: SpeechDetector?,
     private val scope: CoroutineScope,
+    private val guide: () -> RecitationGuide,
     private val onPreview: (List<HeardWord>) -> Unit,
     private val onPiece: (HeardPiece) -> Unit,
     private val onSilence: () -> Unit,
@@ -101,7 +103,7 @@ internal class RecitationListener(
             }
             if (!speech.final && speech.piece <= lastFinal) continue
             val started = SystemClock.elapsedRealtime()
-            val words = recognizer.transcribe(speech.samples)
+            val words = recognizer.transcribe(speech.samples, guide(), speech.final)
             val seconds = (SystemClock.elapsedRealtime() - started) / 1000f
             if (speech.final) {
                 lastFinal = speech.piece

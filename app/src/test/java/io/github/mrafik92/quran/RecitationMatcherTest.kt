@@ -11,6 +11,7 @@ class RecitationMatcherTest {
         .filter { it.firstOrNull()?.isDigit() == true }
         .map(Verse::fromTanzilLine)
         .associateBy { it.key }
+    private val lexicon = recitationLexicon(verses.values)
 
     /** Real recognizer output on correct recitations: reciter and ayah to its pieces of heard words. */
     private val recordings: Map<Pair<String, VerseKey>, List<List<HeardWord>>> =
@@ -30,7 +31,7 @@ class RecitationMatcherTest {
     }
 
     private fun track(words: List<ExpectedWord>, pieces: List<List<HeardWord>>): Pair<RecitationTracker, List<RecitationEvent>> {
-        val tracker = RecitationTracker(words)
+        val tracker = RecitationTracker(words, lexicon)
         return tracker to pieces.flatMap { tracker.hear(it) }
     }
 
@@ -43,7 +44,8 @@ class RecitationMatcherTest {
             "ٱلسَّمَـٰوَٰتِ" to "السَّمَاوَاتِ", "شَىْءٍ" to "شَيْءٍ", "لَهُۥ" to "لَهُ", "إِلَـٰهَ" to "إِلَهَ",
             "يَـُٔودُهُۥ" to "يَأُودُهُ", "إِحْدَىٰهُمَا" to "إِحْدَاهُمَا",
             "وَزَكَوٰةً" to "وَزَكَاةً", "ٱلصَّلَوٰةَ" to "الصَّلَاةَ", "ٱلْحَيَوٰةِ" to "الْحَيَاةِ", "ٱلَّيْلِ" to "اللَّيْلِ",
-            "إِبْرَٰهِـۧمَ" to "إِبْرَاهِيمَ", "دَاوُۥدَ" to "دَاوُودَ", "يُحْىِۦ" to "يُحْيِي", "ٱلرُّءْيَا" to "الرُّؤْيَا"
+            "إِبْرَٰهِـۧمَ" to "إِبْرَاهِيمَ", "دَاوُۥدَ" to "دَاوُودَ", "يُحْىِۦ" to "يُحْيِي", "ٱلرُّءْيَا" to "الرُّؤْيَا",
+            "بَصْۜطَةً" to "بَسْطَةً", "نُـۨجِى" to "نُنْجِي"
         ).forEach { (uthmani, standard) ->
             assertEquals(uthmani, recitationSkeleton(uthmani), recitationSkeleton(standard))
         }
@@ -87,9 +89,7 @@ class RecitationMatcherTest {
         // The recognizer sometimes mishears a long, drawn-out ending. Those words stay hidden rather than flagged.
         println("Revealed $revealed of $total words")
         assertTrue("Revealed $revealed of $total words", revealed >= total * 0.95)
-        // Both reciters' 2:282 has يُمِلَّ هُوَ heard confidently as يُمِنْ لَهُ, the one known false flag.
-        val known = setOf(WordRef(VerseKey(2, 282), 47), WordRef(VerseKey(2, 282), 48))
-        assertTrue("False flags $allFlags", allFlags.all { it.word in known })
+        assertTrue("False flags $allFlags", allFlags.isEmpty())
     }
 
     @Test
@@ -122,6 +122,68 @@ class RecitationMatcherTest {
     }
 
     @Test
+    fun aSureWordOfTheQuranOneLetterFromALongWordIsWrong() {
+        // 102:5 كَلَّا لَوْ تَعْلَمُونَ, said with تُكَلِّمُونَ, which is a word of 23:108.
+        val words = expected(VerseKey(102, 5))
+        fun flags(slip: List<HeardWord>) =
+            track(words, listOf(heard("كَلَّا لَوْ") + slip + heard("عِلْمَ الْيَقِينِ"))).second.filterNot { it is RecitationEvent.Recited }
+        assertEquals(listOf(RecitationEvent.Wrong(WordRef(VerseKey(102, 5), 3), "تُكَلِّمُونَ")), flags(heard("تُكَلِّمُونَ")))
+        assertTrue(flags(heard("تُكَلِّمُونَ", 0.8f)).isEmpty())
+        // A letter off that makes no word is the recognizer blurring the right one.
+        assertTrue(flags(heard("تَعْلَمُولَ")).isEmpty())
+    }
+
+    @Test
+    fun aSlipInAShortWordIsNotHiddenByTheRightWordAfterIt() {
+        // 1:4 مَـٰلِكِ يَوْمِ ٱلدِّينِ: مَعَكَ and يَوْمِ together are one letter from the two expected words.
+        val (_, events) = track(expected(VerseKey(1, 4)), listOf(heard("مَعَكَ يَوْمِ الدِّينِ")))
+        assertEquals(listOf(RecitationEvent.Wrong(WordRef(VerseKey(1, 4), 1), "مَعَكَ")), events.filterNot { it is RecitationEvent.Recited })
+    }
+
+    @Test
+    fun lettersThatSoundAlikeAreTheSameWord() {
+        // From a phone: بِقُوَّةٍ said six times was heard as بِكُوَةٍ and stayed hidden, and ذِكْرُ was heard as زِكْرُ.
+        val (strength, events) = track(expected(VerseKey(19, 12)).drop(1), listOf(heard("خُذِ الْكِتَابَ") + heard("بِكُوَةٍ", 0.77f)))
+        assertTrue(events.toString(), events.all { it is RecitationEvent.Recited })
+        assertEquals(3, strength.cursor)
+        val (_, mention) = track(expected(VerseKey(19, 2)), listOf(heard("زِكْرُ", 0.97f) + heard("رَحْمَتِ رَبِّكَ")))
+        assertEquals(3, mention.count { it is RecitationEvent.Recited })
+    }
+
+    @Test
+    fun theGuideHoldsTheWordsAroundTheReciter() {
+        val words = expected(VerseKey(2, 255))
+        val tracker = RecitationTracker(words, lexicon)
+        assertEquals(0, tracker.guide().next)
+        assertEquals(recitationSkeleton(words[0].text), tracker.guide().skeletons.first())
+        tracker.moveTo(20)
+        val guide = tracker.guide()
+        assertEquals(recitationSkeleton(words[20].text), guide.skeletons[guide.next])
+        assertEquals(recitationSkeleton(words.last().text), guide.skeletons.last())
+    }
+
+    @Test
+    fun aWrongWordAfterAGarbledOneIsFlaggedAtThePause() {
+        // From a phone, 18:2 أَجْرًا حَسَنًا said with جميلا: أجرا was garbled, and the wrong word waited for ever.
+        val words = expected(VerseKey(18, 2)).drop(11)
+        val tracker = RecitationTracker(words, lexicon)
+        assertEquals(2, tracker.hear(heard("أَنَّ", 0.98f) + heard("لَهُمْ", 0.72f) + heard("أَشْرِكُمْ", 0.01f)).size)
+        val events = tracker.hear(heard("جَمِيلًا", 0.84f))
+        assertEquals(listOf(RecitationEvent.Recited(words[2].ref), RecitationEvent.Wrong(words[3].ref, "جَمِيلًا")), events)
+    }
+
+    @Test
+    fun anEndingThatMakesAnotherWordIsWrong() {
+        // From a phone, 18:5 تَخْرُجُ said as تخرجون before a pause, which is no drawn-out vowel.
+        val words = expected(VerseKey(18, 5)).drop(7)
+        val (_, events) = track(words, listOf(heard("كَبُرَتْ كَلِمَةً") + heard("تَخْرُجُونَ", 0.99f)))
+        assertEquals(RecitationEvent.Wrong(words[2].ref, "تَخْرُجُونَ"), events.last())
+        // حسنة for حسنا is the recognizer's ending.
+        val good = track(expected(VerseKey(18, 2)).drop(13), listOf(heard("أَجْرًا") + heard("حَسَنَةٌ", 0.45f)))
+        assertTrue(good.second.toString(), good.second.size == 2 && good.second.all { it is RecitationEvent.Recited })
+    }
+
+    @Test
     fun aDifferentWordNeedsOnlyFairConfidence() {
         val words = expected(VerseKey(1, 4))
         val (_, events) = track(words, listOf(heard("مَالِكِ") + heard("يَوْمَ", 1f) + heard("الْقِيَامَةِ", 0.75f) + heard("إِيَّاكَ")))
@@ -143,14 +205,14 @@ class RecitationMatcherTest {
     @Test
     fun aWordHeardAtTheEndOfAPieceWaitsForTheNextPieceUnlessTheReciterPaused() {
         val words = expected(VerseKey(112, 1), VerseKey(112, 2))
-        val tracker = RecitationTracker(words)
+        val tracker = RecitationTracker(words, lexicon)
         assertEquals(2, tracker.hear(heard("قُلْ هُوَ أَحَدٌ"), paused = false).size)
         // أَحَدٌ could be a skip of ٱللَّهُ or a wrong word until the next piece shows where the reciter went.
         val next = tracker.hear(heard("اللَّهُ الصَّمَدُ"))
         assertEquals(RecitationEvent.Missed(WordRef(VerseKey(112, 1), 3)), next.first())
         assertTrue(tracker.finished)
 
-        val paused = RecitationTracker(words).hear(heard("قُلْ هُوَ أَحَدٌ"))
+        val paused = RecitationTracker(words, lexicon).hear(heard("قُلْ هُوَ أَحَدٌ"))
         assertEquals(RecitationEvent.Missed(WordRef(VerseKey(112, 1), 3)), paused[2])
         assertEquals(RecitationEvent.Recited(WordRef(VerseKey(112, 1), 4)), paused[3])
     }
@@ -170,7 +232,7 @@ class RecitationMatcherTest {
     fun aFinishedAyahDoesNotFlagTheStartOfTheNextOne() {
         // From a phone: previews show all of 19:7, then the finished piece is heard from where it began.
         val words = expected(VerseKey(19, 7), VerseKey(19, 8))
-        val tracker = RecitationTracker(words)
+        val tracker = RecitationTracker(words, lexicon)
         val ayah = heard("يَا زَكَرِيَّا إِنَّا نُبَشِّرُكَ بِغُلَامٍ اسْمُهُ يَحْيَى لَمْ نَجْعَلْ لَهُ مِنْ قَبْلُ سَمِيًّا")
         assertTrue(tracker.preview(ayah).isEmpty())
         assertEquals(12, tracker.preview(ayah).size)
@@ -184,7 +246,7 @@ class RecitationMatcherTest {
 
     @Test
     fun aPreviewRevealsOnlyWordsTheRecognizerHasSettledOn() {
-        val tracker = RecitationTracker(expected(VerseKey(112, 1)))
+        val tracker = RecitationTracker(expected(VerseKey(112, 1)), lexicon)
         assertTrue(tracker.preview(heard("قُلْ هُوَ")).isEmpty())
         assertEquals(listOf(WordRef(VerseKey(112, 1), 1)), tracker.preview(heard("قُلْ هَلْ اللَّهُ")))
     }
@@ -193,7 +255,7 @@ class RecitationMatcherTest {
     fun aGarbledStretchIsLetThroughOnceTheReciterIsFoundAgain() {
         // From a phone in a noisy room, reciting 2:1-2 correctly.
         val words = expected(VerseKey(2, 1), VerseKey(2, 2), VerseKey(2, 3))
-        val tracker = RecitationTracker(words)
+        val tracker = RecitationTracker(words, lexicon)
         val first = tracker.hear(
             heard("الر", 0.55f) + heard("كِتَابُنَا", 0.6f) + heard("رَيْبَ فِيهِ")
         )
@@ -206,7 +268,7 @@ class RecitationMatcherTest {
     fun startingAnAyahFromItsSecondHalfMissesTheFirstHalf() {
         // From a phone: after 19:16 the reciter said only فَأَرْسَلْنَا إِلَيْهَا رُوحَنَا of 19:17.
         val words = expected(VerseKey(19, 16), VerseKey(19, 17)).drop(9)
-        val tracker = RecitationTracker(words)
+        val tracker = RecitationTracker(words, lexicon)
         tracker.hear(heard("شُرْكِيَةً", 0.72f))
         tracker.hear(heard("سَرْتِيَا", 0.78f))
         tracker.hear(heard("فَاقْيَمْ", 0.37f))
@@ -220,18 +282,18 @@ class RecitationMatcherTest {
     fun aClippedOrPaddedWordIsNotWrong() {
         // From a phone: قَالَ heard as ك, then رَبِّ as رَبِّي, each before a pause.
         val words = expected(VerseKey(19, 8))
-        val tracker = RecitationTracker(words)
+        val tracker = RecitationTracker(words, lexicon)
         assertTrue(tracker.hear(heard("ك", 0.82f)).isEmpty())
         val events = tracker.hear(heard("رَبِّ أَنَّى يَكُونُ"))
         assertTrue(events.toString(), events.all { it is RecitationEvent.Recited })
-        val padded = RecitationTracker(words.drop(1)).hear(heard("رَبِّي") + heard("أَنَّى يَكُونُ"))
+        val padded = RecitationTracker(words.drop(1), lexicon).hear(heard("رَبِّي") + heard("أَنَّى يَكُونُ"))
         assertTrue(padded.toString(), padded.none { it is RecitationEvent.Wrong })
     }
 
     @Test
     fun theTrackerFindsTheReciterAgainAfterLosingThemForLongerThanASkip() {
         val words = expected(VerseKey(19, 10), VerseKey(19, 11))
-        val tracker = RecitationTracker(words)
+        val tracker = RecitationTracker(words, lexicon)
         tracker.hear(heard("كَمْرَ", 0.34f))
         tracker.hear(heard("مِنَ الْمِحْرَامِ", 0.67f))
         assertEquals(WordRef(VerseKey(19, 11), 6), words[tracker.cursor].ref)
@@ -254,7 +316,7 @@ class RecitationMatcherTest {
     @Test
     fun aRecognizerLoopIsIgnored() {
         val words = expected(VerseKey(19, 10))
-        val tracker = RecitationTracker(words)
+        val tracker = RecitationTracker(words, lexicon)
         val events = tracker.hear(heard("قَالَ رَبِّ") + List(30) { HeardWord("لَا", 0.45f) })
         assertEquals(2, events.size)
         assertTrue(events.all { it is RecitationEvent.Recited })
