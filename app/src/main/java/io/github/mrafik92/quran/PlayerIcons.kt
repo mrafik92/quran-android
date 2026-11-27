@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 // Small Material-style 24dp icons, drawn here instead of pulling in the full extended icon set.
@@ -24,11 +23,19 @@ internal object PlayerIcons {
         "Stop",
         "M8,6h8c1.1,0 2,0.9 2,2v8c0,1.1 -0.9,2 -2,2H8c-1.1,0 -2,-0.9 -2,-2V8c0,-1.1 0.9,-2 2,-2z"
     )
-    val Repeat: ImageVector = material("Repeat", "M7,7h10v3l4,-4 -4,-4v3H5v6h2zM17,17H7v-3l-4,4 4,4v-3h12v-6h-2z")
-    val Headphones: ImageVector = material(
-        "Headphones",
-        "M12,3a9,9 0,0 0,-9 9v5a3,3 0,0 0,3 3h3v-8H5a7,7 0,0 1,14 0h-4v8h3a3,3 0,0 0,3 -3v-5a9,9 0,0 0,-9 -9z"
+    // Rounded skip_previous and skip_next (Apache 2.0). They are not mirrored: transport controls stay left to right.
+    val SkipPrevious: ImageVector = material(
+        "SkipPrevious",
+        "M7,6c0.55,0 1,0.45 1,1v10c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1V7c0,-0.55 0.45,-1 1,-1z" +
+            "M10.66,12.82l5.77,4.07c0.66,0.47 1.58,-0.01 1.58,-0.82V7.93c0,-0.81 -0.91,-1.28 -1.58,-0.82l-5.77,4.07" +
+            "c-0.57,0.4 -0.57,1.24 0,1.64z"
     )
+    val SkipNext: ImageVector = material(
+        "SkipNext",
+        "M7.58,16.89l5.77,-4.07c0.56,-0.4 0.56,-1.24 0,-1.63L7.58,7.11C6.91,6.65 6,7.12 6,7.93v8.14" +
+            "c0,0.81 0.91,1.28 1.58,0.82zM16,7v10c0,0.55 0.45,1 1,1s1,-0.45 1,-1V7c0,-0.55 -0.45,-1 -1,-1s-1,0.45 -1,1z"
+    )
+    val Repeat: ImageVector = material("Repeat", "M7,7h10v3l4,-4 -4,-4v3H5v6h2zM17,17H7v-3l-4,4 4,4v-3h12v-6h-2z")
     val Bookmark: ImageVector = material("Bookmark", "M6,3h12a1,1 0,0 1,1 1v17l-7,-4 -7,4V4a1,1 0,0 1,1 -1z")
     val BookmarkOutline: ImageVector = material(
         "BookmarkOutline", "M6,3h12a1,1 0,0 1,1 1v17l-7,-4 -7,4V4a1,1 0,0 1,1 -1zM7,5v12.5l5,-2.9 5,2.9V5z",
@@ -67,38 +74,7 @@ internal object PlayerIcons {
     val Check: ImageVector = material("Check", "M9,16.2L4.8,12l-1.4,1.4L9,19 21,7l-1.4,-1.4z")
     val ExpandMore: ImageVector = material("ExpandMore", "M16.6,8.6L12,13.2 7.4,8.6 6,10l6,6 6,-6z")
 
-    /** A letter with a plus (Material text_increase, rounded, Apache 2.0), for large text. */
-    val Zoom: ImageVector = material(
-        "Zoom",
-        "M2.61,19c0.48,0 0.91,-0.3 1.06,-0.75l1.01,-2.83h5.65l0.99,2.82C11.48,18.7 11.91,19 12.39,19" +
-            "c0.79,0 1.33,-0.79 1.05,-1.52L9.19,6.17C8.93,5.47 8.25,5 7.5,5S6.07,5.47 5.81,6.17L1.56,17.48C1.28,18.21 1.83,19 2.61,19z" +
-            "M7.44,7.6h0.12l2.03,5.79H5.41L7.44,7.6z" +
-            "M15,12c0,-0.55 0.45,-1 1,-1h2V9c0,-0.55 0.45,-1 1,-1s1,0.45 1,1v2h2c0.55,0 1,0.45 1,1" +
-            "s-0.45,1 -1,1h-2v2c0,0.55 -0.45,1 -1,1s-1,-0.45 -1,-1v-2h-2C15.45,13 15,12.55 15,12z"
-    )
-
-    // Path data from the Material Symbols set (Apache 2.0): dark_mode, light_mode, search, close and more_vert.
-    val Moon: ImageVector = material(
-        "Moon",
-        "M12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9s9,-4.03 9,-9c0,-0.46 -0.04,-0.92 -0.1,-1.36c-0.98,1.37 -2.58,2.26 -4.4,2.26" +
-            "c-2.98,0 -5.4,-2.42 -5.4,-5.4c0,-1.81 0.89,-3.42 2.26,-4.4C12.92,3.04 12.46,3 12,3L12,3z"
-    )
-    val Sun: ImageVector = material(
-        "Sun",
-        "M12,7c-2.76,0 -5,2.24 -5,5s2.24,5 5,5s5,-2.24 5,-5S14.76,7 12,7L12,7z" +
-            "M2,13l2,0c0.55,0 1,-0.45 1,-1s-0.45,-1 -1,-1l-2,0c-0.55,0 -1,0.45 -1,1S1.45,13 2,13z" +
-            "M20,13l2,0c0.55,0 1,-0.45 1,-1s-0.45,-1 -1,-1l-2,0c-0.55,0 -1,0.45 -1,1S19.45,13 20,13z" +
-            "M11,2v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1V2c0,-0.55 -0.45,-1 -1,-1S11,1.45 11,2z" +
-            "M11,20v2c0,0.55 0.45,1 1,1s1,-0.45 1,-1v-2c0,-0.55 -0.45,-1 -1,-1C11.45,19 11,19.45 11,20z" +
-            "M5.99,4.58c-0.39,-0.39 -1.03,-0.39 -1.41,0c-0.39,0.39 -0.39,1.03 0,1.41l1.06,1.06c0.39,0.39 1.03,0.39 1.41,0" +
-            "s0.39,-1.03 0,-1.41L5.99,4.58z" +
-            "M18.36,16.95c-0.39,-0.39 -1.03,-0.39 -1.41,0c-0.39,0.39 -0.39,1.03 0,1.41l1.06,1.06c0.39,0.39 1.03,0.39 1.41,0" +
-            "c0.39,-0.39 0.39,-1.03 0,-1.41L18.36,16.95z" +
-            "M19.42,5.99c0.39,-0.39 0.39,-1.03 0,-1.41c-0.39,-0.39 -1.03,-0.39 -1.41,0l-1.06,1.06c-0.39,0.39 -0.39,1.03 0,1.41" +
-            "s1.03,0.39 1.41,0L19.42,5.99z" +
-            "M7.05,18.36c0.39,-0.39 0.39,-1.03 0,-1.41c-0.39,-0.39 -1.03,-0.39 -1.41,0l-1.06,1.06c-0.39,0.39 -0.39,1.03 0,1.41" +
-            "s1.03,0.39 1.41,0L7.05,18.36z"
-    )
+    // Path data from the Material Symbols set (Apache 2.0): search, close and more_vert.
     val Search: ImageVector = material(
         "Search",
         "M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16" +
@@ -110,6 +86,9 @@ internal object PlayerIcons {
         "M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z"
     )
 
+    /** Material expand_less (Apache 2.0), for opening the panel that sits above the practice controls. */
+    val ExpandLess: ImageVector = material("ExpandLess", "M12,8l-6,6 1.41,1.41L12,10.83l4.59,4.59L18,14z")
+
     /** Three vertical dots (Material Symbols more_vert), for the ayah options in landscape. */
     val More: ImageVector = material(
         "More",
@@ -117,12 +96,41 @@ internal object PlayerIcons {
             "M12,16c-1.1,0 -2,0.9 -2,2s0.9,2 2,2 2,-0.9 2,-2 -0.9,-2 -2,-2z"
     )
 
-    /** Alternating shaded and plain bands, for thematic passages. */
-    val Passages: ImageVector = icon("Passages") {
-        moveTo(3f, 4f); lineTo(21f, 4f); lineTo(21f, 9.5f); lineTo(3f, 9.5f); close()
-        moveTo(3f, 11.25f); lineTo(21f, 11.25f); lineTo(21f, 12.75f); lineTo(3f, 12.75f); close()
-        moveTo(3f, 14.5f); lineTo(21f, 14.5f); lineTo(21f, 20f); lineTo(3f, 20f); close()
-    }
+    /** Three sliders (Material tune, Apache 2.0), for the settings sheet. */
+    val Tune: ImageVector = material(
+        "Tune",
+        "M3,17v2h6v-2H3zM3,5v2h10V5H3zM13,21v-2h8v-2h-8v-2h-2v6h2zM7,9v2H3v2h4v2h2V9H7zM21,13v-2H11v2h10z" +
+            "M15,9h2V7h4V5h-4V3h-2v6z"
+    )
+
+    /** Material mic (Apache 2.0), for reciting from memory. */
+    val Mic: ImageVector = material(
+        "Mic",
+        "M12,14c1.66,0 2.99,-1.34 2.99,-3L15,5c0,-1.66 -1.34,-3 -3,-3S9,3.34 9,5v6c0,1.66 1.34,3 3,3z" +
+            "M17.3,11c0,3 -2.54,5.1 -5.3,5.1S6.7,14 6.7,11H5c0,3.41 2.72,6.23 6,6.72V21h2v-3.28c3.28,-0.48 6,-3.3 6,-6.72h-1.7z"
+    )
+
+    /** Material visibility_off (Apache 2.0), for hiding the page's words during recall practice. */
+    val HideWording: ImageVector = material(
+        "HideWording",
+        "M12,7c2.76,0 5,2.24 5,5 0,0.65 -0.13,1.26 -0.36,1.83l2.92,2.92c1.51,-1.26 2.7,-2.89 3.43,-4.75" +
+            "c-1.73,-4.39 -6,-7.5 -11,-7.5 -1.4,0 -2.74,0.25 -3.98,0.7l2.16,2.16C10.74,7.13 11.35,7 12,7z" +
+            "M2,4.27l2.28,2.28 0.46,0.46C3.08,8.3 1.78,10.02 1,12c1.73,4.39 6,7.5 11,7.5 1.55,0 3.03,-0.3 4.38,-0.84" +
+            "l0.42,0.42L19.73,22 21,20.73 3.27,3 2,4.27z" +
+            "M7.53,9.8l1.55,1.55c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.66 1.34,3 3,3 0.22,0 0.44,-0.03 0.65,-0.08" +
+            "l1.55,1.55c-0.67,0.33 -1.41,0.53 -2.2,0.53 -2.76,0 -5,-2.24 -5,-5 0,-0.79 0.2,-1.53 0.53,-2.2z" +
+            "M11.84,9.02l3.15,3.15 0.02,-0.16c0,-1.66 -1.34,-3 -3,-3l-0.17,0.01z"
+    )
+
+    /** Material record_voice_over (Apache 2.0), for reciting an ayah from memory with its words hidden. */
+    val Recite: ImageVector = material(
+        "Recite",
+        "M9,13c2.21,0 4,-1.79 4,-4s-1.79,-4 -4,-4 -4,1.79 -4,4 1.79,4 4,4z" +
+            "M9,15c-2.67,0 -8,1.34 -8,4v2h16v-2c0,-2.66 -5.33,-4 -8,-4z" +
+            "M16.76,5.36l-1.68,1.69c0.84,1.18 0.84,2.71 0,3.89l1.68,1.69c2.02,-2.02 2.02,-5.07 0,-7.27z" +
+            "M20.07,2l-1.63,1.63c2.77,3.02 2.77,7.56 0,10.74L20.07,16c3.9,-3.89 3.91,-9.95 0,-14z",
+        autoMirror = true
+    )
 
     private fun material(
         name: String,
@@ -132,10 +140,5 @@ internal object PlayerIcons {
     ) =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f, autoMirror = autoMirror)
             .addPath(addPathNodes(pathData), fill = SolidColor(Color.Black), pathFillType = fillType)
-            .build()
-
-    private fun icon(name: String, shape: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit) =
-        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
-            .path(fill = SolidColor(Color.Black), pathBuilder = shape)
             .build()
 }

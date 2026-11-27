@@ -77,11 +77,9 @@ internal fun Reader(
     startAyah: Int,
     page: (VerseKey) -> Int,
     tajweed: Boolean,
-    reciter: Reciter,
     options: StudyOptions,
     onOptions: (StudyOptions) -> Unit,
     bookmarks: Set<String>,
-    onReciter: (Reciter) -> Unit,
     onPosition: (Int) -> Unit,
     onBookmark: (VerseKey) -> Unit,
     onPlay: (VerseKey) -> Unit
@@ -96,10 +94,10 @@ internal fun Reader(
     LaunchedEffect(state) {
         snapshotFlow { state.firstVisibleItemIndex }.collect { onPosition(it + 1) }
     }
-    // The chips name what is set under each ayah and the reciter, like the ayah sheet's pickers.
+    // One line: the chip picks what is set under each ayah and its credit sits beside it.
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
         ChoiceChip(
@@ -108,12 +106,8 @@ internal fun Reader(
             icon = if (edition.isTafseer) PlayerIcons.Study else PlayerIcons.Translate,
             section = { stringResource(if (it.isTafseer) R.string.source_group_tafseer else R.string.source_group_translations) }
         ) { onOptions(options.beneath(it)) }
-        ChoiceChip(
-            stringResource(R.string.reciter), Reciter.entries, reciter, { stringResource(it.label) },
-            icon = PlayerIcons.Headphones, label = stringResource(reciter.shortLabel), onPick = onReciter
-        )
+        EditionSource(edition)
     }
-    EditionSource(edition, Modifier.padding(horizontal = 8.dp))
     when (notes) {
         Notes.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
         Notes.Unavailable -> LoadErrorRow(
@@ -126,9 +120,35 @@ internal fun Reader(
     val other = if (edition.isTafseer) options.translation else options.tafseer
     LazyColumn(state = state, contentPadding = PaddingValues(16.dp)) {
         items(verses, key = { it.key.toString() }) { verse ->
+            // The ayah's number and its three actions share one line, so each ayah is its text and little else.
             val ayah = verse.key.ayah
-            Text(stringResource(R.string.ayah_number, arabicNumber(ayah)), style = MaterialTheme.typography.labelMedium)
-            StudyAyahCalligraphy(verse, page(verse.key), tajweed, Modifier.padding(vertical = 8.dp), fontSize = 28.sp)
+            val bookmarked = verse.key.toString() in bookmarks
+            val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.ayah_number, arabicNumber(ayah)),
+                    Modifier.weight(1f), color = quiet, style = MaterialTheme.typography.labelLarge
+                )
+                IconButton(onClick = { onPlay(verse.key) }) {
+                    Icon(PlayerIcons.Play, contentDescription = stringResource(R.string.play), tint = quiet)
+                }
+                IconButton(onClick = { dialogAyah = verse.key }) {
+                    Icon(
+                        if (other.isTafseer) PlayerIcons.Study else PlayerIcons.Translate, tint = quiet,
+                        contentDescription = stringResource(
+                            if (other.isTafseer) R.string.tafseer_ayah else R.string.translation_ayah, arabicNumber(ayah)
+                        )
+                    )
+                }
+                IconButton(onClick = { onBookmark(verse.key) }) {
+                    Icon(
+                        if (bookmarked) PlayerIcons.Bookmark else PlayerIcons.BookmarkOutline,
+                        contentDescription = stringResource(if (bookmarked) R.string.remove_bookmark else R.string.add_bookmark),
+                        tint = if (bookmarked) MaterialTheme.colorScheme.primary else quiet
+                    )
+                }
+            }
+            StudyAyahCalligraphy(verse, page(verse.key), tajweed, Modifier.padding(bottom = 8.dp), fontSize = 28.sp)
             val note = (notes as? Notes.Ready)?.values?.get(ayah)
             val range = shared[ayah]
             if (note != null && range != null && range.first != ayah) {
@@ -141,24 +161,7 @@ internal fun Reader(
             } else if (notes is Notes.Ready) {
                 MissingNote()
             }
-            // The ayah sheet's captioned icons, for the actions that apply to one ayah here.
-            val bookmarked = verse.key.toString() in bookmarks
-            Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                SheetAction(PlayerIcons.Play, stringResource(R.string.action_play), stringResource(R.string.play)) {
-                    onPlay(verse.key)
-                }
-                SheetAction(
-                    if (other.isTafseer) PlayerIcons.Study else PlayerIcons.Translate,
-                    stringResource(if (other.isTafseer) R.string.display_tafseer else R.string.display_translation),
-                    stringResource(if (other.isTafseer) R.string.tafseer_ayah else R.string.translation_ayah, arabicNumber(ayah))
-                ) { dialogAyah = verse.key }
-                SheetAction(
-                    if (bookmarked) PlayerIcons.Bookmark else PlayerIcons.BookmarkOutline,
-                    stringResource(if (bookmarked) R.string.action_bookmarked else R.string.action_bookmark),
-                    stringResource(if (bookmarked) R.string.remove_bookmark else R.string.add_bookmark)
-                ) { onBookmark(verse.key) }
-            }
-            HorizontalDivider(Modifier.padding(bottom = 12.dp))
+            HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
     dialogAyah?.let { key -> StudyNoteDialog(surah, key, other, options, onOptions) { dialogAyah = null } }
@@ -308,10 +311,12 @@ internal fun EditionSource(edition: Edition, modifier: Modifier = Modifier) {
     val direction = if (edition.isTafseer) LayoutDirection.Rtl else LayoutDirection.Ltr
     val attribution = editionAttribution(edition)
     CompositionLocalProvider(LocalLayoutDirection provides direction) {
-        Box(modifier.fillMaxWidth(), contentAlignment = Alignment.CenterStart) {
-            TextButton(onClick = { uri.openUri(edition.source) }) {
-                Text(attribution, style = MaterialTheme.typography.labelMedium)
-            }
+        TextButton(
+            onClick = { uri.openUri(edition.source) },
+            modifier = modifier,
+            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
+        ) {
+            Text(attribution, style = MaterialTheme.typography.labelMedium)
         }
     }
 }

@@ -14,9 +14,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -108,29 +110,34 @@ internal fun QuranIndex(
                     val juz = entry.juz
                     val juzLabel = juz?.map { stringResource(R.string.juz_number, arabicNumber(it)) }?.joinToString(ArabicSeparator)
                     if (tab == 0 && juzLabel != null) {
-                        // A small section label, clearly below the surah names it groups.
+                        // A small section label over a hairline, clearly below the surah names it groups.
+                        if (entry !== entries.first()) {
+                            HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                        }
                         Text(
                             juzLabel,
-                            Modifier.fillMaxWidth().padding(start = 4.dp, top = 14.dp, bottom = 4.dp).semantics { heading() },
+                            Modifier.fillMaxWidth().padding(start = 4.dp, top = 10.dp, bottom = 2.dp).semantics { heading() },
                             color = MushafGold,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                            style = MaterialTheme.typography.labelLarge
                         )
                     } else {
                         val resume = savedAyah?.takeIf { tab == 0 && it.surah == key.surah }
                         val destination = resume ?: key
                         val page = arabicNumber(quran.pageIndex(destination) + 1)
-                        val pageLabel = stringResource(if (resume != null) R.string.last_page else R.string.page_number, page)
+                        val pageLabel = stringResource(R.string.page_number, page)
                         val ayahLabel = stringResource(R.string.ayah_number, arabicNumber(key.ayah))
-                        val detail = when (tab) {
-                            0 -> arabicList(
-                                pageLabel, stringResource(R.string.ayah_count, arabicNumber(surah.count)),
+                        // The page number has its own column, so the line under the name stays to a few words.
+                        val detail = when {
+                            resume != null -> stringResource(R.string.continue_reading)
+                            tab == 0 -> arabicList(
                                 when (surah.revelation) {
                                     "Meccan" -> stringResource(R.string.meccan)
                                     "Medinan" -> stringResource(R.string.medinan)
                                     else -> null
-                                }
+                                },
+                                stringResource(R.string.ayah_count, arabicNumber(surah.count))
                             )
-                            1 -> arabicList(surah.arabic, ayahLabel, pageLabel)
+                            tab == 1 -> arabicList(surah.arabic, ayahLabel)
                             else -> arabicList(ayahLabel, pageLabel)
                         }
                         val ayahTitle = stringResource(R.string.surah_ayah, surah.arabic, arabicNumber(key.ayah))
@@ -138,6 +145,7 @@ internal fun QuranIndex(
                             title = juzLabel ?: surah.arabic,
                             detail = detail,
                             number = juz?.first ?: if (tab == 2) null else key.surah,
+                            page = if (tab == 2) null else page to pageLabel,
                             current = resume != null,
                             onClick = { onOpen(destination) },
                             // A bookmark shows the start of its ayah in place of a repeated ayah number.
@@ -206,38 +214,45 @@ private fun IndexTabs(tab: Int, onTab: (Int) -> Unit) {
     }
 }
 
+/**
+ * One index line: a number or bookmark mark, the name over a short [detail], and the [page] it opens (shown and
+ * spoken forms) at the far edge. Rows are set apart by space alone. Only the row to resume reading from is filled.
+ */
 @Composable
 private fun IndexEntryRow(
-    title: String, detail: String, number: Int?, current: Boolean, onClick: () -> Unit,
+    title: String, detail: String, number: Int?, page: Pair<String, String>?, current: Boolean, onClick: () -> Unit,
     preview: String? = null, onRemove: (() -> Unit)? = null, removeLabel: String = ""
 ) {
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 68.dp).padding(horizontal = 4.dp, vertical = 4.dp),
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 64.dp).padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
-            Modifier.size(42.dp).background(if (current) colors.primary else colors.surfaceVariant, CircleShape),
+            Modifier.size(36.dp).then(if (current) Modifier.background(colors.primary, CircleShape) else Modifier),
             contentAlignment = Alignment.Center
         ) {
             if (number != null) {
-                Text(arabicNumber(number), color = if (current) colors.onPrimary else colors.onSurfaceVariant, fontSize = 18.sp)
+                Text(arabicNumber(number), color = if (current) colors.onPrimary else MushafGold, fontSize = 16.sp)
             } else {
                 Icon(PlayerIcons.Bookmark, contentDescription = null, Modifier.size(20.dp), tint = colors.primary)
             }
         }
         Column(Modifier.weight(1f)) {
             Text(
-                title, color = MushafInk, fontSize = 23.sp, lineHeight = 30.sp,
+                title, color = MushafInk, fontSize = 21.sp, lineHeight = 28.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyLarge.copy(
                     platformStyle = PlatformTextStyle(includeFontPadding = false),
                     lineHeightStyle = indexLineHeight
                 )
             )
-            Text(detail, color = MushafGold, fontSize = 15.sp, lineHeight = 20.sp)
+            Text(
+                detail, color = if (current) colors.primary else colors.onSurfaceVariant,
+                fontSize = 14.sp, lineHeight = 20.sp
+            )
             if (preview != null) {
                 Text(
                     preview, color = MushafInk, fontFamily = QuranCalligraphy, fontSize = 19.sp,
@@ -245,11 +260,16 @@ private fun IndexEntryRow(
                 )
             }
         }
+        if (page != null) {
+            Text(
+                page.first, Modifier.padding(end = 8.dp).semantics { contentDescription = page.second },
+                color = MushafGold, fontSize = 15.sp, maxLines = 1
+            )
+        }
         if (onRemove != null) {
             IconButton(onClick = onRemove) {
                 Icon(PlayerIcons.Close, contentDescription = removeLabel, tint = MushafGold)
             }
         }
     }
-    HorizontalDivider(color = MushafGold.copy(alpha = 0.16f))
 }

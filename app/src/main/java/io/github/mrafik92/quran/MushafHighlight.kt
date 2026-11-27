@@ -105,7 +105,9 @@ internal fun DrawScope.drawMushafHighlights(
     highlight: List<Rect>,
     shadedPassages: Set<VerseKey>,
     palette: MushafPalette,
-    cueOnRight: Boolean = true
+    cueOnRight: Boolean = true,
+    /** Off during recall practice, where the margin cue alone marks the ayah and the page stays plain. */
+    fill: Boolean = true
 ) {
     bands.forEach { area ->
         val bounds = area.bounds
@@ -113,7 +115,7 @@ internal fun DrawScope.drawMushafHighlights(
             drawRect(palette.passage, Offset(bounds.left, bounds.top), Size(bounds.width, bounds.height))
         }
     }
-    highlight.forEach { bounds ->
+    if (fill) highlight.forEach { bounds ->
         drawRect(palette.selection, Offset(bounds.left, bounds.top), Size(bounds.width, bounds.height))
     }
     // Draw in the reader's horizontal padding so the high-contrast cue sits clear of the glyphs.
@@ -146,4 +148,54 @@ internal fun DrawScope.drawPressedWord(left: Float, top: Float, right: Float, bo
         CornerRadius(height * 0.2f),
         alpha = if (palette.dark) 0.22f else 0.16f
     )
+}
+
+/**
+ * Draws a hidden word as a blank slot the width of its glyphs, spanning [left] to [right] on the line from [top]
+ * to [bottom]. [next] marks the word a tap reveals, so the reader can see where recall continues.
+ */
+internal fun DrawScope.drawHiddenWord(
+    left: Float, top: Float, right: Float, bottom: Float, next: Boolean, palette: MushafPalette
+) {
+    val height = (bottom - top) * 0.28f
+    val y = top + (bottom - top - height) / 2
+    drawRoundRect(
+        if (next) palette.selectionCue else palette.ink,
+        Offset(left, y),
+        Size(right - left, height),
+        CornerRadius(height / 2),
+        alpha = when {
+            next -> if (palette.dark) 0.4f else 0.28f
+            else -> if (palette.dark) 0.13f else 0.08f
+        }
+    )
+}
+
+private val MistakeLight = androidx.compose.ui.graphics.Color(0xFFB3261E)
+private val MistakeDark = androidx.compose.ui.graphics.Color(0xFFF2B8B5)
+
+/**
+ * Underlines a word recitation marked, below its glyphs on the line from [top] to [bottom]: a thin solid line in
+ * the mistake color for a missed or wrong word, and a dotted gold line for a word the reciter asked for. The shape
+ * of the line tells them apart from plain words without relying on color, which tajweed glyphs keep their own of.
+ * Both are kept light, so a mistake is noted without shouting over the ayah.
+ */
+internal fun DrawScope.drawWordMark(left: Float, top: Float, right: Float, bottom: Float, mark: WordMark, palette: MushafPalette) {
+    val height = bottom - top
+    val stroke = maxOf(height * 0.035f, 1.5.dp.toPx())
+    val y = bottom - height * 0.08f
+    if (mark == WordMark.Prompted) {
+        val dot = stroke * 1.3f
+        var x = right - dot / 2
+        while (x >= left) {
+            drawCircle(palette.gold, dot / 2, Offset(x, y))
+            x -= dot * 2.2f
+        }
+    } else {
+        drawRoundRect(
+            if (palette.dark) MistakeDark else MistakeLight,
+            Offset(left, y - stroke / 2), Size(right - left, stroke), CornerRadius(stroke / 2),
+            alpha = 0.75f
+        )
+    }
 }

@@ -75,12 +75,15 @@ internal fun pageReadingNodes(bands: List<SelectionArea>, decorations: List<Page
 
 private val StandalonePauseMark = Regex("^[\u06D6-\u06DC\u06DE\u06E9]+$")
 
+/** Whether a space-separated piece of Tanzil's text is only a pause, hizb or sajda mark rather than a word. */
+internal fun isStandaloneMark(word: String) = StandalonePauseMark.matches(word)
+
 /**
  * Splits Tanzil's text of an ayah into its words, leaving out pause marks written as separate words. Returns null
  * when the count differs from the [count] Madani word positions, so a word is never read under another's label.
  */
 internal fun ayahWordSpellings(text: String, count: Int): List<String>? =
-    text.split(' ').filter { it.isNotEmpty() && !StandalonePauseMark.matches(it) }.takeIf { it.size == count }
+    text.split(' ').filter { it.isNotEmpty() && !isStandaloneMark(it) }.takeIf { it.size == count }
 
 private val Arabic by lazy { LocaleList("ar") }
 
@@ -91,6 +94,9 @@ internal fun arabicSpeech(text: String) = AnnotatedString(text, listOf(Annotated
  * Gives a page drawn on a canvas one accessibility node per ayah, surah title and basmala, in reading order.
  * The nodes have no pointer input, so taps and long presses still reach the canvas below. An ayah's click
  * opens its sheet like a tap, and its custom action lists the ayah's words to open their meanings.
+ *
+ * During [recall] practice an ayah reads only its shown words and how many are hidden. Its click reveals the
+ * page's next word like a tap, and its custom action reveals the rest of that ayah instead of listing its words.
  */
 @Composable
 internal fun PageReadingOverlay(
@@ -98,6 +104,8 @@ internal fun PageReadingOverlay(
     page: MadaniPage,
     quran: Quran,
     selectedAyah: VerseKey?,
+    recall: RecallPractice?,
+    order: List<WordRef>,
     onAyah: (VerseKey) -> Unit,
     onWord: (MadaniWord) -> Unit,
     modifier: Modifier = Modifier
@@ -105,13 +113,23 @@ internal fun PageReadingOverlay(
     var wordsOf by remember(page) { mutableStateOf<VerseKey?>(null) }
     val openLabel = stringResource(R.string.open_ayah_options)
     val wordsLabel = stringResource(R.string.ayah_word_meanings)
+    val revealNextLabel = stringResource(R.string.reveal_next_word_action)
+    val revealAyahLabel = stringResource(R.string.reveal_this_ayah)
+    val startHereLabel = stringResource(R.string.recite_from_ayah)
     Layout(
         content = {
             nodes.forEachIndexed { index, node ->
+                val ayahWords = if (node is PageReadingNode.Ayah) order.filter { it.key == node.key } else emptyList()
+                val hidden = if (recall == null) emptyList() else ayahWords.filter { recall.isHidden(it) }
                 val label = when (node) {
-                    is PageReadingNode.Ayah -> stringResource(
-                        R.string.ayah_reading, arabicNumber(node.key.ayah), quran.verses.getValue(node.key.surah)[node.key.ayah - 1].text
-                    )
+                    is PageReadingNode.Ayah -> {
+                        val text = quran.verses.getValue(node.key.surah)[node.key.ayah - 1].text
+                        if (hidden.isEmpty()) {
+                            stringResource(R.string.ayah_reading, arabicNumber(node.key.ayah), text)
+                        } else {
+                            recallAyahLabel(node.key, text, ayahWords, hidden)
+                        }
+                    }
                     is PageReadingNode.Heading -> stringResource(R.string.surah_title, quran.surahs[node.surah - 1].arabic)
                     is PageReadingNode.Basmala -> quran.verses.getValue(1).first().text
                 }
@@ -121,8 +139,20 @@ internal fun PageReadingOverlay(
                     when (node) {
                         is PageReadingNode.Ayah -> {
                             selected = node.key == selectedAyah
-                            onClick(openLabel) { onAyah(node.key); true }
-                            customActions = listOf(CustomAccessibilityAction(wordsLabel) { wordsOf = node.key; true })
+                            if (recall?.tapReveals == true) {
+                                onClick(revealNextLabel) { recall.revealNext(order); true }
+                            } else {
+                                onClick(openLabel) { onAyah(node.key); true }
+                            }
+                            // Listing the words would show the hidden ones, so offer to reveal them instead.
+                            customActions = if (recall != null && hidden.isNotEmpty()) {
+                                listOf(
+                                    CustomAccessibilityAction(startHereLabel) { recall.onSelectStart(node.key); true },
+                                    CustomAccessibilityAction(revealAyahLabel) { recall.reveal(hidden); true }
+                                )
+                            } else {
+                                listOf(CustomAccessibilityAction(wordsLabel) { wordsOf = node.key; true })
+                            }
                         }
                         is PageReadingNode.Heading -> heading()
                         is PageReadingNode.Basmala -> Unit
@@ -145,6 +175,23 @@ internal fun PageReadingOverlay(
     }
     wordsOf?.let { key ->
         AyahWordsDialog(page, quran, key, onWord) { wordsOf = null }
+    }
+}
+
+/**
+ * What a screen reader says for an ayah with [hidden] words: its number, the shown words when Tanzil's spelling
+ * matches the page's words one to one, and how many words are hidden.
+ */
+@Composable
+internal fun recallAyahLabel(key: VerseKey, text: String, words: List<WordRef>, hidden: List<WordRef>): String {
+    val shown = ayahWordSpellings(text, words.size)
+        ?.filterIndexed { index, _ -> words[index] !in hidden }
+        ?.joinToString(" ")
+        ?.ifEmpty { null }
+    return if (shown == null) {
+        stringResource(R.string.recall_ayah_hidden, arabicNumber(key.ayah), arabicNumber(hidden.size))
+    } else {
+        stringResource(R.string.recall_ayah_partial, arabicNumber(key.ayah), shown, arabicNumber(hidden.size))
     }
 }
 
