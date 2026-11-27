@@ -42,10 +42,10 @@ internal fun SourcesDialog(onDismiss: () -> Unit) {
                     )
                 }
                 SourceGroup(R.string.source_group_translations) {
-                    Edition.translations.forEach { SourceLink(editionCredit(it), it.source) }
+                    Edition.translations.forEach { SourceLink(editionAttribution(it), it.source) }
                 }
                 SourceGroup(R.string.source_group_tafseer) {
-                    Edition.tafseers.forEach { SourceLink(editionCredit(it), it.source) }
+                    Edition.tafseers.forEach { SourceLink(editionAttribution(it), it.source) }
                 }
                 SourceGroup(R.string.source_group_fonts) {
                     SourceLink(stringResource(R.string.source_madani), "https://qul.tarteel.ai/resources/mushaf-layout/10")
@@ -98,17 +98,6 @@ private fun SourceLink(label: String, url: String) {
             style = MaterialTheme.typography.bodyMedium.copy(textDirection = TextDirection.Rtl)
         )
         Icon(OpenInNew, contentDescription = null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-    }
-}
-
-/** The same credit the reader shows under a translation or tafseer. */
-@Composable
-private fun editionCredit(edition: Edition): String {
-    val englishCredit = edition.englishCredit
-    return if (englishCredit == null) {
-        stringResource(R.string.tafseer_attribution, stringResource(edition.label), arabicDigits(edition.version.replace('.', '٫')))
-    } else {
-        stringResource(R.string.translation_attribution, stringResource(englishCredit), edition.version)
     }
 }
 
