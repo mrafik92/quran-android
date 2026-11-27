@@ -11,3 +11,5 @@ local.properties
 /app/src/main/assets/thematic-local/
 /app/src/main/assets/recitation-local/
 /app/.cxx/
+/scripts/recitation_eval/build/
+/scripts/recitation_eval/data/

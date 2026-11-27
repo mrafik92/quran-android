@@ -89,6 +89,14 @@ internal class RecitationController(private val context: Context, private val sc
     private val mistakes = mutableListOf<RecitationMistake>()
     private val timings = mutableListOf<RecognitionTiming>()
 
+    private var lexicon: Set<String>? = null
+
+    /** The words the recognizer should expect next, read on its thread. */
+    @Volatile
+    private var guide = RecitationGuide.None
+
+    private fun lexicon(quran: Quran) = lexicon ?: recitationLexicon(quran.verses.values.flatten()).also { lexicon = it }
+
     /** Words shown by previews that the tracker hasn't decided yet, which it does as finished pieces reach them. */
     private val previewed = mutableSetOf<WordRef>()
 
@@ -105,7 +113,7 @@ internal class RecitationController(private val context: Context, private val sc
     ) {
         if (state != RecitationState.Idle) return
         expected = recitationWords(quran, from)
-        tracker = RecitationTracker(expected)
+        tracker = RecitationTracker(expected, lexicon(quran))
         this.revealed = revealed
         this.apply = apply
         this.onMessage = onMessage
@@ -130,7 +138,7 @@ internal class RecitationController(private val context: Context, private val sc
                 return@launch
             }
             listener = RecitationListener(
-                loaded, detector, scope, ::preview, ::piece,
+                loaded, detector, scope, { guide }, ::preview, ::piece,
                 onSilence = { finish(R.string.recite_stopped_silence) },
                 onError = { finish(R.string.recite_error) }
             ).also { it.start() }
@@ -143,7 +151,7 @@ internal class RecitationController(private val context: Context, private val sc
     fun retarget(quran: Quran, from: WordRef) {
         if (state == RecitationState.Idle) return
         expected = recitationWords(quran, from)
-        tracker = RecitationTracker(expected)
+        tracker = RecitationTracker(expected, lexicon(quran))
         previewed.clear()
         follow()
     }
@@ -238,6 +246,7 @@ internal class RecitationController(private val context: Context, private val sc
         val shown = revealed()
         currentAyah = expected.firstOrNull { it.ref !in shown }?.ref?.key
         debugLog.expected = tracker?.let { expected.getOrNull(it.cursor) }
+        guide = synced()?.guide() ?: RecitationGuide.None
     }
 
     private fun log(entries: List<RecitationMistake>) {
