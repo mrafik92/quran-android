@@ -338,7 +338,8 @@ class MainActivity : ComponentActivity() {
                 tafseer = Edition.tafseers.firstOrNull { it.key == preferences.getString("tafseerEdition", null) }
                     ?: Edition.MUYASSAR,
                 translation = Edition.translations.firstOrNull { it.key == preferences.getString("translationEdition", null) }
-                    ?: Edition.ROWWAD
+                    ?: Edition.ROWWAD,
+                tafseerBeneath = preferences.getBoolean("studyTafseerBeneath", false)
             ))
         }
         fun updateStudyOptions(options: StudyOptions) {
@@ -346,6 +347,7 @@ class MainActivity : ComponentActivity() {
             preferences.edit().putString("studyDisplay", options.display.name)
                 .putString("tafseerEdition", options.tafseer.key)
                 .putString("translationEdition", options.translation.key)
+                .putBoolean("studyTafseerBeneath", options.tafseerBeneath)
                 .apply()
         }
         var bookmarkKeys by remember {

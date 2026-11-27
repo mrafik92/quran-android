@@ -48,6 +48,14 @@ internal object PlayerIcons {
             "c0.55,0 1,-0.45 1,-1s-0.45,-1 -1,-1z",
         autoMirror = true
     )
+    /** Rounded arrow_upward, pointing back to a note given with an earlier ayah. */
+    val ArrowUpward: ImageVector = material(
+        "ArrowUpward",
+        "M13,19V7.83l4.88,4.88c0.39,0.39 1.03,0.39 1.42,0 0.39,-0.39 0.39,-1.02 0,-1.41l-6.59,-6.59" +
+            "c-0.39,-0.39 -1.02,-0.39 -1.41,0l-6.6,6.58c-0.39,0.39 -0.39,1.02 0,1.41 0.39,0.39 1.02,0.39 1.41,0L11,7.83V19" +
+            "c0,0.55 0.45,1 1,1s1,-0.45 1,-1z"
+    )
+
     /** Material translate, for the translation choice. */
     val Translate: ImageVector = material(
         "Translate",

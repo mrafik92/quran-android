@@ -64,8 +64,18 @@ internal enum class StudyDisplay(@StringRes val label: Int) {
 internal data class StudyOptions(
     val display: StudyDisplay,
     val tafseer: Edition,
-    val translation: Edition
-)
+    val translation: Edition,
+    /** Whether the study view sets the tafseer under each ayah instead of the translation. */
+    val tafseerBeneath: Boolean = false
+) {
+    /** The edition the study view sets under each ayah. */
+    val beneath get() = if (tafseerBeneath) tafseer else translation
+
+    /** Sets [edition] under each ayah and makes it the current tafseer or translation. */
+    fun beneath(edition: Edition) =
+        if (edition.isTafseer) copy(tafseer = edition, tafseerBeneath = true)
+        else copy(translation = edition, tafseerBeneath = false)
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -242,6 +252,7 @@ internal fun <T> ChoiceChip(
     name: @Composable (T) -> String,
     icon: ImageVector? = null,
     label: String = name(selected),
+    section: (@Composable (T) -> String)? = null,
     onPick: (T) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -258,10 +269,11 @@ internal fun <T> ChoiceChip(
                 Icon(PlayerIcons.ExpandMore, contentDescription = null, Modifier.size(AssistChipDefaults.IconSize))
             }
         )
-        ChoiceMenu(expanded, { expanded = false }, options, selected, name, onPick)
+        ChoiceMenu(expanded, { expanded = false }, options, selected, name, onPick, section)
     }
 }
 
+/** Lists [options] with the current one checked. A [section] title is shown above each run of options it names. */
 @Composable
 private fun <T> ChoiceMenu(
     expanded: Boolean,
@@ -269,10 +281,22 @@ private fun <T> ChoiceMenu(
     options: List<T>,
     selected: T,
     name: @Composable (T) -> String,
-    onPick: (T) -> Unit
+    onPick: (T) -> Unit,
+    section: (@Composable (T) -> String)? = null
 ) {
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        var previousTitle: String? = null
         options.forEach { option ->
+            val title = section?.invoke(option)
+            if (title != null && title != previousTitle) {
+                Text(
+                    title,
+                    Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp).semantics { heading() },
+                    color = MaterialTheme.colorScheme.primary,
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+            previousTitle = title
             CheckedMenuItem(text = { Text(name(option)) }, selected = option == selected) {
                 onPick(option)
                 onDismiss()

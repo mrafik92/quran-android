@@ -1,5 +1,6 @@
 package io.github.mrafik92.quran
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -10,6 +11,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -26,6 +28,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal sealed interface Notes {
@@ -34,12 +37,29 @@ internal sealed interface Notes {
     data class Ready(val values: Map<Int, StudyNote>) : Notes
 }
 
+/**
+ * Recently read surahs' notes. The study view, the ayah sheet and the dialogs read the same surah, and a long
+ * tafseer such as Ibn Kathir runs to megabytes for a long surah, so it is not fetched again for each of them.
+ */
+private object NotesCache {
+    private val values = object : LinkedHashMap<Pair<Edition, Int>, Map<Int, StudyNote>>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<Edition, Int>, Map<Int, StudyNote>>) =
+            size > 6
+    }
+
+    fun read(edition: Edition, surah: Surah): Map<Int, StudyNote> {
+        val key = edition to surah.number
+        synchronized(values) { values[key] }?.let { return it }
+        return edition.read(surah).also { synchronized(values) { values[key] = it } }
+    }
+}
+
 @Composable
 internal fun notesFor(edition: Edition, surah: Surah, retry: Int): Notes {
     return key(edition, surah, retry) {
         produceState<Notes>(Notes.Loading) {
             value = try {
-                Notes.Ready(withContext(Dispatchers.IO) { edition.read(surah) })
+                Notes.Ready(withContext(Dispatchers.IO) { NotesCache.read(edition, surah) })
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {
@@ -66,43 +86,61 @@ internal fun Reader(
     onBookmark: (VerseKey) -> Unit,
     onPlay: (VerseKey) -> Unit
 ) {
-    val edition = options.translation
+    val edition = options.beneath
     val state = rememberLazyListState(initialFirstVisibleItemIndex = startAyah - 1)
-    var studyAyah by remember { mutableStateOf<VerseKey?>(null) }
+    val scope = rememberCoroutineScope()
+    var dialogAyah by remember { mutableStateOf<VerseKey?>(null) }
     var retry by remember { mutableIntStateOf(0) }
-    val translation = notesFor(edition, surah, retry)
+    val notes = notesFor(edition, surah, retry)
+    val shared = remember(notes) { (notes as? Notes.Ready)?.values?.let(::sharedNoteRanges).orEmpty() }
     LaunchedEffect(state) {
         snapshotFlow { state.firstVisibleItemIndex }.collect { onPosition(it + 1) }
     }
-    // The chips name the current translation and reciter, like the ayah sheet's pickers.
+    // The chips name what is set under each ayah and the reciter, like the ayah sheet's pickers.
     FlowRow(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
         ChoiceChip(
-            stringResource(R.string.translation), Edition.translations, edition, { stringResource(it.label) },
-            icon = PlayerIcons.Translate
-        ) { onOptions(options.copy(translation = it)) }
+            stringResource(R.string.study_beneath), Edition.tafseers + Edition.translations, edition,
+            { stringResource(it.label) },
+            icon = if (edition.isTafseer) PlayerIcons.Study else PlayerIcons.Translate,
+            section = { stringResource(if (it.isTafseer) R.string.source_group_tafseer else R.string.source_group_translations) }
+        ) { onOptions(options.beneath(it)) }
         ChoiceChip(
             stringResource(R.string.reciter), Reciter.entries, reciter, { stringResource(it.label) },
             icon = PlayerIcons.Headphones, label = stringResource(reciter.shortLabel), onPick = onReciter
         )
     }
     EditionSource(edition, Modifier.padding(horizontal = 8.dp))
-    when (translation) {
+    when (notes) {
         Notes.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
         Notes.Unavailable -> LoadErrorRow(
-            stringResource(R.string.translation_load_error), onRetry = { retry++ }, Modifier.padding(horizontal = 16.dp)
+            stringResource(if (edition.isTafseer) R.string.tafseer_load_error else R.string.translation_load_error),
+            onRetry = { retry++ }, Modifier.padding(horizontal = 16.dp)
         )
         is Notes.Ready -> Unit
     }
+    // Each ayah's action opens the kind of note that is not already under it.
+    val other = if (edition.isTafseer) options.translation else options.tafseer
     LazyColumn(state = state, contentPadding = PaddingValues(16.dp)) {
         items(verses, key = { it.key.toString() }) { verse ->
-            Text(stringResource(R.string.ayah_number, arabicNumber(verse.key.ayah)), style = MaterialTheme.typography.labelMedium)
+            val ayah = verse.key.ayah
+            Text(stringResource(R.string.ayah_number, arabicNumber(ayah)), style = MaterialTheme.typography.labelMedium)
             StudyAyahCalligraphy(verse, page(verse.key), tajweed, Modifier.padding(vertical = 8.dp), fontSize = 28.sp)
-            val note = (translation as? Notes.Ready)?.values?.get(verse.key.ayah)
-            if (note != null) StudyNoteParagraphs(note, edition)
+            val note = (notes as? Notes.Ready)?.values?.get(ayah)
+            val range = shared[ayah]
+            if (note != null && range != null && range.first != ayah) {
+                SharedNoteReference(edition, range.first) {
+                    scope.launch { state.animateScrollToItem(range.first - 1) }
+                }
+            } else if (note != null) {
+                range?.let { SharedNoteRange(edition, it) }
+                StudyNoteParagraphs(note, edition)
+            } else if (notes is Notes.Ready) {
+                MissingNote()
+            }
             // The ayah sheet's captioned icons, for the actions that apply to one ayah here.
             val bookmarked = verse.key.toString() in bookmarks
             Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -110,9 +148,10 @@ internal fun Reader(
                     onPlay(verse.key)
                 }
                 SheetAction(
-                    PlayerIcons.Study, stringResource(R.string.display_tafseer),
-                    stringResource(R.string.tafseer_ayah, arabicNumber(verse.key.ayah))
-                ) { studyAyah = verse.key }
+                    if (other.isTafseer) PlayerIcons.Study else PlayerIcons.Translate,
+                    stringResource(if (other.isTafseer) R.string.display_tafseer else R.string.display_translation),
+                    stringResource(if (other.isTafseer) R.string.tafseer_ayah else R.string.translation_ayah, arabicNumber(ayah))
+                ) { dialogAyah = verse.key }
                 SheetAction(
                     if (bookmarked) PlayerIcons.Bookmark else PlayerIcons.BookmarkOutline,
                     stringResource(if (bookmarked) R.string.action_bookmarked else R.string.action_bookmark),
@@ -122,22 +161,101 @@ internal fun Reader(
             HorizontalDivider(Modifier.padding(bottom = 12.dp))
         }
     }
-    studyAyah?.let { key -> TafseerDialog(surah, key, options, onOptions) { studyAyah = null } }
+    dialogAyah?.let { key -> StudyNoteDialog(surah, key, other, options, onOptions) { dialogAyah = null } }
+}
+
+/**
+ * Maps each ayah whose note covers more than one ayah to that range. QuranEnc repeats a commentary written for
+ * several ayat on each of them, word for word. Identical notes further apart, such as for the refrain in Ar-Rahman,
+ * explain repeated ayat one at a time, so only consecutive ayat are joined.
+ */
+internal fun sharedNoteRanges(notes: Map<Int, StudyNote>): Map<Int, IntRange> {
+    val ranges = mutableMapOf<Int, IntRange>()
+    val last = notes.keys.maxOrNull() ?: return ranges
+    var first = 0
+    for (ayah in 1..last + 1) {
+        val note = notes[ayah]
+        if (ayah > 1 && note != null && note.text.isNotBlank() && note == notes[ayah - 1]) continue
+        if (first != 0 && ayah - 1 > first) (first..<ayah).forEach { ranges[it] = first..<ayah }
+        first = ayah
+    }
+    return ranges
+}
+
+/** Says that the edition has no note of its own for an ayah, rather than leaving the space empty. */
+@Composable
+private fun MissingNote() {
+    Text(
+        stringResource(R.string.no_ayah_note),
+        Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyMedium
+    )
+}
+
+/** Names the ayat a shared note covers, above the note on the first of them. */
+@Composable
+private fun SharedNoteRange(edition: Edition, range: IntRange) {
+    Text(
+        stringResource(
+            if (edition.isTafseer) R.string.tafseer_shared_range else R.string.translation_shared_range,
+            ayahRangeLabel(range.first, range.last)
+        ),
+        Modifier.fillMaxWidth().padding(bottom = 4.dp),
+        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.labelLarge
+    )
+}
+
+/** Stands in for a note given with an earlier ayah, and scrolls back to it when tapped. */
+@Composable
+private fun SharedNoteReference(edition: Edition, first: Int, onClick: () -> Unit) {
+    Surface(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+            .clickable(onClickLabel = stringResource(R.string.go_to_ayah, arabicNumber(first)), onClick = onClick),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(PlayerIcons.ArrowUpward, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            Text(
+                stringResource(
+                    if (edition.isTafseer) R.string.tafseer_shared_above else R.string.translation_shared_above,
+                    arabicNumber(first)
+                ),
+                Modifier.padding(start = 8.dp),
+                style = MaterialTheme.typography.bodyMedium
+            )
+        }
+    }
 }
 
 @Composable
-private fun TafseerDialog(
-    surah: Surah, key: VerseKey, options: StudyOptions, onOptions: (StudyOptions) -> Unit, onDismiss: () -> Unit
+private fun StudyNoteDialog(
+    surah: Surah,
+    key: VerseKey,
+    edition: Edition,
+    options: StudyOptions,
+    onOptions: (StudyOptions) -> Unit,
+    onDismiss: () -> Unit
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.tafseer_ayah, arabicNumber(key.ayah))) },
+        title = {
+            Text(stringResource(if (edition.isTafseer) R.string.tafseer_ayah else R.string.translation_ayah, arabicNumber(key.ayah)))
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                ChoiceChip(stringResource(R.string.tafseer_edition), Edition.tafseers, options.tafseer, { stringResource(it.label) }) {
-                    onOptions(options.copy(tafseer = it))
+                if (edition.isTafseer) {
+                    ChoiceChip(stringResource(R.string.tafseer_edition), Edition.tafseers, edition, { stringResource(it.label) }) {
+                        onOptions(options.copy(tafseer = it))
+                    }
+                } else {
+                    ChoiceChip(stringResource(R.string.translation_edition), Edition.translations, edition, { stringResource(it.label) }) {
+                        onOptions(options.copy(translation = it))
+                    }
                 }
-                StudyNoteContent(surah, key, options.tafseer)
+                StudyNoteContent(surah, key, edition)
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
@@ -154,21 +272,33 @@ internal fun StudyNoteContent(surah: Surah, key: VerseKey, edition: Edition) {
             stringResource(if (edition.isTafseer) R.string.tafseer_load_error else R.string.translation_load_error),
             onRetry = { retry++ }
         )
-        is Notes.Ready -> StudyNoteParagraphs(notes.values.getValue(key.ayah), edition)
+        is Notes.Ready -> {
+            val range = remember(notes) { sharedNoteRanges(notes.values) }[key.ayah]
+            val note = notes.values[key.ayah]
+            if (note == null) {
+                MissingNote()
+            } else {
+                range?.let { SharedNoteRange(edition, it) }
+                StudyNoteParagraphs(note, edition)
+            }
+        }
     }
     EditionCaption(edition)
 }
 
+/** The credit shown under a translation or tafseer and in the sources list. */
 @Composable
-private fun editionAttribution(edition: Edition): String {
+internal fun editionAttribution(edition: Edition): String {
     val englishCredit = edition.englishCredit
-    return if (englishCredit == null) {
-        stringResource(
+    return when {
+        englishCredit != null ->
+            stringResource(R.string.translation_attribution, stringResource(englishCredit), edition.version)
+        edition.provider == EditionProvider.QuranCom ->
+            stringResource(R.string.tafseer_quran_com_attribution, stringResource(edition.label))
+        else -> stringResource(
             R.string.tafseer_attribution, stringResource(edition.label),
             arabicDigits(edition.version.replace('.', '٫'))
         )
-    } else {
-        stringResource(R.string.translation_attribution, stringResource(englishCredit), edition.version)
     }
 }
 
