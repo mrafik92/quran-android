@@ -36,7 +36,9 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -192,6 +194,21 @@ class MainActivity : ComponentActivity() {
         player.setMediaItems(range.map { reciter.item(this, surah, VerseKey(surah.number, it)) })
         player.prepare()
         player.play()
+    }
+
+    /**
+     * Plays the queue again with [reciter], from the start of the ayah being recited. The range and the repeat mode
+     * stay. Another reciter's recording has different timing, so the position within the ayah can't carry over.
+     */
+    private fun switchReciter(reciter: Reciter) {
+        val player = controller ?: return
+        val keys = (0 until player.mediaItemCount).mapNotNull { VerseKey.parse(player.getMediaItemAt(it).mediaId) }
+        val surah = keys.firstOrNull()?.let { quranLoader.quran?.surahs?.getOrNull(it.surah - 1) } ?: return
+        if (keys.any { it.surah != surah.number }) return
+        val playing = player.playWhenReady
+        player.setMediaItems(keys.map { reciter.item(this, surah, it) }, player.currentMediaItemIndex.coerceAtLeast(0), 0L)
+        player.prepare()
+        player.playWhenReady = playing
     }
 
     private fun changeTheme(dark: Boolean) {
@@ -551,6 +568,10 @@ class MainActivity : ComponentActivity() {
                     } else {
                         PlayerTitle(
                             title.orEmpty(), audioReciter, audioRange.takeIf { isRepeating },
+                            onReciter = { value ->
+                                changeReciter(value)
+                                if (value != audioReciter) switchReciter(value)
+                            },
                             Modifier.weight(1f).clickable(
                                 enabled = recitingAyah != null,
                                 onClickLabel = stringResource(R.string.jump_to_recitation)
@@ -905,7 +926,13 @@ internal fun playerSlotHeight(): Dp {
  * Both lines start on the reading side.
  */
 @Composable
-private fun PlayerTitle(title: String, reciter: Reciter?, repeatRange: IntRange?, modifier: Modifier = Modifier) {
+private fun PlayerTitle(
+    title: String,
+    reciter: Reciter?,
+    repeatRange: IntRange?,
+    onReciter: (Reciter) -> Unit,
+    modifier: Modifier = Modifier
+) {
     Column(
         modifier.heightIn(min = ReaderControlSize).padding(start = 16.dp, end = 4.dp),
         verticalArrangement = Arrangement.Center
@@ -914,15 +941,41 @@ private fun PlayerTitle(title: String, reciter: Reciter?, repeatRange: IntRange?
         val details = MaterialTheme.typography.bodySmall
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (reciter != null) {
-                val fullName = stringResource(reciter.label)
-                Text(
-                    stringResource(reciter.shortLabel),
-                    Modifier.weight(1f, fill = false).semantics { contentDescription = fullName },
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    style = details
-                )
+                // The reciter's name opens the list of reciters, with a chevron to show it can be changed.
+                var choosing by remember { mutableStateOf(false) }
+                val description = stringResource(R.string.current_choice, stringResource(R.string.reciter), stringResource(reciter.label))
+                val changeLabel = stringResource(R.string.change_reciter)
+                Box(Modifier.weight(1f, fill = false)) {
+                    Row(
+                        Modifier.clip(MaterialTheme.shapes.small)
+                            .clickable(role = Role.Button, onClickLabel = changeLabel) { choosing = true }
+                            .semantics { contentDescription = description }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            stringResource(reciter.shortLabel),
+                            Modifier.weight(1f, fill = false).clearAndSetSemantics {},
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            style = details
+                        )
+                        val size = with(LocalDensity.current) { details.lineHeight.toDp() }
+                        Icon(
+                            PlayerIcons.ExpandMore, contentDescription = null, Modifier.size(size),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
+                        Reciter.entries.forEach { option ->
+                            CheckedMenuItem(text = { Text(stringResource(option.label)) }, selected = option == reciter) {
+                                choosing = false
+                                onReciter(option)
+                            }
+                        }
+                    }
+                }
             }
             if (repeatRange != null) {
                 val range = ayahRangeLabel(repeatRange.first, repeatRange.last)
