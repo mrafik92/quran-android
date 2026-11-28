@@ -119,6 +119,7 @@
     <string name="jump_to_recitation">الانتقال إلى الآية التي تُتلى</string>
     <string name="playback_speed">سرعة التلاوة %1$s</string>
     <string name="reciter">القارئ</string>
+    <string name="change_reciter">تغيير القارئ</string>
     <string name="reciter_alafasy">مشاري راشد العفاسي</string>
     <string name="reciter_husary">محمود خليل الحصري</string>
     <string name="reciter_alafasy_short">العفاسي</string>
