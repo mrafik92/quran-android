@@ -5,13 +5,43 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
 import kotlin.math.min
 import androidx.compose.foundation.Canvas as ComposeCanvas
@@ -156,4 +186,72 @@ internal fun drawBasmala(
     val fit = min(lineHeight * 1.15f / bounds.height(), maxWidth / bounds.width())
     if (fit < 1f) paint.textSize *= fit
     drawInkCentered(canvas, text, x, centerY, paint)
+}
+
+/**
+ * The page number in a gold double-ruled frame, followed by the most detailed of [variants] that fits the width
+ * the frame is given (for example the juz and the hizb division, then the juz alone, then nothing), each part set
+ * apart by a thin rule. Tapping it opens Go to page. [description] is what TalkBack reads.
+ */
+@Composable
+internal fun PageMarker(
+    page: String,
+    variants: List<List<String>>,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val palette = LocalMushafPalette.current
+    val goLabel = stringResource(R.string.go_to_page)
+    val measurer = rememberTextMeasurer()
+    val style = TextStyle(fontSize = 13.sp)
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val density = LocalDensity.current
+        val available = with(density) { maxWidth.toPx() }
+        val padding = with(density) { (MarkerPadding * 2).toPx() }
+        // Each part after the page number adds a rule and a gap at each side of it.
+        val perPart = with(density) { (MarkerGap * 2 + 1.dp).toPx() }
+        fun width(text: String, size: TextStyle = style) = measurer.measure(text, size).size.width.toFloat()
+        val pageWidth = width(page, style.copy(fontSize = 14.sp))
+        val parts = variants.firstOrNull { parts ->
+            padding + pageWidth + parts.sumOf { (perPart + width(it)).toDouble() } <= available
+        } ?: emptyList()
+        Row(
+            Modifier.clip(CircleShape)
+                .clickable(role = Role.Button, onClickLabel = goLabel, onClick = onClick)
+                .semantics { contentDescription = description }
+                .height(40.dp)
+                .drawBehind { drawPageFrame(palette) }
+                .padding(horizontal = MarkerPadding),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(MarkerGap)
+        ) {
+            Text(page, Modifier.clearAndSetSemantics {}, color = palette.ink, style = style.copy(fontSize = 14.sp), maxLines = 1)
+            parts.forEach { part ->
+                Box(Modifier.width(1.dp).height(16.dp).background(palette.gold))
+                Text(part, Modifier.clearAndSetSemantics {}, color = palette.ink, style = style, maxLines = 1, softWrap = false)
+            }
+        }
+    }
+}
+
+private val MarkerPadding = 14.dp
+private val MarkerGap = 8.dp
+
+/** A capsule tinted like a passage band, ruled twice in gold, inset from the touch target's top and bottom. */
+private fun DrawScope.drawPageFrame(palette: MushafPalette) {
+    val inset = 5.dp.toPx()
+    val height = size.height - inset * 2
+    val outer = 1.2.dp.toPx()
+    val gap = 3.dp.toPx()
+    drawRoundRect(palette.passage, Offset(0f, inset), Size(size.width, height), CornerRadius(height / 2))
+    drawRoundRect(
+        palette.gold, Offset(outer / 2, inset + outer / 2), Size(size.width - outer, height - outer),
+        CornerRadius((height - outer) / 2), style = Stroke(outer)
+    )
+    val innerHeight = height - gap * 2
+    drawRoundRect(
+        palette.gold, Offset(gap, inset + gap), Size(size.width - gap * 2, innerHeight),
+        CornerRadius(innerHeight / 2), style = Stroke(0.6.dp.toPx())
+    )
 }
