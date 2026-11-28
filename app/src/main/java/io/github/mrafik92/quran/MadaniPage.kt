@@ -374,20 +374,28 @@ internal fun drawInkCentered(canvas: android.graphics.Canvas, text: String, x: F
  * - The fonts paint base letters from palette 0, which is black. Palette 1 is the fonts' own dark-mode palette,
  *   so a dark copy points palette 0 at palette 1's colors, with the base letter color warmed to the dark ink.
  */
-private fun tajweedFont(assets: AssetManager, fontPath: String, dark: Boolean, cacheDir: File): File {
-    // Bump the folder version when the recoloring changes, so older cached copies are not reused.
-    val folder = File(cacheDir, "tajweed-v2/${if (dark) "dark" else "light"}")
-    val target = File(folder, fontPath.substringAfterLast('/'))
-    if (target.isFile) return target
-    File(cacheDir, "tajweed-dark").takeIf { it.exists() }?.deleteRecursively()
-    val bytes = assets.open(fontPath).use { it.readBytes() }
-    recolorTajweedFont(bytes, if (dark) DarkMushaf.ink.toArgb() else null)
-    folder.mkdirs()
-    val partial = File(folder, target.name + ".part")
-    partial.writeBytes(bytes)
-    check(partial.renameTo(target)) { "Could not cache $target" }
-    return target
-}
+private fun tajweedFont(assets: AssetManager, fontPath: String, dark: Boolean, cacheDir: File): File =
+    // The study view loads the same page for each of its ayat at once, so only one load writes a copy at a time.
+    synchronized(TajweedCacheLock) {
+        // Bump the folder version when the recoloring changes, so older cached copies are not reused.
+        val folder = File(cacheDir, "tajweed-v2/${if (dark) "dark" else "light"}")
+        val target = File(folder, fontPath.substringAfterLast('/'))
+        if (target.isFile) return target
+        File(cacheDir, "tajweed-dark").takeIf { it.exists() }?.deleteRecursively()
+        val bytes = assets.open(fontPath).use { it.readBytes() }
+        recolorTajweedFont(bytes, if (dark) DarkMushaf.ink.toArgb() else null)
+        folder.mkdirs()
+        val partial = File.createTempFile(target.name, ".part", folder)
+        try {
+            partial.writeBytes(bytes)
+            check(partial.renameTo(target)) { "Could not cache $target" }
+        } finally {
+            partial.delete()
+        }
+        target
+    }
+
+private val TajweedCacheLock = Any()
 
 /** CPAL entry the QCF V4 fonts use only for the outline boxes and ovals around small marks. */
 internal const val TajweedFrameColor = 14
