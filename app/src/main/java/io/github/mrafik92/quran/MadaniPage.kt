@@ -149,13 +149,15 @@ private data class PageGeometry(
 
 private fun layoutPage(page: MadaniPage, size: IntSize): PageGeometry {
     val width = size.width.toFloat()
-    val lineHeight = min(size.height / 15f, width / 9.1f)
+    // The text size is set by the width, so the 15 lines are spread over the height the page has, as in the
+    // printed mushaf. A very tall window stops spreading them at about twice the text size.
+    val lineHeight = min(size.height / 15f, width / 7.6f)
     val topInset = (size.height - lineHeight * page.lines.size) / 2f
-    val edge = width * 0.015f
+    val edge = width * 0.005f
     val textWidth = width - edge * 2
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = page.font
-        textSize = lineHeight * 0.86f
+        textSize = min(lineHeight, width / 9.1f) * 0.86f
     }
     fun naturalWidth(line: MadaniLine.Text) =
         line.words.sumOf { paint.measureText(it.glyphs).toDouble() }.toFloat() +
@@ -298,7 +300,7 @@ internal fun MadaniPageBody(
                 val gap = MushafPagePadding.toPx() + layout.edge
                 val offset = (MushafPagePadding.toPx() - layout.edge) / 2
                 val marginX = if (outerMarginRight) size.width + offset else -offset
-                val markSize = min(12.dp.toPx(), gap - 4.dp.toPx())
+                val markSize = min(10.dp.toPx(), gap - 1.dp.toPx())
                 layout.lines.flatMap { row -> row.words.map { row to it.word.key } }
                     .distinctBy { it.second }
                     .filter { it.second in quarterStarts }

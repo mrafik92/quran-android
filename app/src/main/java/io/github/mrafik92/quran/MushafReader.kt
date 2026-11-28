@@ -99,8 +99,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
-/** Side padding of a Madani page. The outer side also holds the hizb marks. */
-internal val MushafPagePadding = 12.dp
+/**
+ * Side padding of a Madani page: room for the selection cue on one side and the hizb marks on the outer side, and
+ * no more, since the page's text size is set by the width left for it.
+ */
+internal val MushafPagePadding = 7.dp
 private val HeaderGap = 6.dp
 
 private val PauseMarkSpace = Regex(" (?=[\u06D6-\u06DC])")
