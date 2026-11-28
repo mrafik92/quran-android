@@ -1,7 +1,6 @@
 package io.github.mrafik92.quran
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -157,7 +155,7 @@ internal fun AyahSheet(
                 FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     SheetAction(
                         PlayerIcons.Play, stringResource(R.string.action_play), stringResource(R.string.play),
-                        prominent = true, onClick = onPlay
+                        onClick = onPlay
                     )
                     SheetAction(
                         PlayerIcons.Repeat, stringResource(R.string.action_repeat), stringResource(R.string.repeat_from_here),
@@ -237,7 +235,6 @@ internal fun SheetAction(
     icon: ImageVector,
     caption: String,
     description: String,
-    prominent: Boolean = false,
     onClick: () -> Unit
 ) {
     val colors = MaterialTheme.colorScheme
@@ -248,10 +245,10 @@ internal fun SheetAction(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Box(
-            Modifier.size(48.dp).then(if (prominent) Modifier.background(colors.primary, CircleShape) else Modifier),
+            Modifier.size(48.dp),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = description, tint = if (prominent) colors.onPrimary else colors.primary)
+            Icon(icon, contentDescription = description, tint = colors.primary)
         }
         Text(
             caption,
