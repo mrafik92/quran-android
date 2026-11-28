@@ -7,6 +7,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -21,6 +23,7 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -91,6 +94,10 @@ internal fun Reader(
     var retry by remember { mutableIntStateOf(0) }
     val notes = notesFor(edition, surah, retry)
     val shared = remember(notes) { (notes as? Notes.Ready)?.values?.let(::sharedNoteRanges).orEmpty() }
+    // The ayat whose long note the reader has unfolded, for this edition.
+    val unfolded = rememberSaveable(edition, saver = listSaver({ it.toList() }, { it.toMutableStateList() })) {
+        mutableStateListOf<Int>()
+    }
     LaunchedEffect(state) {
         snapshotFlow { state.firstVisibleItemIndex }.collect { onPosition(it + 1) }
     }
@@ -157,7 +164,16 @@ internal fun Reader(
                 }
             } else if (note != null) {
                 range?.let { SharedNoteRange(edition, it) }
-                StudyNoteParagraphs(note, edition)
+                FoldableNote(note, edition, folded = ayah !in unfolded) { fold ->
+                    if (fold) {
+                        unfolded -= ayah
+                        // Folding a note read far down would leave the reader below its ayah, so bring it back.
+                        val top = state.layoutInfo.visibleItemsInfo.firstOrNull { it.key == verse.key.toString() }?.offset
+                        if (top != null && top < 0) scope.launch { state.animateScrollToItem(ayah - 1) }
+                    } else {
+                        unfolded += ayah
+                    }
+                }
             } else if (notes is Notes.Ready) {
                 MissingNote()
             }
@@ -341,15 +357,53 @@ private fun EditionCaption(edition: Edition) {
     }
 }
 
+/** Lines of a note shown under its ayah before it folds, and of its footnotes. */
+private const val FoldedNoteLines = 6
+private const val FoldedFootnoteLines = 2
+
+/**
+ * A note under an ayah in the study view. A long one shows its first lines and a control that opens the rest, so
+ * a long tafseer such as Ibn Kathir doesn't push the next ayah several screens away. Short notes show in full.
+ */
 @Composable
-private fun StudyNoteParagraphs(note: StudyNote, edition: Edition) {
+private fun FoldableNote(note: StudyNote, edition: Edition, folded: Boolean, onFold: (Boolean) -> Unit) {
+    // Learned from the folded layout, so an unfolded note keeps its control to fold again.
+    var long by remember(note) { mutableStateOf(false) }
+    StudyNoteParagraphs(note, edition, folded = folded) { if (it) long = true }
+    if (long) {
+        TextButton(onClick = { onFold(!folded) }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+            Text(stringResource(if (folded) R.string.note_show_more else R.string.note_show_less))
+            Icon(
+                if (folded) PlayerIcons.ExpandMore else PlayerIcons.ExpandLess, contentDescription = null,
+                Modifier.padding(start = 4.dp).size(18.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun StudyNoteParagraphs(
+    note: StudyNote,
+    edition: Edition,
+    folded: Boolean = false,
+    onOverflow: (Boolean) -> Unit = {}
+) {
     val layoutDirection = if (edition.isTafseer) LayoutDirection.Rtl else LayoutDirection.Ltr
     val textDirection = if (edition.isTafseer) TextDirection.Rtl else TextDirection.Ltr
     CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
-        Text(note.text, Modifier.fillMaxWidth(), style = LocalTextStyle.current.copy(textDirection = textDirection))
+        Text(
+            note.text, Modifier.fillMaxWidth(),
+            maxLines = if (folded) FoldedNoteLines else Int.MAX_VALUE,
+            overflow = TextOverflow.Ellipsis,
+            onTextLayout = { if (folded) onOverflow(it.hasVisualOverflow) },
+            style = LocalTextStyle.current.copy(textDirection = textDirection)
+        )
         if (note.footnotes.isNotBlank()) {
             Text(
                 note.footnotes, Modifier.fillMaxWidth().padding(top = 6.dp),
+                maxLines = if (folded) FoldedFootnoteLines else Int.MAX_VALUE,
+                overflow = TextOverflow.Ellipsis,
+                onTextLayout = { if (folded) onOverflow(it.hasVisualOverflow) },
                 style = MaterialTheme.typography.bodySmall.copy(textDirection = textDirection)
             )
         }
