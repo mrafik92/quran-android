@@ -7,7 +7,6 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
@@ -44,7 +43,7 @@ internal fun surahStartJuz(surahCount: Int, juzStarts: List<VerseKey>): List<Int
 
 @Composable
 internal fun QuranIndex(
-    quran: Quran, tab: Int, onTab: (Int) -> Unit, surahGrid: LazyGridState, listState: LazyListState,
+    quran: Quran, tab: Int, onTab: (Int) -> Unit, surahGrid: LazyListState, listState: LazyListState,
     bookmarks: Set<String>, savedAyah: VerseKey?, revealSurah: Int,
     onRevealed: () -> Unit, onOpen: (VerseKey) -> Unit, onToggleBookmark: (VerseKey) -> Unit
 ) {
@@ -70,7 +69,7 @@ internal fun QuranIndex(
     LaunchedEffect(tab, revealSurah, surahGrid) {
         if (tab == 0 && revealSurah != 0) {
             // Keep the row above in view too, so the revealed surah isn't pressed against the tabs.
-            surahGrid.scrollToItem((surahGridIndex(revealSurah) - 3).coerceAtLeast(0))
+            surahGrid.scrollToItem(surahGridIndex(quran, revealSurah))
             onRevealed()
         }
     }

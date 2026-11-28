@@ -27,11 +27,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -73,15 +75,36 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
+/** The surahs that start in the juz of [juz], which covers more than one juz where the first have no surah start. */
+internal data class JuzGroup(val juz: IntRange, val surahs: List<Int>)
+
 /**
- * Every surah as a small tile, about three to a row on a phone, with its number and the juz it starts in.
- * [savedAyah] marks the surah to resume, whose tile opens at the saved ayah instead of the first, and
- * [currentSurah] the surah on screen.
+ * Surahs grouped by the juz they start in, from [startJuz] (the juz of each surah, by surah number from 1). A juz
+ * in which no surah starts, such as juz 2 inside Al-Baqara, joins the label of the next group, so no group is empty.
+ */
+internal fun surahJuzGroups(startJuz: List<Int>, juzCount: Int): List<JuzGroup> {
+    val groups = mutableListOf<JuzGroup>()
+    var from = 1
+    for (juz in 1..juzCount) {
+        val surahs = startJuz.indices.filter { startJuz[it] == juz }.map { it + 1 }
+        if (surahs.isEmpty()) continue
+        groups += JuzGroup(from..juz, surahs)
+        from = juz + 1
+    }
+    // A last juz with no surah start of its own still belongs to the last group.
+    if (from <= juzCount && groups.isNotEmpty()) groups[groups.lastIndex] = groups.last().let { it.copy(juz = it.juz.first..juzCount) }
+    return groups
+}
+
+/**
+ * Every surah as a small tile, grouped by the juz it starts in. Each group has its juz once, in a narrow column at
+ * the reading side, beside rows of about three tiles on a phone. [savedAyah] marks the surah to resume, whose tile
+ * opens at the saved ayah instead of the first, and [currentSurah] the surah on screen.
  */
 @Composable
 internal fun SurahGrid(
     quran: Quran,
-    state: LazyGridState,
+    state: LazyListState,
     savedAyah: VerseKey?,
     currentSurah: Int?,
     onOpen: (VerseKey) -> Unit,
@@ -89,28 +112,70 @@ internal fun SurahGrid(
     contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
 ) {
     val startJuz = remember(quran) { surahStartJuz(quran.surahs.size, quran.juzStarts) }
-    LazyVerticalGrid(
-        GridCells.Adaptive(minSize = 100.dp),
-        modifier,
-        state = state,
-        contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        items(quran.surahs, key = { it.number }) { surah ->
-            val resume = savedAyah?.takeIf { it.surah == surah.number }
-            SurahTile(quran, surah, startJuz[surah.number - 1], resume, current = surah.number == currentSurah) {
-                onOpen(resume ?: VerseKey(surah.number, 1))
+    val groups = remember(startJuz) { surahJuzGroups(startJuz, quran.juzStarts.size) }
+    BoxWithConstraints(modifier) {
+        val tilesWidth = maxWidth - contentPadding.calculateStartPadding(LayoutDirection.Ltr) -
+            contentPadding.calculateEndPadding(LayoutDirection.Ltr) - JuzColumnWidth
+        val columns = (tilesWidth / SurahTileMinWidth).toInt().coerceAtLeast(2)
+        LazyColumn(state = state, contentPadding = contentPadding) {
+            itemsIndexed(groups, key = { _, group -> group.juz.first }) { index, group ->
+                if (index > 0) HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                Row {
+                    JuzLabel(group.juz, Modifier.width(JuzColumnWidth))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        group.surahs.chunked(columns).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                row.forEach { number ->
+                                    val surah = quran.surahs[number - 1]
+                                    val resume = savedAyah?.takeIf { it.surah == number }
+                                    SurahTile(
+                                        quran, surah, startJuz[number - 1], resume, current = number == currentSurah,
+                                        Modifier.weight(1f)
+                                    ) { onOpen(resume ?: VerseKey(number, 1)) }
+                                }
+                                // Keep a short last row's tiles the width of the others.
+                                repeat(columns - row.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 }
 
-/** Index of [surah]'s tile in [SurahGrid]. */
-internal fun surahGridIndex(surah: Int): Int = surah - 1
+private val JuzColumnWidth = 52.dp
+private val SurahTileMinWidth = 100.dp
+
+/** Index of the group that holds [surah] in [SurahGrid]'s list. */
+internal fun surahGridIndex(quran: Quran, surah: Int): Int {
+    val startJuz = surahStartJuz(quran.surahs.size, quran.juzStarts)
+    return surahJuzGroups(startJuz, quran.juzStarts.size).indexOfFirst { surah in it.surahs }.coerceAtLeast(0)
+}
+
+/** "الجزء" over the juz number, or numbers such as ٢–٣ for juz that share a group. */
+@Composable
+private fun JuzLabel(juz: IntRange, modifier: Modifier = Modifier) {
+    val spoken = juz.map { stringResource(R.string.juz_number, arabicNumber(it)) }.joinToString(ArabicSeparator)
+    Column(
+        modifier.heightIn(min = 48.dp).padding(end = 6.dp).semantics { heading(); contentDescription = spoken },
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(stringResource(R.string.juz_tab_single), color = MushafGold, fontSize = 11.sp, lineHeight = 14.sp)
+        Text(ayahRangeLabel(juz.first, juz.last), color = MushafGold, fontSize = 17.sp, lineHeight = 22.sp, maxLines = 1)
+    }
+}
 
 @Composable
-private fun SurahTile(quran: Quran, surah: Surah, juz: Int, resume: VerseKey?, current: Boolean, onClick: () -> Unit) {
+private fun SurahTile(
+    quran: Quran,
+    surah: Surah,
+    juz: Int,
+    resume: VerseKey?,
+    current: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     val colors = MaterialTheme.colorScheme
     val destination = resume ?: VerseKey(surah.number, 1)
     // The tile shows the number and name. The rest of the list's detail is read to a screen reader.
@@ -132,32 +197,23 @@ private fun SurahTile(quran: Quran, surah: Surah, juz: Int, resume: VerseKey?, c
         current -> colors.secondaryContainer
         else -> colors.surfaceContainerLow
     }
-    Column(
-        Modifier.fillMaxWidth().heightIn(min = 64.dp).clip(MaterialTheme.shapes.medium).background(fill)
+    val ink = if (resume != null) colors.onPrimaryContainer else MushafInk
+    Row(
+        modifier.heightIn(min = 48.dp).clip(MaterialTheme.shapes.medium).background(fill)
             .clickable(role = Role.Button, onClick = onClick)
             .clearAndSetSemantics {
                 contentDescription = description
                 role = Role.Button
             }
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.Center
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        // The surah's number at the reading side, and the juz it starts in, as "ج ٥", at the other.
-        val detail = if (resume != null) colors.onPrimaryContainer else MushafGold
-        Row(Modifier.fillMaxWidth()) {
-            Text(arabicNumber(surah.number), Modifier.weight(1f), color = detail, fontSize = 13.sp, lineHeight = 16.sp)
-            Text(stringResource(R.string.juz_short, arabicNumber(juz)), color = detail, fontSize = 12.sp, lineHeight = 16.sp)
-        }
         Text(
-            surah.arabic,
-            Modifier.fillMaxWidth(),
-            color = if (resume != null) colors.onPrimaryContainer else MushafInk,
-            fontSize = 18.sp,
-            lineHeight = 24.sp,
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            arabicNumber(surah.number), color = if (resume != null) colors.onPrimaryContainer else MushafGold,
+            fontSize = 12.sp, maxLines = 1
         )
+        Text(surah.arabic, color = ink, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -183,10 +239,10 @@ internal fun SurahPanelHost(
     val setOpen by rememberUpdatedState(onOpenChange)
     LaunchedEffect(open) { progress.animateTo(if (open) 1f else 0f, tween(220)) }
     BackHandler(open) { setOpen(false) }
-    val gridState = rememberLazyGridState()
+    val gridState = rememberLazyListState()
     LaunchedEffect(open, currentSurah) {
         if (open && quran != null && currentSurah != null) {
-            gridState.scrollToItem((surahGridIndex(currentSurah) - 3).coerceAtLeast(0))
+            gridState.scrollToItem(surahGridIndex(quran, currentSurah))
         }
     }
     // Start is the reading side in the app's direction, so the panel and its pull edge follow the language.
