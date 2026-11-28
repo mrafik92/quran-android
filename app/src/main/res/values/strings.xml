@@ -161,6 +161,8 @@
     <string name="edition_nafahat">النفحات المكية</string>
     <string name="edition_ibn_kathir">تفسير ابن كثير</string>
     <string name="tafseer_quran_com_attribution">%1$s، عبر Quran.com</string>
+    <string name="study_zoom_in">تكبير الخط</string>
+    <string name="study_zoom_out">تصغير الخط</string>
     <string name="note_show_more">عرض المزيد</string>
     <string name="note_show_less">عرض أقل</string>
     <string name="no_ayah_note">لا يفرد هذا الكتاب لهذه الآية تفسيرًا مستقلًا.</string>

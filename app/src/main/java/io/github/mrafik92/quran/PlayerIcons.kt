@@ -75,6 +75,19 @@ internal object PlayerIcons {
     val ExpandMore: ImageVector = material("ExpandMore", "M16.6,8.6L12,13.2 7.4,8.6 6,10l6,6 6,-6z")
 
     // Path data from the Material Symbols set (Apache 2.0): search, close and more_vert.
+    // Material zoom_in and zoom_out (Apache 2.0): the search glass with a plus or a minus.
+    val ZoomIn: ImageVector = material(
+        "ZoomIn",
+        "M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16" +
+            "c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5z" +
+            "M9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14zM12,10h-2v2H9v-2H7V9h2V7h1v2h2v1z"
+    )
+    val ZoomOut: ImageVector = material(
+        "ZoomOut",
+        "M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16" +
+            "c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5z" +
+            "M9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14zM7,9h5v1H7z"
+    )
     val Search: ImageVector = material(
         "Search",
         "M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16" +

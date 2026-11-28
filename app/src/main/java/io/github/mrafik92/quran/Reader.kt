@@ -1,6 +1,9 @@
 package io.github.mrafik92.quran
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -14,6 +17,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -125,7 +130,23 @@ internal fun Reader(
     }
     // Each ayah's action opens the kind of note that is not already under it.
     val other = if (edition.isTafseer) options.translation else options.tafseer
-    LazyColumn(state = state, contentPadding = PaddingValues(16.dp)) {
+    // Two fingers resize the text. The gesture is taken before the list sees it, so one finger still scrolls.
+    val currentOptions by rememberUpdatedState(options)
+    val setOptions by rememberUpdatedState(onOptions)
+    val pinch = Modifier.pointerInput(Unit) {
+        awaitEachGesture {
+            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            do {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.count { it.pressed } >= 2) {
+                    val change = event.calculateZoom()
+                    if (change != 1f) setOptions(currentOptions.zoomed(change))
+                    event.changes.forEach { it.consume() }
+                }
+            } while (event.changes.any { it.pressed })
+        }
+    }
+    LazyColumn(Modifier.then(pinch), state = state, contentPadding = PaddingValues(16.dp)) {
         items(verses, key = { it.key.toString() }) { verse ->
             // The ayah's number and its three actions share one line, so each ayah is its text and little else.
             val ayah = verse.key.ayah
@@ -155,6 +176,7 @@ internal fun Reader(
                     )
                 }
             }
+            ScaledText(options.textScale) { Column {
             StudyAyahCalligraphy(verse, page(verse.key), tajweed, Modifier.padding(bottom = 8.dp), fontSize = 28.sp)
             val note = (notes as? Notes.Ready)?.values?.get(ayah)
             val range = shared[ayah]
@@ -177,6 +199,7 @@ internal fun Reader(
             } else if (notes is Notes.Ready) {
                 MissingNote()
             }
+            } }
             HorizontalDivider(Modifier.padding(top = 16.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
@@ -274,7 +297,7 @@ private fun StudyNoteDialog(
                         onOptions(options.copy(translation = it))
                     }
                 }
-                StudyNoteContent(surah, key, edition)
+                StudyNoteContent(surah, key, edition, options.textScale)
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
@@ -282,7 +305,7 @@ private fun StudyNoteDialog(
 }
 
 @Composable
-internal fun StudyNoteContent(surah: Surah, key: VerseKey, edition: Edition) {
+internal fun StudyNoteContent(surah: Surah, key: VerseKey, edition: Edition, textScale: Float = 1f) {
     var retry by remember { mutableIntStateOf(0) }
     val notes = notesFor(edition, surah, retry)
     when (notes) {
@@ -294,12 +317,14 @@ internal fun StudyNoteContent(surah: Surah, key: VerseKey, edition: Edition) {
         is Notes.Ready -> {
             val range = remember(notes) { sharedNoteRanges(notes.values) }[key.ayah]
             val note = notes.values[key.ayah]
-            if (note == null) {
-                MissingNote()
-            } else {
-                range?.let { SharedNoteRange(edition, it) }
-                StudyNoteParagraphs(note, edition)
-            }
+            ScaledText(textScale) { Column {
+                if (note == null) {
+                    MissingNote()
+                } else {
+                    range?.let { SharedNoteRange(edition, it) }
+                    StudyNoteParagraphs(note, edition)
+                }
+            } }
         }
     }
     EditionCaption(edition)

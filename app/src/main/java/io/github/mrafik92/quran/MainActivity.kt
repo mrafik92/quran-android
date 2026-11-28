@@ -388,8 +388,14 @@ class MainActivity : ComponentActivity() {
                     ?: Edition.MUYASSAR,
                 translation = Edition.translations.firstOrNull { it.key == preferences.getString("translationEdition", null) }
                     ?: Edition.ROWWAD,
-                tafseerBeneath = preferences.getBoolean("studyTafseerBeneath", false)
+                tafseerBeneath = preferences.getBoolean("studyTafseerBeneath", false),
+                textScale = preferences.getFloat("studyTextScale", 1f).coerceIn(MinStudyTextScale, MaxStudyTextScale)
             ))
+        }
+        // Save the study text size once a pinch settles rather than on every frame.
+        LaunchedEffect(studyOptions.textScale) {
+            delay(400)
+            preferences.edit().putFloat("studyTextScale", studyOptions.textScale).apply()
         }
         fun updateStudyOptions(options: StudyOptions) {
             studyOptions = options
@@ -528,6 +534,7 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
                             }
+                            if (study) StudyZoomButtons(studyOptions, ::updateStudyOptions, MaterialTheme.colorScheme.onSurface)
                             SettingsButton(MaterialTheme.colorScheme.onSurface) { showSettings = true }
                         }
                     )
