@@ -7,9 +7,9 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -19,7 +19,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
@@ -36,37 +35,20 @@ import kotlinx.coroutines.launch
 private val indexLineHeight = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 private val verseOrder = compareBy(VerseKey::surah, VerseKey::ayah)
 
-/** A surah or bookmarked ayah, or the juz that start at [key]. */
+/** A bookmarked ayah, or the juz that start at [key]. */
 internal data class IndexEntry(val key: VerseKey, val juz: IntRange? = null)
 
-/**
- * Surahs in order, each juz heading placed where that juz starts. Juz that start one after another with no surah
- * between them, such as 2 and 3 inside Al-Baqara, share one heading so neither reads as an empty section.
- */
-internal fun surahIndexEntries(surahCount: Int, juzStarts: List<VerseKey>): List<IndexEntry> {
-    val headings = juzStarts.mapIndexed { index, key -> IndexEntry(key, index + 1..index + 1) }
-    val surahs = (1..surahCount).map { IndexEntry(VerseKey(it, 1)) }
-    // The sort is stable, so a juz that starts with a surah keeps its heading above that surah.
-    val entries = mutableListOf<IndexEntry>()
-    (headings + surahs).sortedWith(compareBy(verseOrder) { it.key }).forEach { entry ->
-        val previous = entries.lastOrNull()?.juz
-        if (previous != null && entry.juz != null) {
-            entries[entries.lastIndex] = entries.last().copy(juz = previous.first..entry.juz.last)
-        } else {
-            entries += entry
-        }
-    }
-    return entries
-}
+/** The juz each surah starts in, by surah number from 1, for juz that start at [juzStarts]. */
+internal fun surahStartJuz(surahCount: Int, juzStarts: List<VerseKey>): List<Int> =
+    (1..surahCount).map { surah -> juzStarts.indexOfLast { verseOrder.compare(it, VerseKey(surah, 1)) <= 0 } + 1 }
 
 @Composable
 internal fun QuranIndex(
-    quran: Quran, tab: Int, onTab: (Int) -> Unit, listState: LazyListState,
+    quran: Quran, tab: Int, onTab: (Int) -> Unit, surahGrid: LazyGridState, listState: LazyListState,
     bookmarks: Set<String>, savedAyah: VerseKey?, revealSurah: Int,
     onRevealed: () -> Unit, onOpen: (VerseKey) -> Unit, onToggleBookmark: (VerseKey) -> Unit
 ) {
     val juzEntries = remember(quran) { quran.juzStarts.mapIndexed { index, key -> IndexEntry(key, index + 1..index + 1) } }
-    val surahEntries = remember(quran) { surahIndexEntries(quran.surahs.size, quran.juzStarts) }
     val savedEntries = remember(bookmarks) {
         bookmarks.map { value ->
             val (surah, ayah) = value.split(':')
@@ -85,75 +67,45 @@ internal fun QuranIndex(
             if (result == SnackbarResult.ActionPerformed) onToggleBookmark(key)
         }
     }
-    LaunchedEffect(tab, revealSurah, listState) {
+    LaunchedEffect(tab, revealSurah, surahGrid) {
         if (tab == 0 && revealSurah != 0) {
-            val index = surahEntries.indexOfFirst { it.juz == null && it.key.surah == revealSurah }
-            if (index >= 0) listState.scrollToItem((index - 1).coerceAtLeast(0))
+            // Keep the row above in view too, so the revealed surah isn't pressed against the tabs.
+            surahGrid.scrollToItem((surahGridIndex(revealSurah) - 3).coerceAtLeast(0))
             onRevealed()
         }
     }
-    val entries = when (tab) {
-        0 -> surahEntries
-        1 -> juzEntries
-        else -> savedEntries
-    }
+    val entries = if (tab == 1) juzEntries else savedEntries
 
     // The undo prompt for a removed bookmark floats over the bottom of the list.
     Box(Modifier.fillMaxSize()) { Column(Modifier.fillMaxSize().background(MushafPaper)) {
         IndexTabs(tab, onTab)
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            LazyColumn(state = listState, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 2.dp)) {
+            if (tab == 0) {
+                SurahGrid(quran, surahGrid, savedAyah, currentSurah = null, onOpen = onOpen)
+            } else LazyColumn(state = listState, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 2.dp)) {
                 if (tab == 2 && entries.isEmpty()) item { BookmarksEmpty() }
                 items(entries, key = { (it.juz?.first ?: 0).toString() + ":" + it.key }) { entry ->
                     val key = entry.key
                     val surah = quran.surahs[key.surah - 1]
                     val juz = entry.juz
                     val juzLabel = juz?.map { stringResource(R.string.juz_number, arabicNumber(it)) }?.joinToString(ArabicSeparator)
-                    if (tab == 0 && juzLabel != null) {
-                        // A small section label over a hairline, clearly below the surah names it groups.
-                        if (entry !== entries.first()) {
-                            HorizontalDivider(Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                        }
-                        Text(
-                            juzLabel,
-                            Modifier.fillMaxWidth().padding(start = 4.dp, top = 10.dp, bottom = 2.dp).semantics { heading() },
-                            color = MushafGold,
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                    } else {
-                        val resume = savedAyah?.takeIf { tab == 0 && it.surah == key.surah }
-                        val destination = resume ?: key
-                        val page = arabicNumber(quran.pageIndex(destination) + 1)
-                        val pageLabel = stringResource(R.string.page_number, page)
-                        val ayahLabel = stringResource(R.string.ayah_number, arabicNumber(key.ayah))
-                        // The page number has its own column, so the line under the name stays to a few words.
-                        val detail = when {
-                            resume != null -> stringResource(R.string.continue_reading)
-                            tab == 0 -> arabicList(
-                                when (surah.revelation) {
-                                    "Meccan" -> stringResource(R.string.meccan)
-                                    "Medinan" -> stringResource(R.string.medinan)
-                                    else -> null
-                                },
-                                stringResource(R.string.ayah_count, arabicNumber(surah.count))
-                            )
-                            tab == 1 -> arabicList(surah.arabic, ayahLabel)
-                            else -> arabicList(ayahLabel, pageLabel)
-                        }
-                        val ayahTitle = stringResource(R.string.surah_ayah, surah.arabic, arabicNumber(key.ayah))
-                        IndexEntryRow(
-                            title = juzLabel ?: surah.arabic,
-                            detail = detail,
-                            number = juz?.first ?: if (tab == 2) null else key.surah,
-                            page = if (tab == 2) null else page to pageLabel,
-                            current = resume != null,
-                            onClick = { onOpen(destination) },
-                            // A bookmark shows the start of its ayah in place of a repeated ayah number.
-                            preview = if (tab == 2) quran.verses.getValue(key.surah)[key.ayah - 1].text else null,
-                            onRemove = if (tab == 2) ({ removeBookmark(key, ayahTitle) }) else null,
-                            removeLabel = stringResource(R.string.remove_bookmark_of, ayahTitle)
-                        )
-                    }
+                    val page = arabicNumber(quran.pageIndex(key) + 1)
+                    val pageLabel = stringResource(R.string.page_number, page)
+                    val ayahLabel = stringResource(R.string.ayah_number, arabicNumber(key.ayah))
+                    // The page number has its own column, so the line under the name stays to a few words.
+                    val detail = if (tab == 1) arabicList(surah.arabic, ayahLabel) else arabicList(ayahLabel, pageLabel)
+                    val ayahTitle = stringResource(R.string.surah_ayah, surah.arabic, arabicNumber(key.ayah))
+                    IndexEntryRow(
+                        title = juzLabel ?: surah.arabic,
+                        detail = detail,
+                        number = juz?.first,
+                        page = if (tab == 2) null else page to pageLabel,
+                        onClick = { onOpen(key) },
+                        // A bookmark shows the start of its ayah in place of a repeated ayah number.
+                        preview = if (tab == 2) quran.verses.getValue(key.surah)[key.ayah - 1].text else null,
+                        onRemove = if (tab == 2) ({ removeBookmark(key, ayahTitle) }) else null,
+                        removeLabel = stringResource(R.string.remove_bookmark_of, ayahTitle)
+                    )
                 }
             }
         }
@@ -215,12 +167,12 @@ private fun IndexTabs(tab: Int, onTab: (Int) -> Unit) {
 }
 
 /**
- * One index line: a number or bookmark mark, the name over a short [detail], and the [page] it opens (shown and
- * spoken forms) at the far edge. Rows are set apart by space alone. Only the row to resume reading from is filled.
+ * One juz or bookmark line: a number or bookmark mark, the name over a short [detail], and the [page] it opens
+ * (shown and spoken forms) at the far edge. Rows are set apart by space alone.
  */
 @Composable
 private fun IndexEntryRow(
-    title: String, detail: String, number: Int?, page: Pair<String, String>?, current: Boolean, onClick: () -> Unit,
+    title: String, detail: String, number: Int?, page: Pair<String, String>?, onClick: () -> Unit,
     preview: String? = null, onRemove: (() -> Unit)? = null, removeLabel: String = ""
 ) {
     val colors = MaterialTheme.colorScheme
@@ -231,11 +183,11 @@ private fun IndexEntryRow(
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Box(
-            Modifier.size(36.dp).then(if (current) Modifier.background(colors.primary, CircleShape) else Modifier),
+            Modifier.size(36.dp),
             contentAlignment = Alignment.Center
         ) {
             if (number != null) {
-                Text(arabicNumber(number), color = if (current) colors.onPrimary else MushafGold, fontSize = 16.sp)
+                Text(arabicNumber(number), color = MushafGold, fontSize = 16.sp)
             } else {
                 Icon(PlayerIcons.Bookmark, contentDescription = null, Modifier.size(20.dp), tint = colors.primary)
             }
@@ -250,7 +202,7 @@ private fun IndexEntryRow(
                 )
             )
             Text(
-                detail, color = if (current) colors.primary else colors.onSurfaceVariant,
+                detail, color = colors.onSurfaceVariant,
                 fontSize = 14.sp, lineHeight = 20.sp
             )
             if (preview != null) {

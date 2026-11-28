@@ -12,6 +12,7 @@
     <string name="bookmark_removed">أُزيلت علامة %1$s</string>
     <string name="undo">تراجع</string>
     <string name="juz_number">الجزء %1$s</string>
+    <string name="juz_short">ج %1$s</string>
     <string name="page_number">الصفحة %1$s</string>
     <string name="continue_reading">متابعة القراءة</string>
     <string name="ayah_number">الآية %1$s</string>
@@ -26,6 +27,8 @@
     <string name="page_range">رقم الصفحة (من %1$s إلى %2$s)</string>
     <string name="open_page_picker">الصفحة %1$s، اضغط للانتقال إلى صفحة أخرى</string>
     <string name="open_surah_list">فتح قائمة السور</string>
+    <string name="close_surah_list">إغلاق قائمة السور</string>
+    <string name="surah_number">السورة رقم %1$s</string>
     <string name="open_ayah_options">فتح خيارات الآية</string>
     <string name="show_reader_controls">إظهار أدوات القراءة</string>
     <string name="hide_reader_controls">إخفاء أدوات القراءة</string>
