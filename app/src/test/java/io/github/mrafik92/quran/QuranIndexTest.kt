@@ -10,28 +10,13 @@ class QuranIndexTest {
     )
 
     @Test
-    fun juzThatStartTogetherShareOneHeading() {
-        val entries = surahIndexEntries(5, juzStarts)
-        assertEquals(
-            listOf(
-                IndexEntry(VerseKey(1, 1), 1..1),
-                IndexEntry(VerseKey(1, 1)),
-                IndexEntry(VerseKey(2, 1)),
-                IndexEntry(VerseKey(2, 142), 2..3),
-                IndexEntry(VerseKey(3, 1)),
-                IndexEntry(VerseKey(3, 93), 4..4),
-                IndexEntry(VerseKey(4, 1)),
-                IndexEntry(VerseKey(4, 24), 5..6),
-                IndexEntry(VerseKey(5, 1))
-            ),
-            entries
-        )
+    fun eachSurahIsInTheJuzWhereItsFirstAyahIs() {
+        // Al-Baqara starts in juz 1, Al Imran inside juz 3, An-Nisa in juz 4 and Al-Ma'ida in juz 6.
+        assertEquals(listOf(1, 1, 3, 4, 6), surahStartJuz(5, juzStarts))
     }
 
     @Test
-    fun everySurahAndJuzIsListedOnce() {
-        val entries = surahIndexEntries(5, juzStarts)
-        assertEquals((1..5).toList(), entries.filter { it.juz == null }.map { it.key.surah })
-        assertEquals((1..6).toList(), entries.mapNotNull { it.juz }.flatMap { it.toList() })
+    fun aSurahThatOpensAJuzIsInThatJuz() {
+        assertEquals(listOf(1, 2), surahStartJuz(2, listOf(VerseKey(1, 1), VerseKey(2, 1))))
     }
 }

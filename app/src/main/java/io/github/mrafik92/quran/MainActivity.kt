@@ -22,6 +22,7 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -317,7 +318,7 @@ class MainActivity : ComponentActivity() {
         }
         var tab by rememberSaveable { mutableIntStateOf(0) }
         // One saved scroll position per index tab, kept while reading and across rotation.
-        val surahList = rememberLazyListState()
+        val surahGrid = rememberLazyGridState()
         val juzList = rememberLazyListState()
         val bookmarkList = rememberLazyListState()
         var showPassages by rememberSaveable { mutableStateOf(preferences.getBoolean("thematicShading", true)) }
@@ -455,15 +456,10 @@ class MainActivity : ComponentActivity() {
             bookmarkKeys = if (value in bookmarkKeys) bookmarkKeys - value else bookmarkKeys + value
             preferences.edit().putStringSet("bookmarks", bookmarkKeys).apply()
         }
-        // Tapping the surah name on a page returns to the surah list, scrolled to that surah.
+        // The surah list opens scrolled to the surah last read.
         var revealSurah by rememberSaveable { mutableIntStateOf(preferences.getInt("surah", 0)) }
-        fun openSurahIndex(number: Int) {
-            repeatSurah = 0
-            study = false
-            tab = 0
-            revealSurah = number
-            chapter = 0
-        }
+        // Tapping the surah name on a page opens the surah grid over it.
+        var surahPanel by rememberSaveable { mutableStateOf(false) }
         fun leaveReader() {
             when {
                 repeatSurah != 0 -> repeatSurah = 0
@@ -537,274 +533,291 @@ class MainActivity : ComponentActivity() {
             SettingsButton(MushafGold) { showSettings = true }
         }
 
-        Scaffold(
-            topBar = {
-                // The mushaf and ayah readers draw their own single row, so only the index and study get an app bar.
-                if (chapter == 0 || study) {
-                    TopAppBar(
-                        title = { Text(surah?.arabic ?: stringResource(R.string.app_name)) },
-                        navigationIcon = {
-                            if (study) {
-                                IconButton(onClick = { leaveReader() }) {
-                                    Icon(PlayerIcons.Back, contentDescription = stringResource(R.string.back_to_page))
+        // The surah grid slides over the reader from the reading side, from the surah name or the screen edge.
+        SurahPanelHost(
+            content,
+            open = surahPanel && surah != null,
+            onOpenChange = { surahPanel = it },
+            edgeEnabled = surah != null && !study && !searching,
+            savedAyah = content?.let(::savedReadingPosition),
+            currentSurah = surah?.number,
+            onOpen = { key ->
+                repeatSurah = 0
+                val resumeHighlight = key == content?.let(::savedReadingPosition) &&
+                    preferences.getBoolean("highlightReadingPosition", false)
+                open(key, highlight = resumeHighlight)
+                jumpToken++
+            }
+        ) {
+            Scaffold(
+                topBar = {
+                    // The mushaf and ayah readers draw their own single row, so only the index and study get an app bar.
+                    if (chapter == 0 || study) {
+                        TopAppBar(
+                            title = { Text(surah?.arabic ?: stringResource(R.string.app_name)) },
+                            navigationIcon = {
+                                if (study) {
+                                    IconButton(onClick = { leaveReader() }) {
+                                        Icon(PlayerIcons.Back, contentDescription = stringResource(R.string.back_to_page))
+                                    }
                                 }
-                            }
-                        },
-                        actions = {
-                            if (chapter == 0) {
-                                IconButton(onClick = { if (searching) closeSearch() else searching = true }) {
-                                    Icon(
-                                        if (searching) PlayerIcons.Close else PlayerIcons.Search,
-                                        contentDescription = if (searching) stringResource(R.string.close_search) else stringResource(R.string.search)
-                                    )
-                                }
-                            }
-                            if (study) StudyZoomButtons(studyOptions, ::updateStudyOptions, MaterialTheme.colorScheme.onSurface)
-                            SettingsButton(MaterialTheme.colorScheme.onSurface) { showSettings = true }
-                        }
-                    )
-                }
-            },
-            bottomBar = {
-                val title = audioTitle
-                val error = audioError
-                val showPlayer = title != null || error != null
-                val playerControls: @Composable RowScope.() -> Unit = {
-                    if (error != null) {
-                        // Dismiss stops and clears the failed queue, so no stale title or Play stays behind.
-                        AudioErrorControls(error.message, if (error.retryable) ::retryPlayback else null, ::stopPlayback)
-                    } else {
-                        PlayerTitle(
-                            title.orEmpty(), audioReciter, audioRange.takeIf { isRepeating },
-                            onReciter = { value ->
-                                changeReciter(value)
-                                if (value != audioReciter) switchReciter(value)
                             },
-                            Modifier.weight(1f).clickable(
-                                enabled = recitingAyah != null,
-                                onClickLabel = stringResource(R.string.jump_to_recitation)
-                            ) { jumpToReciter() }
+                            actions = {
+                                if (chapter == 0) {
+                                    IconButton(onClick = { if (searching) closeSearch() else searching = true }) {
+                                        Icon(
+                                            if (searching) PlayerIcons.Close else PlayerIcons.Search,
+                                            contentDescription = if (searching) stringResource(R.string.close_search) else stringResource(R.string.search)
+                                        )
+                                    }
+                                }
+                                if (study) StudyZoomButtons(studyOptions, ::updateStudyOptions, MaterialTheme.colorScheme.onSurface)
+                                SettingsButton(MaterialTheme.colorScheme.onSurface) { showSettings = true }
+                            }
                         )
-                        Box {
-                            var choosingSpeed by remember { mutableStateOf(false) }
-                            val speedDescription = stringResource(R.string.playback_speed, speedLabel(speed))
-                            TextButton(
-                                onClick = { choosingSpeed = true },
-                                modifier = Modifier.semantics { contentDescription = speedDescription }
-                            ) { SpeedText(speed) }
-                            DropdownMenu(expanded = choosingSpeed, onDismissRequest = { choosingSpeed = false }) {
-                                listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f).forEach { option ->
-                                    CheckedMenuItem(text = { SpeedText(option) }, selected = option == speed) {
-                                        changeSpeed(option)
-                                        choosingSpeed = false
+                    }
+                },
+                bottomBar = {
+                    val title = audioTitle
+                    val error = audioError
+                    val showPlayer = title != null || error != null
+                    val playerControls: @Composable RowScope.() -> Unit = {
+                        if (error != null) {
+                            // Dismiss stops and clears the failed queue, so no stale title or Play stays behind.
+                            AudioErrorControls(error.message, if (error.retryable) ::retryPlayback else null, ::stopPlayback)
+                        } else {
+                            PlayerTitle(
+                                title.orEmpty(), audioReciter, audioRange.takeIf { isRepeating },
+                                onReciter = { value ->
+                                    changeReciter(value)
+                                    if (value != audioReciter) switchReciter(value)
+                                },
+                                Modifier.weight(1f).clickable(
+                                    enabled = recitingAyah != null,
+                                    onClickLabel = stringResource(R.string.jump_to_recitation)
+                                ) { jumpToReciter() }
+                            )
+                            Box {
+                                var choosingSpeed by remember { mutableStateOf(false) }
+                                val speedDescription = stringResource(R.string.playback_speed, speedLabel(speed))
+                                TextButton(
+                                    onClick = { choosingSpeed = true },
+                                    modifier = Modifier.semantics { contentDescription = speedDescription }
+                                ) { SpeedText(speed) }
+                                DropdownMenu(expanded = choosingSpeed, onDismissRequest = { choosingSpeed = false }) {
+                                    listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f).forEach { option ->
+                                        CheckedMenuItem(text = { SpeedText(option) }, selected = option == speed) {
+                                            changeSpeed(option)
+                                            choosingSpeed = false
+                                        }
                                     }
                                 }
                             }
-                        }
-                        // Transport controls keep their left-to-right order in an RTL layout, like the skip icons
-                        // themselves: previous on the left, next on the right.
-                        val transport = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary)
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            Row {
-                                IconButton(onClick = ::previousAyah, enabled = hasPreviousAyah, colors = transport) {
-                                    Icon(PlayerIcons.SkipPrevious, contentDescription = stringResource(R.string.previous_ayah))
-                                }
-                                IconButton(
-                                    onClick = { if (isPlaying) controller?.pause() else controller?.play() },
-                                    colors = transport
-                                ) {
-                                    Icon(
-                                        if (isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
-                                        contentDescription = if (isPlaying) stringResource(R.string.pause) else stringResource(R.string.resume)
-                                    )
-                                }
-                                IconButton(
-                                    onClick = { controller?.seekToNextMediaItem() },
-                                    enabled = hasNextAyah,
-                                    colors = transport
-                                ) {
-                                    Icon(PlayerIcons.SkipNext, contentDescription = stringResource(R.string.next_ayah))
+                            // Transport controls keep their left-to-right order in an RTL layout, like the skip icons
+                            // themselves: previous on the left, next on the right.
+                            val transport = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary)
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Row {
+                                    IconButton(onClick = ::previousAyah, enabled = hasPreviousAyah, colors = transport) {
+                                        Icon(PlayerIcons.SkipPrevious, contentDescription = stringResource(R.string.previous_ayah))
+                                    }
+                                    IconButton(
+                                        onClick = { if (isPlaying) controller?.pause() else controller?.play() },
+                                        colors = transport
+                                    ) {
+                                        Icon(
+                                            if (isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
+                                            contentDescription = if (isPlaying) stringResource(R.string.pause) else stringResource(R.string.resume)
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { controller?.seekToNextMediaItem() },
+                                        enabled = hasNextAyah,
+                                        colors = transport
+                                    ) {
+                                        Icon(PlayerIcons.SkipNext, contentDescription = stringResource(R.string.next_ayah))
+                                    }
                                 }
                             }
-                        }
-                        IconButton(onClick = ::stopPlayback) {
-                            Icon(
-                                PlayerIcons.Stop,
-                                contentDescription = if (isRepeating) stringResource(R.string.stop_repeat) else stringResource(R.string.stop),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
+                            IconButton(onClick = ::stopPlayback) {
+                                Icon(
+                                    PlayerIcons.Stop,
+                                    contentDescription = if (isRepeating) stringResource(R.string.stop_repeat) else stringResource(R.string.stop),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
                         }
                     }
-                }
-                when {
-                    fixedReader -> ReaderFooter(
-                        repeatMessage, cancelRepeat, playerControls.takeIf { showPlayer },
-                        hint = stringResource(R.string.hint_word_meaning).takeIf { hasWords && !hints.wordMeaningSeen },
-                        onHintDismissed = hints::learnedWordMeaning,
-                        // The practice controls are as tall as this slot and take its place.
-                        practicing = hideWording
-                    )
-                    // Outside the mushaf reader the bar is as tall as the reader's slot rather than the default 80dp.
-                    showPlayer -> BottomAppBar(
-                        modifier = Modifier.height(
-                            playerSlotHeight() +
-                                BottomAppBarDefaults.windowInsets.asPaddingValues().calculateBottomPadding()
-                        ),
-                        contentPadding = PaddingValues(0.dp),
-                        content = playerControls
-                    )
-                }
-            }
-        ) { insets ->
-            Column(Modifier.fillMaxSize().padding(insets)) {
-                if (!fixedReader && repeatMessage != null) {
-                    RepeatPrompt(repeatMessage, cancelRepeat)
-                }
-                when {
-                    loadError -> Text(stringResource(R.string.quran_load_error), Modifier.padding(24.dp))
-                    content == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
-                    surah == null && searching -> SearchScreen(
-                        content,
-                        search,
-                        query,
-                        onQuery = { query = it },
-                        recent = recentSearches,
-                        onRemoveRecent = { text -> saveRecentSearches(recentSearches - text) },
-                        onClearRecent = { saveRecentSearches(emptyList()) },
-                        onOpen = { key ->
-                            saveRecentSearches(addRecentSearch(recentSearches, query))
-                            open(key, highlight = true)
-                            // Highlight the result even at the top of a page, and rebuild the reader so it lands
-                            // there. Large text scrolls to the highlighted ayah.
-                            jumpToken++
-                        }
-                    )
-                    surah == null -> {
-                        val savedAyah = savedReadingPosition(content)
-                        QuranIndex(
-                            content, tab, { tab = it }, listOf(surahList, juzList, bookmarkList)[tab],
-                            bookmarkKeys, savedAyah, revealSurah,
-                            onRevealed = { revealSurah = 0 },
-                            onOpen = { key ->
-                                val resumeHighlight = key == savedAyah &&
-                                    preferences.getBoolean("highlightReadingPosition", false)
-                                open(key, highlight = tab == 2 || resumeHighlight)
-                            },
-                            onToggleBookmark = ::toggleBookmark
+                    when {
+                        fixedReader -> ReaderFooter(
+                            repeatMessage, cancelRepeat, playerControls.takeIf { showPlayer },
+                            hint = stringResource(R.string.hint_word_meaning).takeIf { hasWords && !hints.wordMeaningSeen },
+                            onHintDismissed = hints::learnedWordMeaning,
+                            // The practice controls are as tall as this slot and take its place.
+                            practicing = hideWording
+                        )
+                        // Outside the mushaf reader the bar is as tall as the reader's slot rather than the default 80dp.
+                        showPlayer -> BottomAppBar(
+                            modifier = Modifier.height(
+                                playerSlotHeight() +
+                                    BottomAppBarDefaults.windowInsets.asPaddingValues().calculateBottomPadding()
+                            ),
+                            contentPadding = PaddingValues(0.dp),
+                            content = playerControls
                         )
                     }
-                    ayahMode -> {
-                        // Start on the ayah the reader was showing: the reciter's if it is on this page,
-                        // then a tapped ayah, then the first ayah of the page.
-                        val reciting = recitingAyah
-                        val selected = VerseKey(chapter, startAyah)
-                        val initial = when {
-                            reciting != null && content.pageIndex(reciting) == pageIndex -> reciting
-                            showAyahHighlight && content.pageIndex(selected) == pageIndex -> selected
-                            else -> content.pages[pageIndex].first().key
-                        }
-                        key(jumpToken) { AyahReader(
+                }
+            ) { insets ->
+                Column(Modifier.fillMaxSize().padding(insets)) {
+                    if (!fixedReader && repeatMessage != null) {
+                        RepeatPrompt(repeatMessage, cancelRepeat)
+                    }
+                    when {
+                        loadError -> Text(stringResource(R.string.quran_load_error), Modifier.padding(24.dp))
+                        content == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
+                        surah == null && searching -> SearchScreen(
                             content,
-                            initial,
-                            followAyah = recitingAyah.takeIf { readerForeground },
-                            recitingAyah = recitingAyah,
+                            search,
+                            query,
+                            onQuery = { query = it },
+                            recent = recentSearches,
+                            onRemoveRecent = { text -> saveRecentSearches(recentSearches - text) },
+                            onClearRecent = { saveRecentSearches(emptyList()) },
+                            onOpen = { key ->
+                                saveRecentSearches(addRecentSearch(recentSearches, query))
+                                open(key, highlight = true)
+                                // Highlight the result even at the top of a page, and rebuild the reader so it lands
+                                // there. Large text scrolls to the highlighted ayah.
+                                jumpToken++
+                            }
+                        )
+                        surah == null -> {
+                            val savedAyah = savedReadingPosition(content)
+                            QuranIndex(
+                                content, tab, { tab = it }, surahGrid, if (tab == 1) juzList else bookmarkList,
+                                bookmarkKeys, savedAyah, revealSurah,
+                                onRevealed = { revealSurah = 0 },
+                                onOpen = { key ->
+                                    val resumeHighlight = key == savedAyah &&
+                                        preferences.getBoolean("highlightReadingPosition", false)
+                                    open(key, highlight = tab == 2 || resumeHighlight)
+                                },
+                                onToggleBookmark = ::toggleBookmark
+                            )
+                        }
+                        ayahMode -> {
+                            // Start on the ayah the reader was showing: the reciter's if it is on this page,
+                            // then a tapped ayah, then the first ayah of the page.
+                            val reciting = recitingAyah
+                            val selected = VerseKey(chapter, startAyah)
+                            val initial = when {
+                                reciting != null && content.pageIndex(reciting) == pageIndex -> reciting
+                                showAyahHighlight && content.pageIndex(selected) == pageIndex -> selected
+                                else -> content.pages[pageIndex].first().key
+                            }
+                            key(jumpToken) { AyahReader(
+                                content,
+                                initial,
+                                followAyah = recitingAyah.takeIf { readerForeground },
+                                recitingAyah = recitingAyah,
+                                tajweed = showTajweed && content.hasTajweed,
+                                choosingRange = repeatSurah != 0,
+                                onAyahShown = { key ->
+                                    if (key != VerseKey(chapter, startAyah)) {
+                                        open(key, highlight = true)
+                                    }
+                                },
+                                onAyah = ::selectAyah,
+                                onSurahIndex = { surahPanel = true }
+                            ) {
+                                // The page reader's actions, plus the options of the ayah on screen.
+                                ReaderBar(onBack = { leaveReader() }) {
+                                    Spacer(Modifier.weight(1f))
+                                    IconButton(onClick = { selectAyah(VerseKey(chapter, startAyah)) }) {
+                                        Icon(PlayerIcons.More, stringResource(R.string.open_ayah_options), tint = MushafGold)
+                                    }
+                                    readerActions()
+                                }
+                            } }
+                        }
+                        !study -> key(jumpToken) { MushafReader(
+                            content,
+                            pageIndex,
+                            when {
+                                repeatSurah != 0 -> VerseKey(repeatSurah, repeatAyah)
+                                showAyahHighlight -> VerseKey(chapter, startAyah)
+                                else -> recitingAyah
+                            },
+                            // While reciting from memory, the page turns with the reciter like it does with audio.
+                            followAyah = (recitation.currentAyah ?: recitingAyah).takeIf { readerForeground },
+                            shadedPassages = if (showPassages) content.shadedPassages.orEmpty() else emptySet(),
                             tajweed = showTajweed && content.hasTajweed,
-                            choosingRange = repeatSurah != 0,
-                            onAyahShown = { key ->
-                                if (key != VerseKey(chapter, startAyah)) {
-                                    open(key, highlight = true)
+                            onPage = { index ->
+                                if (index != pageIndex) {
+                                    val first = content.pages[index].first().key
+                                    open(first)
                                 }
                             },
                             onAyah = ::selectAyah,
-                            onSurahIndex = ::openSurahIndex
-                        ) {
-                            // The page reader's actions, plus the options of the ayah on screen.
-                            ReaderBar(onBack = { leaveReader() }) {
-                                Spacer(Modifier.weight(1f))
-                                IconButton(onClick = { selectAyah(VerseKey(chapter, startAyah)) }) {
-                                    Icon(PlayerIcons.More, stringResource(R.string.open_ayah_options), tint = MushafGold)
-                                }
-                                readerActions()
-                            }
-                        } }
-                    }
-                    !study -> key(jumpToken) { MushafReader(
-                        content,
-                        pageIndex,
-                        when {
-                            repeatSurah != 0 -> VerseKey(repeatSurah, repeatAyah)
-                            showAyahHighlight -> VerseKey(chapter, startAyah)
-                            else -> recitingAyah
-                        },
-                        // While reciting from memory, the page turns with the reciter like it does with audio.
-                        followAyah = (recitation.currentAyah ?: recitingAyah).takeIf { readerForeground },
-                        shadedPassages = if (showPassages) content.shadedPassages.orEmpty() else emptySet(),
-                        tajweed = showTajweed && content.hasTajweed,
-                        onPage = { index ->
-                            if (index != pageIndex) {
-                                val first = content.pages[index].first().key
-                                open(first)
-                            }
-                        },
-                        onAyah = ::selectAyah,
-                        onSurahIndex = ::openSurahIndex,
-                        zoom = if (largeText) zoom else null,
-                        onZoom = { change -> zoom = (zoom * change).coerceIn(MinZoom, MaxZoom) },
-                        onWord = hints::learnedWordMeaning,
-                        onBack = { leaveReader() },
-                        recall = if (hideWording) {
-                            RecallPractice(
-                                revealedWords,
-                                tapReveals = repeatSurah == 0,
-                                marks = wordMarks,
-                                startAyah = VerseKey(chapter, startAyah),
-                                onExit = ::endPractice,
-                                onSelectStart = { key ->
-                                    chapter = key.surah
-                                    startAyah = key.ayah
-                                    showAyahHighlight = true
-                                    saveReadingPosition(key, highlight = true)
-                                    val from = recitationWords(content, WordRef(key, 1)).firstOrNull { it.ref !in revealedWords }?.ref
-                                    val micAllowed = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) ==
-                                        PackageManager.PERMISSION_GRANTED
-                                    when {
-                                        from == null -> Unit
-                                        recitation.state != RecitationState.Idle -> recitation.retarget(content, from)
-                                        recitation.available && micAllowed -> startReciting(content, from)
-                                        else -> tell(R.string.recite_start_here, arabicNumber(key.ayah))
+                            onSurahIndex = { surahPanel = true },
+                            zoom = if (largeText) zoom else null,
+                            onZoom = { change -> zoom = (zoom * change).coerceIn(MinZoom, MaxZoom) },
+                            onWord = hints::learnedWordMeaning,
+                            onBack = { leaveReader() },
+                            recall = if (hideWording) {
+                                RecallPractice(
+                                    revealedWords,
+                                    tapReveals = repeatSurah == 0,
+                                    marks = wordMarks,
+                                    startAyah = VerseKey(chapter, startAyah),
+                                    onExit = ::endPractice,
+                                    onSelectStart = { key ->
+                                        chapter = key.surah
+                                        startAyah = key.ayah
+                                        showAyahHighlight = true
+                                        saveReadingPosition(key, highlight = true)
+                                        val from = recitationWords(content, WordRef(key, 1)).firstOrNull { it.ref !in revealedWords }?.ref
+                                        val micAllowed = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) ==
+                                            PackageManager.PERMISSION_GRANTED
+                                        when {
+                                            from == null -> Unit
+                                            recitation.state != RecitationState.Idle -> recitation.retarget(content, from)
+                                            recitation.available && micAllowed -> startReciting(content, from)
+                                            else -> tell(R.string.recite_start_here, arabicNumber(key.ayah))
+                                        }
+                                    },
+                                    recitation = if (recitation.available) RecitationControls(
+                                        recitation.state,
+                                        onStart = { from -> startReciting(content, from) },
+                                        onStop = recitation::stop,
+                                        onDenied = { tell(R.string.mic_denied) },
+                                        debug = recitation.debugLog.takeIf { showRecitationDebug },
+                                        onCloseDebug = { changeRecitationDebug(false) }
+                                    ) else null,
+                                    onPrompt = { words ->
+                                        wordMarks = wordMarks + words.associateWith { WordMark.Prompted }
+                                        recitation.notePrompted(words.size)
                                     }
-                                },
-                                recitation = if (recitation.available) RecitationControls(
-                                    recitation.state,
-                                    onStart = { from -> startReciting(content, from) },
-                                    onStop = recitation::stop,
-                                    onDenied = { tell(R.string.mic_denied) },
-                                    debug = recitation.debugLog.takeIf { showRecitationDebug },
-                                    onCloseDebug = { changeRecitationDebug(false) }
-                                ) else null,
-                                onPrompt = { words ->
-                                    wordMarks = wordMarks + words.associateWith { WordMark.Prompted }
-                                    recitation.notePrompted(words.size)
-                                }
-                            ) { revealedWords = it }
-                        } else {
-                            null
-                        },
-                        actions = readerActions
-                    ) }
-                    else -> key(surah.number, startAyah) {
-                        val verses = content.verses.getValue(surah.number)
-                        Reader(
-                            surah, verses, startAyah,
-                            page = { content.pageIndex(it) + 1 },
-                            tajweed = showTajweed && content.hasTajweed,
-                            studyOptions, ::updateStudyOptions, bookmarkKeys,
-                            onPosition = { ayah ->
-                                saveReadingPosition(VerseKey(surah.number, ayah), highlight = true)
+                                ) { revealedWords = it }
+                            } else {
+                                null
                             },
-                            onBookmark = ::toggleBookmark,
-                            onPlay = { key -> play(reciter, surah, key.ayah..surah.count, repeat = false) }
-                        )
+                            actions = readerActions
+                        ) }
+                        else -> key(surah.number, startAyah) {
+                            val verses = content.verses.getValue(surah.number)
+                            Reader(
+                                surah, verses, startAyah,
+                                page = { content.pageIndex(it) + 1 },
+                                tajweed = showTajweed && content.hasTajweed,
+                                studyOptions, ::updateStudyOptions, bookmarkKeys,
+                                onPosition = { ayah ->
+                                    saveReadingPosition(VerseKey(surah.number, ayah), highlight = true)
+                                },
+                                onBookmark = ::toggleBookmark,
+                                onPlay = { key -> play(reciter, surah, key.ayah..surah.count, repeat = false) }
+                            )
+                        }
                     }
                 }
             }
