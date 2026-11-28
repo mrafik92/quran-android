@@ -58,3 +58,19 @@ internal fun normalizeArabic(text: String): String {
 
 /** Letters only, lowercase, so "Al-Baqara" is found by "baqara" or "al baqara". */
 private fun latinKey(text: String) = text.lowercase().filter { it in 'a'..'z' }
+
+/** How many recent searches are kept. */
+internal const val RecentSearchLimit = 10
+
+/**
+ * Puts [query] first in [history], newest first. A query that differs from an older one only in harakat,
+ * spacing or letter case replaces it, and the oldest searches drop off past [limit].
+ */
+internal fun addRecentSearch(history: List<String>, query: String, limit: Int = RecentSearchLimit): List<String> {
+    val text = query.trim().replace(Regex("\\s+"), " ")
+    if (text.isEmpty()) return history
+    val key = recentSearchKey(text)
+    return (listOf(text) + history.filter { recentSearchKey(it) != key }).take(limit)
+}
+
+private fun recentSearchKey(text: String) = normalizeArabic(text).lowercase()

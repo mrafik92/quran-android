@@ -98,6 +98,10 @@
     <string name="close_search">إغلاق البحث</string>
     <string name="clear_search">مسح البحث</string>
     <string name="search_hint">ابحث عن سورة أو آية</string>
+    <string name="recent_searches">عمليات البحث الأخيرة</string>
+    <string name="clear_recent_searches">مسح الكل</string>
+    <string name="search_again">البحث مرة أخرى</string>
+    <string name="remove_recent_search">إزالة «%1$s» من عمليات البحث الأخيرة</string>
     <string name="search_instructions">اكتب اسم سورة أو رقمها، أو كلمات من آية.</string>
     <string name="search_loading">جارٍ إعداد البحث…</string>
     <string name="search_no_results">لا توجد نتائج.</string>
