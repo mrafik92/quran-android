@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -24,6 +25,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
@@ -54,8 +56,42 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+
+internal const val MinStudyTextScale = 0.8f
+internal const val MaxStudyTextScale = 2.2f
+/** One press of a zoom button, a little under a sixth larger or smaller. */
+private const val StudyZoomStep = 1.15f
+
+/**
+ * Sets the text in [content] at [scale] times its size, ayat and notes alike, by scaling the font scale the text
+ * sizes are read with. Spacing and touch targets keep their size.
+ */
+@Composable
+internal fun ScaledText(scale: Float, content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * scale), content = content)
+}
+
+/** Zoom-out and zoom-in buttons for the study text. Each is disabled at its limit. */
+@Composable
+internal fun StudyZoomButtons(options: StudyOptions, onOptions: (StudyOptions) -> Unit, tint: Color = Color.Unspecified) {
+    val color = if (tint == Color.Unspecified) MaterialTheme.colorScheme.onSurfaceVariant else tint
+    IconButton(
+        onClick = { onOptions(options.zoomed(1 / StudyZoomStep)) },
+        enabled = options.textScale > MinStudyTextScale + 0.001f
+    ) {
+        Icon(PlayerIcons.ZoomOut, contentDescription = stringResource(R.string.study_zoom_out), tint = color)
+    }
+    IconButton(
+        onClick = { onOptions(options.zoomed(StudyZoomStep)) },
+        enabled = options.textScale < MaxStudyTextScale - 0.001f
+    ) {
+        Icon(PlayerIcons.ZoomIn, contentDescription = stringResource(R.string.study_zoom_in), tint = color)
+    }
+}
 
 internal enum class StudyDisplay(@StringRes val label: Int) {
     Tafseer(R.string.display_tafseer), Translation(R.string.display_translation), Both(R.string.display_both)
@@ -66,8 +102,13 @@ internal data class StudyOptions(
     val tafseer: Edition,
     val translation: Edition,
     /** Whether the study view sets the tafseer under each ayah instead of the translation. */
-    val tafseerBeneath: Boolean = false
+    val tafseerBeneath: Boolean = false,
+    /** The size of the ayat and notes in the study view, the ayah sheet and the note dialog, against the default. */
+    val textScale: Float = 1f
 ) {
+    /** [textScale] changed by [factor], kept within the zoom limits. */
+    fun zoomed(factor: Float) = copy(textScale = (textScale * factor).coerceIn(MinStudyTextScale, MaxStudyTextScale))
+
     /** The edition the study view sets under each ayah. */
     val beneath get() = if (tafseerBeneath) tafseer else translation
 
@@ -104,11 +145,14 @@ internal fun AyahSheet(
                 Modifier.fillMaxHeightBelow(statusBar).verticalScroll(rememberScrollState())
                     .padding(start = 16.dp, end = 16.dp, bottom = 24.dp)
             ) {
-                Text(
-                    stringResource(R.string.surah_ayah, surah.arabic, arabicNumber(verse.key.ayah)),
-                    Modifier.padding(horizontal = 4.dp).semantics { heading() },
-                    style = MaterialTheme.typography.titleLarge
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.surah_ayah, surah.arabic, arabicNumber(verse.key.ayah)),
+                        Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() },
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    StudyZoomButtons(options, onOptions)
+                }
                 // Actions sit above the ayah so they stay in the half-height sheet even for long ayat.
                 FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     SheetAction(
@@ -136,7 +180,9 @@ internal fun AyahSheet(
                         )
                     }
                 }
-                StudyAyahCalligraphy(verse, page, tajweed, Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+                ScaledText(options.textScale) {
+                    StudyAyahCalligraphy(verse, page, tajweed, Modifier.padding(horizontal = 4.dp, vertical = 8.dp))
+                }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp))
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     StudyDisplay.entries.forEachIndexed { index, display ->
@@ -158,7 +204,7 @@ internal fun AyahSheet(
                             stringResource(R.string.tafseer).takeIf { both }, stringResource(R.string.tafseer_edition),
                             Edition.tafseers, options.tafseer
                         ) { onOptions(options.copy(tafseer = it)) }
-                        StudyNoteContent(surah, verse.key, options.tafseer)
+                        StudyNoteContent(surah, verse.key, options.tafseer, options.textScale)
                     }
                     if (options.display != StudyDisplay.Tafseer) {
                         if (both) HorizontalDivider(Modifier.padding(top = 16.dp))
@@ -166,7 +212,7 @@ internal fun AyahSheet(
                             stringResource(R.string.translation).takeIf { both }, stringResource(R.string.translation_edition),
                             Edition.translations, options.translation
                         ) { onOptions(options.copy(translation = it)) }
-                        StudyNoteContent(surah, verse.key, options.translation)
+                        StudyNoteContent(surah, verse.key, options.translation, options.textScale)
                     }
                 }
             }
