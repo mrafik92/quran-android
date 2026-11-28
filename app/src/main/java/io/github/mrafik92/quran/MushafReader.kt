@@ -153,7 +153,7 @@ internal fun MushafReader(
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         Column(Modifier.fillMaxSize().background(MushafPaper)) {
             // One fixed row names the place in the mushaf. It follows the page as it turns.
-            PageHeader(quran, pager.currentPage, onBack, onSurahIndex, actions)
+            PageHeader(quran, pager.currentPage, onBack, onSurahIndex, { showPagePicker = true }, actions)
             val zoomBy by rememberUpdatedState(onZoom)
             // In large-text mode, two fingers resize the text. The gesture is taken before the pager and the
             // page scroll see it, so one-finger swipes and scrolling keep working.
@@ -175,9 +175,7 @@ internal fun MushafReader(
                 modifier = Modifier.weight(1f).fillMaxWidth().then(pinch),
                 verticalAlignment = Alignment.Top
             ) { index ->
-                MushafPage(quran, index, selectedAyah, shadedPassages, tajweed, zoom, recall, onAyah, onWord) {
-                    showPagePicker = true
-                }
+                MushafPage(quran, index, selectedAyah, shadedPassages, tajweed, zoom, recall, onAyah, onWord)
             }
         }
     }
@@ -247,12 +245,9 @@ private fun MushafPage(
     zoom: Float?,
     recall: RecallPractice?,
     onAyah: (VerseKey) -> Unit,
-    onWord: () -> Unit,
-    onPagePicker: () -> Unit
+    onWord: () -> Unit
 ) {
     val verses = quran.pages[index]
-    // The page's number and hizb division head the page in a small frame, and turn with it.
-    val marker = @Composable { modifier: Modifier -> PageFooter(quran, index, onPagePicker, modifier) }
     // Hidden words already cover the page with slots, so recall practice leaves the passage shading out.
     val shading = if (recall != null) emptySet() else shadedPassages
     val quarterStarts = remember(verses, quran) { verses.map { it.key }.filter { quran.quarterIndex(it) != null }.toSet() }
@@ -264,7 +259,6 @@ private fun MushafPage(
             onWord()
         }
         Column(Modifier.fillMaxSize().padding(horizontal = MushafPagePadding)) {
-            marker(Modifier)
             if (zoom != null) {
                 ZoomedMadaniPage(
                     madani, quran, selectedAyah, shading, zoom, pressedWord?.word, recall, onAyah, showWord,
@@ -276,7 +270,7 @@ private fun MushafPage(
                     // The mushaf opens right to left, so odd pages sit on the right with their outer margin on the right.
                     outerMarginRight = index % 2 == 0,
                     pressedWord?.word, recall, onAyah, showWord,
-                    // A little air under the marker, so a shaded or selected first line never touches it.
+                    // A little air under the header, so a shaded or selected first line never touches it.
                     Modifier.weight(1f).fillMaxWidth().padding(top = HeaderGap)
                 )
             }
@@ -299,7 +293,6 @@ private fun MushafPage(
         if (recalling?.tapReveals == true) recalling.revealNext(order) else selectAyah(key)
     }
     Column(Modifier.fillMaxSize()) {
-        marker(Modifier)
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)
         ) {
@@ -400,10 +393,11 @@ private fun MushafPage(
     }
 }
 
-/** The hizb divisions that start on page [index], or null. */
+/** The hizb divisions that start on page [index], or null, written out for speech or with fractions for display. */
 @Composable
-private fun pageDivision(quran: Quran, index: Int): String? =
-    quran.pages[index].mapNotNull { quran.quarterLabel(it.key) }.joinToString(ArabicSeparator).ifEmpty { null }
+private fun pageDivision(quran: Quran, index: Int, short: Boolean): String? =
+    quran.pages[index].mapNotNull { if (short) quran.quarterShortLabel(it.key) else quran.quarterLabel(it.key) }
+        .joinToString(ArabicSeparator).ifEmpty { null }
 
 /** The juz that page [index] starts in. */
 private fun pageJuz(quran: Quran, index: Int): Int {
@@ -411,16 +405,7 @@ private fun pageJuz(quran: Quran, index: Int): Int {
     return quran.juzStarts.indexOfLast { it.surah < first.surah || (it.surah == first.surah && it.ayah <= first.ayah) } + 1
 }
 
-@Composable
-private fun PageFooter(quran: Quran, index: Int, onPagePicker: () -> Unit, modifier: Modifier = Modifier) {
-    val division = pageDivision(quran, index)
-    val page = arabicNumber(index + 1)
-    val description = arabicList(
-        division, stringResource(R.string.juz_number, arabicNumber(pageJuz(quran, index))),
-        stringResource(R.string.open_page_picker, page)
-    )
-    PageMarker(index + 1, division, description, onPagePicker, modifier)
-}
+
 
 /** Tanzil's text of an ayah split into the pieces the text page draws, each pause mark kept beside its word. */
 private fun fallbackPieces(text: String) = text.replace(PauseMarkSpace, "\u202F").split(' ').filter { it.isNotEmpty() }
@@ -506,54 +491,41 @@ private fun PageHeader(
     index: Int,
     onBack: () -> Unit,
     onSurah: (Int) -> Unit,
+    onPagePicker: () -> Unit,
     actions: @Composable RowScope.() -> Unit
 ) {
     val first = quran.pages[index].first().key
     val juzLabel = stringResource(R.string.juz_number, arabicNumber(pageJuz(quran, index)))
+    val division = pageDivision(quran, index, short = true)
+    val description = arabicList(
+        pageDivision(quran, index, short = false), juzLabel,
+        stringResource(R.string.open_page_picker, arabicNumber(index + 1))
+    )
     ReaderBar(onBack) {
-        PlaceLabel(
-            Modifier.weight(1f),
-            name = {
-                Text(
-                    quran.surahs[first.surah - 1].arabic,
-                    Modifier.clip(RoundedCornerShape(12.dp))
-                        .clickable(onClickLabel = stringResource(R.string.open_surah_list), role = Role.Button) { onSurah(first.surah) }
-                        .heightIn(min = ReaderControlSize).wrapContentHeight()
-                        .padding(horizontal = 8.dp),
-                    color = MushafGold,
-                    fontSize = 18.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            },
-            // The juz shows where it fits beside the name. The page marker under the page also reads it to TalkBack.
-            divisions = listOf<@Composable () -> Unit> { Text(juzLabel, color = MushafGold, fontSize = 14.sp, maxLines = 1) }
+        Text(
+            quran.surahs[first.surah - 1].arabic,
+            Modifier.clip(RoundedCornerShape(12.dp))
+                .clickable(onClickLabel = stringResource(R.string.open_surah_list), role = Role.Button) { onSurah(first.surah) }
+                .heightIn(min = ReaderControlSize).wrapContentHeight()
+                .padding(horizontal = 8.dp),
+            color = MushafGold,
+            fontSize = 18.sp,
+            maxLines = 1
         )
+        // The page, juz and hizb division share one frame between the name and the actions. A narrow row drops the
+        // division, then the juz, and never shortens the surah name.
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            PageMarker(
+                arabicNumber(index + 1),
+                buildList {
+                    if (division != null) add(listOf(juzLabel, division))
+                    add(listOf(juzLabel))
+                    add(emptyList())
+                },
+                description, onPagePicker
+            )
+        }
         actions()
     }
 }
 
-/**
- * The place in the mushaf: [name] at the start and, at the end, the first of [divisions] that fits whole beside it.
- * The name is never shortened to make room for a division. TalkBack hears the division from the page number.
- */
-@Composable
-private fun PlaceLabel(modifier: Modifier, name: @Composable () -> Unit, divisions: List<@Composable () -> Unit>) {
-    Layout(
-        content = {
-            name()
-            divisions.forEach { division -> Box(Modifier.clearAndSetSemantics {}) { division() } }
-        },
-        modifier = modifier
-    ) { measurables, constraints ->
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val title = measurables.first().measure(loose)
-        val room = constraints.maxWidth - title.width
-        val division = measurables.drop(1).firstOrNull { it.maxIntrinsicWidth(constraints.maxHeight) <= room }?.measure(loose)
-        val height = maxOf(title.height, division?.height ?: 0, constraints.minHeight)
-        layout(constraints.maxWidth, height) {
-            title.placeRelative(0, (height - title.height) / 2)
-            division?.placeRelative(constraints.maxWidth - division.width, (height - division.height) / 2)
-        }
-    }
-}

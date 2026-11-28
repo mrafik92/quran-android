@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,6 +32,9 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -185,32 +189,54 @@ internal fun drawBasmala(
 }
 
 /**
- * The page number and the hizb division that starts on the page, in a gold double-ruled frame centered at the top
- * of the page. Tapping it opens Go to page. [description] is what TalkBack reads.
+ * The page number in a gold double-ruled frame, followed by the most detailed of [variants] that fits the width
+ * the frame is given (for example the juz and the hizb division, then the juz alone, then nothing), each part set
+ * apart by a thin rule. Tapping it opens Go to page. [description] is what TalkBack reads.
  */
 @Composable
-internal fun PageMarker(page: Int, division: String?, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun PageMarker(
+    page: String,
+    variants: List<List<String>>,
+    description: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val palette = LocalMushafPalette.current
     val goLabel = stringResource(R.string.go_to_page)
-    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    val measurer = rememberTextMeasurer()
+    val style = TextStyle(fontSize = 13.sp)
+    BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {
+        val density = LocalDensity.current
+        val available = with(density) { maxWidth.toPx() }
+        val padding = with(density) { (MarkerPadding * 2).toPx() }
+        // Each part after the page number adds a rule and a gap at each side of it.
+        val perPart = with(density) { (MarkerGap * 2 + 1.dp).toPx() }
+        fun width(text: String, size: TextStyle = style) = measurer.measure(text, size).size.width.toFloat()
+        val pageWidth = width(page, style.copy(fontSize = 14.sp))
+        val parts = variants.firstOrNull { parts ->
+            padding + pageWidth + parts.sumOf { (perPart + width(it)).toDouble() } <= available
+        } ?: emptyList()
         Row(
             Modifier.clip(CircleShape)
                 .clickable(role = Role.Button, onClickLabel = goLabel, onClick = onClick)
                 .semantics { contentDescription = description }
                 .height(40.dp)
                 .drawBehind { drawPageFrame(palette) }
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = MarkerPadding),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(MarkerGap)
         ) {
-            Text(arabicNumber(page), Modifier.clearAndSetSemantics {}, color = palette.ink, fontSize = 15.sp, maxLines = 1)
-            if (division != null) {
+            Text(page, Modifier.clearAndSetSemantics {}, color = palette.ink, style = style.copy(fontSize = 14.sp), maxLines = 1)
+            parts.forEach { part ->
                 Box(Modifier.width(1.dp).height(16.dp).background(palette.gold))
-                Text(division, Modifier.clearAndSetSemantics {}, color = palette.ink, fontSize = 13.sp, maxLines = 1)
+                Text(part, Modifier.clearAndSetSemantics {}, color = palette.ink, style = style, maxLines = 1, softWrap = false)
             }
         }
     }
 }
+
+private val MarkerPadding = 14.dp
+private val MarkerGap = 8.dp
 
 /** A capsule tinted like a passage band, ruled twice in gold, inset from the touch target's top and bottom. */
 private fun DrawScope.drawPageFrame(palette: MushafPalette) {

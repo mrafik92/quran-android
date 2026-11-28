@@ -46,6 +46,9 @@
     <string name="hizb_quarter">ربع الحزب %1$s</string>
     <string name="hizb_half">نصف الحزب %1$s</string>
     <string name="hizb_three_quarters">ثلاثة أرباع الحزب %1$s</string>
+    <string name="hizb_quarter_short">١/٤ الحزب %1$s</string>
+    <string name="hizb_half_short">١/٢ الحزب %1$s</string>
+    <string name="hizb_three_quarters_short">٣/٤ الحزب %1$s</string>
     <string name="settings">الإعدادات</string>
     <string name="dark_theme">المظهر الداكن</string>
     <string name="large_text">تكبير النص</string>
