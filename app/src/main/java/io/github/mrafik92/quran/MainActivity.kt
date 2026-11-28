@@ -22,7 +22,6 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -318,7 +317,7 @@ class MainActivity : ComponentActivity() {
         }
         var tab by rememberSaveable { mutableIntStateOf(0) }
         // One saved scroll position per index tab, kept while reading and across rotation.
-        val surahGrid = rememberLazyGridState()
+        val surahGrid = rememberLazyListState()
         val juzList = rememberLazyListState()
         val bookmarkList = rememberLazyListState()
         var showPassages by rememberSaveable { mutableStateOf(preferences.getBoolean("thematicShading", true)) }

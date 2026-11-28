@@ -12,7 +12,7 @@
     <string name="bookmark_removed">أُزيلت علامة %1$s</string>
     <string name="undo">تراجع</string>
     <string name="juz_number">الجزء %1$s</string>
-    <string name="juz_short">ج %1$s</string>
+    <string name="juz_tab_single">الجزء</string>
     <string name="page_number">الصفحة %1$s</string>
     <string name="continue_reading">متابعة القراءة</string>
     <string name="ayah_number">الآية %1$s</string>
