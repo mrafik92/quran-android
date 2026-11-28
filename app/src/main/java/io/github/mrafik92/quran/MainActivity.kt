@@ -337,6 +337,14 @@ class MainActivity : ComponentActivity() {
         val view = androidx.compose.ui.platform.LocalView.current
         var searching by rememberSaveable { mutableStateOf(false) }
         var query by rememberSaveable { mutableStateOf("") }
+        // Searches that led to an opened result, newest first, one per line in preferences.
+        var recentSearches by remember {
+            mutableStateOf(preferences.getString("recentSearches", null).orEmpty().lines().filter { it.isNotBlank() })
+        }
+        fun saveRecentSearches(values: List<String>) {
+            recentSearches = values
+            preferences.edit().putString("recentSearches", values.joinToString("\n")).apply()
+        }
         // The reader position search was opened from, restored when search is closed.
         var searchReturn by rememberSaveable { mutableStateOf<String?>(null) }
         var searchReturnHighlight by rememberSaveable { mutableStateOf(false) }
@@ -660,7 +668,11 @@ class MainActivity : ComponentActivity() {
                         search,
                         query,
                         onQuery = { query = it },
+                        recent = recentSearches,
+                        onRemoveRecent = { text -> saveRecentSearches(recentSearches - text) },
+                        onClearRecent = { saveRecentSearches(emptyList()) },
                         onOpen = { key ->
+                            saveRecentSearches(addRecentSearch(recentSearches, query))
                             open(key, highlight = true)
                             // Highlight the result even at the top of a page, and rebuild the reader so it lands
                             // there. Large text scrolls to the highlighted ayah.

@@ -1,6 +1,7 @@
 package io.github.mrafik92.quran
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +17,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -23,6 +25,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -45,7 +48,10 @@ internal fun SearchScreen(
     search: QuranSearch?,
     query: String,
     onQuery: (String) -> Unit,
-    onOpen: (VerseKey) -> Unit
+    onOpen: (VerseKey) -> Unit,
+    recent: List<String> = emptyList(),
+    onRemoveRecent: (String) -> Unit = {},
+    onClearRecent: () -> Unit = {}
 ) {
     var results by remember { mutableStateOf<QuranSearch.Results?>(null) }
     // Wait for a short pause in typing, then search off the main thread.
@@ -74,6 +80,36 @@ internal fun SearchScreen(
         )
         val found = results
         LazyColumn(Modifier.fillMaxSize()) {
+            // An empty box offers the searches that led to a result, newest first.
+            if (query.isBlank() && recent.isNotEmpty()) {
+                item(key = "recent-heading") {
+                    Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { Heading(stringResource(R.string.recent_searches)) }
+                        TextButton(onClick = onClearRecent, modifier = Modifier.padding(top = 8.dp)) {
+                            Text(stringResource(R.string.clear_recent_searches))
+                        }
+                    }
+                }
+                items(recent, key = { "recent-$it" }) { text ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.search_again)) { onQuery(text) }
+                            .padding(start = 24.dp, end = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(PlayerIcons.History, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            text, Modifier.weight(1f).padding(horizontal = 16.dp, vertical = 14.dp),
+                            fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis
+                        )
+                        IconButton(onClick = { onRemoveRecent(text) }) {
+                            Icon(
+                                PlayerIcons.Close, contentDescription = stringResource(R.string.remove_recent_search, text),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
             when {
                 search == null -> item { Note(stringResource(R.string.search_loading)) }
                 query.isBlank() -> item { Note(stringResource(R.string.search_instructions)) }
