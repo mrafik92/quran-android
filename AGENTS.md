@@ -2,7 +2,7 @@
 
 ## Work tracking
 
-- Use the private [repository](https://github.com/mrafik92/quran-android) and [GitHub Project](https://github.com/users/mrafik92/projects/2).
+- Use the [repository](https://github.com/mrafik92/quran-android) and the maintainer's [GitHub Project](https://github.com/users/mrafik92/projects/2), which is private.
 - Put new work in a repository issue with a user outcome, acceptance criteria, validation steps, and known dependencies. Add it to the Project, set priority and milestone, and attach it to the relevant epic as a sub-issue. Use parent epics to track multi-ticket outcomes. Create sub-issues with `gh issue create --parent <epic-number>` and add them to Project 2 with `gh project item-add 2 --owner mrafik92 --url <issue-url>` if they are not already present.
 - Triage in Backlog, move started work to In Progress in Board, and close through a linked pull request when the acceptance criteria pass. Use Roadmap and milestones for release planning.
 
@@ -13,11 +13,11 @@
 - Branch from main, keep changes scoped to the issue, and put `Closes #N` in the PR body when it completes the work. Review accessibility, RTL, content accuracy, and failure handling as applicable. Attach device verification notes or screenshots for reader and playback changes.
 - CI runs on pushes to main and pull requests and stores a debug APK. To distribute an internal preview, run the release workflow against main with a new version tag after CI passes and the device smoke tests are complete. If no runner is available, check the Actions job annotation and link the blocker in the release ticket. A locally verified debug APK can be attached to a private draft release for review. Use separate signing credentials for production distribution and keep them outside git.
 
-## Local APK signing and Taildrop
+## Local APK signing
 
 The direct-install release uses the `quran-release` alias in a PKCS#12 keystore. Keep the keystore and password file outside the repo, with owner-only permissions and a secure backup. Reuse the same key for updates to this package and increase `versionCode` for each distributed update. Android requires a matching signing key to update an installed app, so an existing debug install with the same package ID must be removed before installing this release. Uninstalling the debug app removes its local reading state.
 
-The Proton Pass **Personal** vault contains **Quran Android Release Signing Key** (alias and password) and **Quran Android Release Keystore Backup** (base64-encoded PKCS#12). To restore, decode the note's base64 block to `quran-release.keystore` and save the password as `quran-release.pass` in the local signing directory. Set both files to mode 600 and verify the signing certificate against the fingerprint below.
+The maintainer keeps the alias, the password and a base64-encoded copy of the PKCS#12 keystore in a password manager. To restore them, decode the base64 copy to `quran-release.keystore` and save the password as `quran-release.pass` in the local signing directory. Set both files to mode 600 and verify the signing certificate against the fingerprint below.
 
 ### First-time key setup
 
@@ -68,7 +68,7 @@ Set `JAVA_HOME` and `ANDROID_HOME` as described above. Set `version` to the app'
 
 The release certificate SHA-256 is `b12a323549cd1c1a584336b3c8ea46f04849335ea7e94fe2644e647312097f7c`. Compare this against the certificate digest printed by `apksigner verify` before sending updates.
 
-List receivers with `tailscale file cp --targets`, then send the verified APK with `tailscale file cp <signed-apk> <android-device>:`.
+Send the verified APK to the device over a private channel and install it there.
 
 ## Content and playback
 

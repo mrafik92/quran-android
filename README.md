@@ -1,23 +1,94 @@
 # Quran Android
 
-Native Android reader for the Uthmani Quran. All 114 surahs, 604 mushaf pages, juz entry points, bookmarks and reading position work offline. Search surah names and Arabic words from the index. Swipe to turn pages, tap the page number to jump, and tap an ayah for immediate tafseer and playback controls. To loop a passage, choose Repeat from here on its first ayah, then tap the last ayah in the same surah. The loop continues until you tap the stop button. With a connection, choose one of two English translations, open Arabic Al-Muyassar tafseer for an ayah, or stream a surah from a selected ayah with Mishary Alafasy or Mahmoud Khalil Al-Hussary.
+[![Android CI](https://github.com/mrafik92/quran-android/actions/workflows/android.yml/badge.svg)](https://github.com/mrafik92/quran-android/actions/workflows/android.yml)
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
 
-## Build and install
+An open-source Android app for reading the Quran. It is built with Kotlin and Jetpack Compose and has an Arabic, right-to-left interface. The Uthmani text, the 604-page mushaf, the index, search and bookmarks all work offline. Study notes and recitation stream when a connection is available.
 
-Use JDK 21 and Android SDK Platform 35 with Build Tools 35.0.0. Open the repository in Android Studio or run the wrapper with `JAVA_HOME` and `ANDROID_HOME` set.
+<p align="center">
+  <img src="docs/screenshots/index.png" width="200" alt="Surah index with juz headings and ayah counts">
+  <img src="docs/screenshots/page.png" width="200" alt="Mushaf page showing Al-Baqarah 1 to 5">
+  <img src="docs/screenshots/ayah-sheet.png" width="200" alt="Ayah sheet for Al-Baqarah 3 with play, repeat, bookmark, study and review actions">
+  <img src="docs/screenshots/study.png" width="200" alt="Study view with an English translation and footnotes under each ayah">
+</p>
+
+The screenshots show a clean checkout, which uses the bundled Amiri Quran font. See [Optional local assets](#optional-local-assets) for the Madani page calligraphy.
+
+> [!NOTE]
+> This is a personal project before version 1.0. There is no Play Store release. To try it, build it yourself or download the `quran-debug` APK from a [CI run](https://github.com/mrafik92/quran-android/actions/workflows/android.yml) (you must be signed in to GitHub).
+
+## Features
+
+**Reading**
+- All 114 surahs on 604 mushaf pages, with surah and juz indexes and page numbers that match the printed Madani mushaf.
+- Swipe to turn pages, tap the page number to jump to a page, and pick up from where you stopped with Continue reading.
+- Search surah names and Arabic words, then go straight to the matching ayah.
+- Bookmarks with ayah previews, a large-text mode, a landscape ayah view, and a dark theme.
+- Screen readers can read and select the page ayah by ayah.
+
+**Study** (needs a connection)
+- Tap an ayah to see its tafseer at once: At-Tafsir Al-Muyassar, Al-Mukhtasar, At-Tafsir Al-Yaseer or An-Nafahat Al-Makkiyyah from [QuranEnc](https://quranenc.com/), or Tafsir Ibn Kathir from [Quran.com](https://quran.com/).
+- Choose either of two English translations, from the Rowwad Translation Center or Noor International, with their footnotes.
+- A study view shows your chosen tafseer or translation under each ayah of the surah. When consecutive ayat share one note, it appears once.
+- Long-press a word to see its meaning from the [Quranpedia](https://quranpedia.net/) glossaries. If the glossaries have no entry for that word, the app offers the ayah's tafseer instead.
+
+**Listening and memorization**
+- Stream recitation from any ayah by Mishary Alafasy or Mahmoud Khalil Al-Hussary, with lock-screen controls.
+- Repeat a passage: choose Repeat from here on its first ayah, then tap its last ayah.
+- Hide the page and reveal it word by word to test your recall.
+- Recite from memory into the microphone, and hidden words appear as you say them. Recognition runs fully on the device with [whisper.cpp](https://github.com/ggml-org/whisper.cpp). It needs the optional local models below.
+
+## Build
+
+You need JDK 21, Android SDK Platform 35, Build Tools 35.0.0, NDK 28.2.13676358 and CMake 3.31.6. Set `JAVA_HOME` and `ANDROID_HOME`, or open the project in Android Studio.
 
 ```sh
-python3 scripts/check_quran.py
+git clone --recurse-submodules https://github.com/mrafik92/quran-android.git
+cd quran-android
+python3 scripts/check_quran.py      # verify the bundled Quran text against its pinned checksum
 ./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
-./gradlew :app:installDebug
+./gradlew :app:installDebug         # install on a connected device or emulator
 ```
 
-The debug APK is available as the `quran-debug` artifact of a successful [Android CI run](https://github.com/mrafik92/quran-android/actions). The [GitHub Project](https://github.com/users/mrafik92/projects/2) tracks epics, issue priorities, release milestones, and the planned memorization features. See [AGENTS.md](AGENTS.md) for contribution, testing, content, and release workflows.
+If you cloned without `--recurse-submodules`, run `git submodule update --init` before building.
 
-## Content sources
+## Optional local assets
 
-- [Tanzil](https://tanzil.net/docs/Text_License) supplies the Uthmani text v1.1 and Quran navigation metadata. The bundled text retains Tanzil’s original copyright notice and is checked against its pinned digest.
-- The local layout preview uses [KFGQPC 1421H page layouts and QPC V2 calligraphy](https://qul.tarteel.ai/resources/mushaf-layout/10). See [AGENTS.md](AGENTS.md) for the local asset workflow.
-- [Amiri Quran](https://aliftype.com/amiri/english.html) provides the page typeface under the SIL Open Font License. The app bundles its license.
-- [QuranEnc](https://quranenc.com/en/home/api/) supplies English translations from the Rowwad Translation Center and Noor International Center and the Arabic At-Tafsir Al-Muyassar. Study requests use the QuranEnc API. Edition credits and links appear in the app.
-- [EveryAyah](https://everyayah.com/) serves both reciters over HTTPS. The app streams files on demand. The distribution review is tracked in GitHub Issues.
+Some assets can't be redistributed yet, or their terms are still being checked. They are kept out of git. Without them, the app still builds and runs, and the features that need them are hidden.
+
+| Feature | What it needs | Directory |
+| --- | --- | --- |
+| Madani page calligraphy | KFGQPC 1421H page layout and QPC V2 page fonts from [QUL](https://qul.tarteel.ai/resources/mushaf-layout/10) | `app/src/main/assets/madani-local/` |
+| Tajweed colors | QCF V4 COLRv1 page fonts from Quran Foundation | `app/src/main/assets/madani-local/tajweed/` |
+| Thematic passage shading | [Qur’an QA 2023](https://gitlab.com/bigirqu/quran-qa-2023) Task A passage collection | `app/src/main/assets/thematic-local/` |
+| Recitation from memory | [tarteel-ai/whisper-base-ar-quran](https://huggingface.co/tarteel-ai/whisper-base-ar-quran) converted to GGML, plus [Silero VAD](https://huggingface.co/ggml-org/whisper-vad) | `app/src/main/assets/recitation-local/` |
+
+[AGENTS.md](AGENTS.md) explains how to fetch, convert and validate each one.
+
+## Project layout
+
+```
+app/src/main/java/…/quran/   Compose UI, reader, study, playback and recitation
+app/src/main/cpp/            JNI bridge to whisper.cpp and the guided recognizer
+app/src/main/assets/         Tanzil text, Quran metadata, Amiri font license
+app/src/test/                Unit tests, including recorded recognizer replays
+scripts/                     Content checks and the recitation evaluation harness
+third_party/whisper.cpp      Pinned submodule (v1.9.5)
+```
+
+## Contributing
+
+Bug reports, content corrections and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. If you report a content error, include the surah and ayah, the edition or reciter, and the upstream source if you can.
+
+## Content sources and licenses
+
+The app's source code is licensed under the [GNU General Public License v3.0](LICENSE). The bundled and streamed content stays under its own terms:
+
+- **Quran text**: [Tanzil](https://tanzil.net/) Uthmani text v1.1, © 2007–2026 Tanzil Project, licensed under Creative Commons Attribution 3.0 with the conditions in its notice ([Tanzil text license](https://tanzil.net/docs/Text_License)). The file is kept unchanged with its original notice and is checked against a pinned SHA-256.
+- **Typeface**: [Amiri Quran](https://aliftype.com/amiri/), © 2010–2022 The Amiri Quran Project Authors, under the SIL Open Font License 1.1 ([license](app/src/main/assets/amiri-quran-OFL.txt)).
+- **Translations and tafseer**: [QuranEnc](https://quranenc.com/) (Rowwad Translation Center, Noor International Center, and the Arabic tafseer editions) and [Quran.com](https://quran.com/) (Tafsir Ibn Kathir). The app fetches these when needed and credits each edition in the app.
+- **Word meanings**: [Quranpedia](https://quranpedia.net/) glossaries, with each book credited.
+- **Recitation audio**: streamed from [EveryAyah](https://everyayah.com/).
+- **Speech recognition**: [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT), included as a submodule.
+
+The app's Sources dialog lists every provider with a link. If you redistribute a build, check each provider's terms first, especially for the optional local assets above.
