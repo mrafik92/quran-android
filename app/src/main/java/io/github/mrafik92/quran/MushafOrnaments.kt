@@ -5,13 +5,39 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.res.ResourcesCompat
 import kotlin.math.min
 import androidx.compose.foundation.Canvas as ComposeCanvas
@@ -156,4 +182,50 @@ internal fun drawBasmala(
     val fit = min(lineHeight * 1.15f / bounds.height(), maxWidth / bounds.width())
     if (fit < 1f) paint.textSize *= fit
     drawInkCentered(canvas, text, x, centerY, paint)
+}
+
+/**
+ * The page number and the hizb division that starts on the page, in a gold double-ruled frame centered at the top
+ * of the page. Tapping it opens Go to page. [description] is what TalkBack reads.
+ */
+@Composable
+internal fun PageMarker(page: Int, division: String?, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val palette = LocalMushafPalette.current
+    val goLabel = stringResource(R.string.go_to_page)
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Row(
+            Modifier.clip(CircleShape)
+                .clickable(role = Role.Button, onClickLabel = goLabel, onClick = onClick)
+                .semantics { contentDescription = description }
+                .height(40.dp)
+                .drawBehind { drawPageFrame(palette) }
+                .padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(arabicNumber(page), Modifier.clearAndSetSemantics {}, color = palette.ink, fontSize = 15.sp, maxLines = 1)
+            if (division != null) {
+                Box(Modifier.width(1.dp).height(16.dp).background(palette.gold))
+                Text(division, Modifier.clearAndSetSemantics {}, color = palette.ink, fontSize = 13.sp, maxLines = 1)
+            }
+        }
+    }
+}
+
+/** A capsule tinted like a passage band, ruled twice in gold, inset from the touch target's top and bottom. */
+private fun DrawScope.drawPageFrame(palette: MushafPalette) {
+    val inset = 5.dp.toPx()
+    val height = size.height - inset * 2
+    val outer = 1.2.dp.toPx()
+    val gap = 3.dp.toPx()
+    drawRoundRect(palette.passage, Offset(0f, inset), Size(size.width, height), CornerRadius(height / 2))
+    drawRoundRect(
+        palette.gold, Offset(outer / 2, inset + outer / 2), Size(size.width - outer, height - outer),
+        CornerRadius((height - outer) / 2), style = Stroke(outer)
+    )
+    val innerHeight = height - gap * 2
+    drawRoundRect(
+        palette.gold, Offset(gap, inset + gap), Size(size.width - gap * 2, innerHeight),
+        CornerRadius(innerHeight / 2), style = Stroke(0.6.dp.toPx())
+    )
 }
