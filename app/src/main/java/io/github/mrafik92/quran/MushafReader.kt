@@ -100,8 +100,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 
 /**
- * Side padding of a Madani page: room for the selection cue on one side and the hizb marks on the outer side, and
- * no more, since the page's text size is set by the width left for it.
+ * Side padding of a Madani page: room for the recall practice cue on one side and the hizb marks on the outer side,
+ * and no more, since the page's text size is set by the width left for it. It stays the same outside practice, so
+ * the text doesn't resize or move when practice starts or stops.
  */
 internal val MushafPagePadding = 7.dp
 private val HeaderGap = 6.dp

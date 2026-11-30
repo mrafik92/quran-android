@@ -281,7 +281,7 @@ internal fun MadaniPageBody(
                     )
                 }
         ) {
-            // Keep the selection cue in the margin opposite the hizb markers.
+            // Keep the practice cue in the margin opposite the hizb markers.
             drawMushafHighlights(
                 bands, highlight.value, shadedPassages, palette, cueOnRight = !outerMarginRight, fill = recall == null
             )

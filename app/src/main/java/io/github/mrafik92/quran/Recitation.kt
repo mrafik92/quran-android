@@ -17,8 +17,6 @@ enum class Reciter(@StringRes val label: Int, @StringRes val shortLabel: Int, in
     HUSARY(R.string.reciter_husary, R.string.reciter_husary_short, "Husary_128kbps"),
     ABDUL_BASIT(R.string.reciter_abdul_basit, R.string.reciter_abdul_basit_short, "Abdul_Basit_Murattal_192kbps"),
     MINSHAWI(R.string.reciter_minshawi, R.string.reciter_minshawi_short, "Minshawy_Murattal_128kbps"),
-    SUDAIS(R.string.reciter_sudais, R.string.reciter_sudais_short, "Abdurrahmaan_As-Sudais_192kbps"),
-    SHURAYM(R.string.reciter_shuraym, R.string.reciter_shuraym_short, "Saood_ash-Shuraym_128kbps"),
     MUAIQLY(R.string.reciter_muaiqly, R.string.reciter_muaiqly_short, "MaherAlMuaiqly128kbps"),
     DOSARI(R.string.reciter_dosari, R.string.reciter_dosari_short, "Yasser_Ad-Dussary_128kbps"),
     AJAMY(R.string.reciter_ajamy, R.string.reciter_ajamy_short, "Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net"),
