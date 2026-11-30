@@ -49,10 +49,8 @@ internal fun SourcesDialog(onDismiss: () -> Unit) {
                 }
                 SourceGroup(R.string.source_group_fonts) {
                     SourceLink(stringResource(R.string.source_madani), "https://qul.tarteel.ai/resources/mushaf-layout/10")
-                    SourceLink(
-                        stringResource(R.string.source_tajweed),
-                        "https://api-docs.quran.foundation/docs/tutorials/fonts/font-rendering/"
-                    )
+                    SourceLink(stringResource(R.string.source_madani_font), QuranFoundationFonts)
+                    SourceLink(stringResource(R.string.source_tajweed), QuranFoundationFonts)
                     SourceLink(stringResource(R.string.source_amiri), "https://aliftype.com/amiri/english.html")
                 }
                 SourceGroup(R.string.source_group_audio) {
@@ -63,6 +61,9 @@ internal fun SourcesDialog(onDismiss: () -> Unit) {
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
     )
 }
+
+/** Quran Foundation documents the page fonts here. Its terms ask for a credit where its fonts are bundled. */
+private const val QuranFoundationFonts = "https://api-docs.quran.foundation/docs/tutorials/fonts/font-rendering/"
 
 @Composable
 private fun SourceGroup(@StringRes heading: Int, first: Boolean = false, content: @Composable () -> Unit) {

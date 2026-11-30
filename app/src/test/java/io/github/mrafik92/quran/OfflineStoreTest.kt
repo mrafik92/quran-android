@@ -66,6 +66,41 @@ class OfflineStoreTest {
     }
 
     @Test
+    fun aSavedCopyPastItsLimitIsReadAgainAndReplacedWhereItWas() {
+        val week = 7 * 24 * 60 * 60 * 1000L
+        val later = System.currentTimeMillis() + 2 * week
+        store.readNotes("ar-tafsir-ibn-kathir", 86) { mapOf(1 to StudyNote("cached", "")) }
+        store.saveDownloadedNotes("ar-tafsir-ibn-kathir", 87, mapOf(1 to StudyNote("downloaded", "")))
+
+        // Within the week nothing is fetched.
+        assertEquals("cached", store.readNotes("ar-tafsir-ibn-kathir", 86, week) { error("offline") }.getValue(1).text)
+        // After it, both the cached surah and the downloaded one are replaced.
+        val fresh = mapOf(1 to StudyNote("fresh", ""))
+        assertEquals(fresh, store.readNotes("ar-tafsir-ibn-kathir", 86, week, later) { fresh })
+        assertEquals(fresh, store.readNotes("ar-tafsir-ibn-kathir", 87, week, later) { fresh })
+        assertEquals(fresh, store.readNotes("ar-tafsir-ibn-kathir", 86, week) { error("offline") })
+        // The download is still a download.
+        assertEquals(fresh, store.downloadedNotes("ar-tafsir-ibn-kathir", 87).inputStream().use(::readNotes))
+        assertEquals(1, store.textUsage("ar-tafsir-ibn-kathir", 114).files)
+    }
+
+    @Test
+    fun aSavedCopyPastItsLimitStillShowsWhenItCannotBeReadAgain() {
+        val week = 7 * 24 * 60 * 60 * 1000L
+        val later = System.currentTimeMillis() + 2 * week
+        store.saveDownloadedNotes("ar-tafsir-ibn-kathir", 1, mapOf(1 to StudyNote("downloaded", "")))
+        val shown = store.readNotes("ar-tafsir-ibn-kathir", 1, week, later) { throw java.io.IOException("offline") }
+        assertEquals("downloaded", shown.getValue(1).text)
+    }
+
+    @Test
+    fun aCopyWithNoLimitIsNeverReadAgain() {
+        val later = System.currentTimeMillis() + 365L * 24 * 60 * 60 * 1000
+        store.readNotes("arabic_moyassar", 1) { mapOf(1 to StudyNote("cached", "")) }
+        assertEquals("cached", store.readNotes("arabic_moyassar", 1, null, later) { error("offline") }.getValue(1).text)
+    }
+
+    @Test
     fun aDownloadIsPreferredToTheCache() {
         store.readNotes("arabic_moyassar", 1) { mapOf(1 to StudyNote("cached", "")) }
         store.saveDownloadedNotes("arabic_moyassar", 1, mapOf(1 to StudyNote("downloaded", "")))

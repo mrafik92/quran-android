@@ -58,7 +58,7 @@ Some assets can't be redistributed yet, or their terms are still being checked. 
 
 | Feature | What it needs | Directory |
 | --- | --- | --- |
-| Madani page calligraphy | KFGQPC 1421H page layout and QPC V2 page fonts from [QUL](https://qul.tarteel.ai/resources/mushaf-layout/10) | `app/src/main/assets/madani-local/` |
+| Madani page calligraphy | KFGQPC 1421H page layout from [QUL](https://qul.tarteel.ai/resources/mushaf-layout/10) and QCF V2 page fonts from [Quran Foundation](https://api-docs.quran.foundation/docs/tutorials/fonts/font-rendering/) | `app/src/main/assets/madani-local/` |
 | Tajweed colors | QCF V4 COLRv1 page fonts from Quran Foundation | `app/src/main/assets/madani-local/tajweed/` |
 | Thematic passage shading | [Qur’an QA 2023](https://gitlab.com/bigirqu/quran-qa-2023) Task A passage collection | `app/src/main/assets/thematic-local/` |
 | Recitation from memory | [tarteel-ai/whisper-base-ar-quran](https://huggingface.co/tarteel-ai/whisper-base-ar-quran) converted to GGML, plus [Silero VAD](https://huggingface.co/ggml-org/whisper-vad) | `app/src/main/assets/recitation-local/` |

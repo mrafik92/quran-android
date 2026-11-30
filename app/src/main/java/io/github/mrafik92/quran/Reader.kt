@@ -60,7 +60,7 @@ private object NotesCache {
     fun read(store: OfflineStore, edition: Edition, surah: Surah): Map<Int, StudyNote> {
         val key = edition to surah.number
         synchronized(values) { values[key] }?.let { return it }
-        return store.readNotes(edition.key, surah.number) { edition.read(surah) }
+        return store.readNotes(edition.key, surah.number, edition.provider.refreshAfter) { edition.read(surah) }
             .also { synchronized(values) { values[key] = it } }
     }
 }
