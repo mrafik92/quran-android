@@ -223,6 +223,7 @@
     <string name="tajweed_qalqalah">القلقلة</string>
     <string name="tajweed_qalqalah_hint">نبرة خفيفة للحرف الساكن.</string>
     <string name="content_sources">مصادر المحتوى</string>
+    <string name="privacy_policy">سياسة الخصوصية</string>
     <string name="source_group_text">نص القرآن</string>
     <string name="source_group_translations">الترجمات</string>
     <string name="source_group_tafseer">التفاسير</string>

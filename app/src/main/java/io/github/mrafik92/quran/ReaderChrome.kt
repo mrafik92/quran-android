@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -106,9 +107,14 @@ internal fun SettingsSheet(
             }
             LinkRow(stringResource(R.string.downloads), onDownloads)
             LinkRow(stringResource(R.string.content_sources), onSources)
+            val uri = LocalUriHandler.current
+            LinkRow(stringResource(R.string.privacy_policy)) { uri.openUri(PrivacyPolicyUrl) }
         }
     }
 }
+
+/** The published privacy policy, in Arabic and English. Its source is docs/privacy.md. */
+private const val PrivacyPolicyUrl = "https://mrafik92.github.io/quran-android/privacy.html"
 
 @Composable
 private fun SettingsRow(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {

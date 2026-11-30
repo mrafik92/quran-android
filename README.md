@@ -76,6 +76,10 @@ scripts/                     Content checks and the recitation evaluation harnes
 third_party/whisper.cpp      Pinned submodule (v1.9.5)
 ```
 
+## Privacy
+
+The app has no accounts, ads or analytics, and recitation audio never leaves the device. See the [privacy policy](docs/privacy.md) and the [terms of use](docs/terms.md), published at <https://mrafik92.github.io/quran-android/>.
+
 ## Contributing
 
 Bug reports, content corrections and pull requests are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) first. If you report a content error, include the surah and ayah, the edition or reciter, and the upstream source if you can.
