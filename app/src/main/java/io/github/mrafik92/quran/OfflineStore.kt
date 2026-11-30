@@ -33,7 +33,7 @@ internal data class EditionRecord(
  * Downloads screen and is removed only by deleting that item. `cache/` holds notes opened and ayat played online;
  * clearing the cache, or the played-audio cache's size limit, only ever removes files there.
  *
- * Audio files keep EveryAyah's `SSSAAA.mp3` names under the reciter's directory, so they stay keyed by surah and
+ * Audio files keep the hosts' `SSSAAA.mp3` names under the reciter's directory, so they stay keyed by surah and
  * ayah. Each surah's notes are one file per edition, written by [writeNotes].
  */
 internal class OfflineStore(val root: File) {
@@ -127,9 +127,12 @@ internal class OfflineStore(val root: File) {
     /** Where a download in progress keeps its bytes, so an interrupted one continues rather than starting over. */
     fun partialFile(file: File) = File(file.parentFile, file.name + ".part")
 
-    /** The downloaded file for an EveryAyah address, when the whole file is on the device. */
+    /**
+     * The downloaded file for an ayah's address on either audio host, when the whole file is on the device. Both
+     * hosts carry the same files under the same directory names, so a download made from one serves the other.
+     */
     fun downloadedAudio(url: String): File? {
-        val match = EveryAyahUrl.matchEntire(url) ?: return null
+        val match = AyahAudioUrl.matchEntire(url) ?: return null
         val (directory, surah, ayah) = match.destructured
         if (directory == "." || directory == "..") return null
         return audioFile(directory, surah.toInt(), ayah.toInt()).takeIf { it.isFile }
@@ -153,7 +156,9 @@ internal class OfflineStore(val root: File) {
     }
 
     companion object {
-        private val EveryAyahUrl = Regex("""https://everyayah\.com/data/([^/]+)/(\d{3})(\d{3})\.mp3""")
+        private val AyahAudioUrl = Regex(
+            """https://(?:everyayah\.com/data|mirrors\.quranicaudio\.com/everyayah)/([^/]+)/(\d{3})(\d{3})\.mp3"""
+        )
         private val AudioName = Regex("""\d{6}\.mp3""")
         private val NotesFile = Regex("""\d+\.notes""")
 

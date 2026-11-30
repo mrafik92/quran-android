@@ -31,6 +31,6 @@ PRIVACY
 No accounts, no ads and no tracking. Your data stays on your device.
 
 SOURCES
-Quran text from the Tanzil Project. Mushaf font and tajweed colors by the King Fahd Complex for the Printing of the Holy Quran, through Quran Foundation. Tafseers and translations from QuranEnc and Quran.com. Word meanings from Quranpedia. Recitations from EveryAyah. The app's Content sources screen has the details and links.
+Quran text from the Tanzil Project. Mushaf font and tajweed colors by the King Fahd Complex for the Printing of the Holy Quran, through Quran Foundation. Tafseers and translations from QuranEnc and Quran.com. Word meanings from Quranpedia. Recitations from Quran Foundation and EveryAyah. The app's Content sources screen has the details and links.
 
 Recitation recognition is a review aid that can be wrong. It does not replace reciting to a qualified teacher.

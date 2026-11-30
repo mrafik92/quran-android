@@ -54,7 +54,14 @@ internal fun SourcesDialog(onDismiss: () -> Unit) {
                     SourceLink(stringResource(R.string.source_amiri), "https://aliftype.com/amiri/english.html")
                 }
                 SourceGroup(R.string.source_group_audio) {
-                    SourceLink(stringResource(R.string.source_recitations), "https://everyayah.com/")
+                    // Each host is credited with the reciters it serves.
+                    AudioHost.entries.forEach { host ->
+                        val reciters = Reciter.entries.filter { it.host == host }.map { stringResource(it.shortLabel) }
+                        if (reciters.isNotEmpty()) SourceLink(
+                            stringResource(R.string.source_recitations, reciters.joinToString("، "), stringResource(host.label)),
+                            host.site
+                        )
+                    }
                 }
             }
         },

@@ -158,9 +158,10 @@ class OfflineStoreTest {
     }
 
     @Test
-    fun audioIsFoundByItsEveryAyahAddressOnlyOnceComplete() {
+    fun audioIsFoundByItsAddressOnEitherHostOnlyOnceComplete() {
         val url = Reciter.ALAFASY.url(VerseKey(114, 6))
-        assertEquals("https://everyayah.com/data/Alafasy_128kbps/114006.mp3", url)
+        assertEquals("https://mirrors.quranicaudio.com/everyayah/Alafasy_128kbps/114006.mp3", url)
+        assertEquals("https://everyayah.com/data/Nasser_Alqatami_128kbps/001001.mp3", Reciter.QATAMI.url(VerseKey(1, 1)))
         assertNull(store.downloadedAudio(url))
         val file = store.audioFile(Reciter.ALAFASY.directory, 114, 6)
         file.parentFile!!.mkdirs()
@@ -168,7 +169,10 @@ class OfflineStoreTest {
         assertNull(store.downloadedAudio(url))
         store.partialFile(file).renameTo(file)
         assertEquals(file, store.downloadedAudio(url))
+        // A file downloaded from EveryAyah before the reciter moved hosts is the same file.
+        assertEquals(file, store.downloadedAudio("https://everyayah.com/data/Alafasy_128kbps/114006.mp3"))
         assertNull(store.downloadedAudio("https://everyayah.com/data/../114006.mp3"))
+        assertNull(store.downloadedAudio("https://mirrors.quranicaudio.com/everyayah/../114006.mp3"))
         assertNull(store.downloadedAudio("https://example.com/data/Alafasy_128kbps/114006.mp3"))
     }
 

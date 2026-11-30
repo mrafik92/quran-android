@@ -12,18 +12,35 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
-enum class Reciter(@StringRes val label: Int, @StringRes val shortLabel: Int, internal val directory: String) {
+/**
+ * Where a reciter's ayah files are fetched from. Both hosts lay them out as `directory/SSSAAA.mp3`.
+ *
+ * Quran Foundation's mirror carries the same files as EveryAyah for the reciters it has, and its developer terms
+ * cover streaming them and keeping them for offline listening. EveryAyah publishes no terms, so a reciter stays
+ * there only while Quran Foundation lacks the recording.
+ */
+enum class AudioHost(@StringRes val label: Int, val site: String, internal val base: String) {
+    QuranFoundation(R.string.audio_host_quran_foundation, "https://quranicaudio.com/", "https://mirrors.quranicaudio.com/everyayah"),
+    EveryAyah(R.string.audio_host_everyayah, "https://everyayah.com/", "https://everyayah.com/data")
+}
+
+enum class Reciter(
+    @StringRes val label: Int,
+    @StringRes val shortLabel: Int,
+    internal val directory: String,
+    val host: AudioHost = AudioHost.QuranFoundation
+) {
     ALAFASY(R.string.reciter_alafasy, R.string.reciter_alafasy_short, "Alafasy_128kbps"),
     HUSARY(R.string.reciter_husary, R.string.reciter_husary_short, "Husary_128kbps"),
     ABDUL_BASIT(R.string.reciter_abdul_basit, R.string.reciter_abdul_basit_short, "Abdul_Basit_Murattal_192kbps"),
     MINSHAWI(R.string.reciter_minshawi, R.string.reciter_minshawi_short, "Minshawy_Murattal_128kbps"),
-    MUAIQLY(R.string.reciter_muaiqly, R.string.reciter_muaiqly_short, "MaherAlMuaiqly128kbps"),
+    MUAIQLY(R.string.reciter_muaiqly, R.string.reciter_muaiqly_short, "MaherAlMuaiqly128kbps", AudioHost.EveryAyah),
     DOSARI(R.string.reciter_dosari, R.string.reciter_dosari_short, "Yasser_Ad-Dussary_128kbps"),
-    AJAMY(R.string.reciter_ajamy, R.string.reciter_ajamy_short, "Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net"),
-    QATAMI(R.string.reciter_qatami, R.string.reciter_qatami_short, "Nasser_Alqatami_128kbps");
+    AJAMY(R.string.reciter_ajamy, R.string.reciter_ajamy_short, "Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net", AudioHost.EveryAyah),
+    QATAMI(R.string.reciter_qatami, R.string.reciter_qatami_short, "Nasser_Alqatami_128kbps", AudioHost.EveryAyah);
 
-    /** EveryAyah's file for the ayah. A downloaded copy is found by this address, so it stays keyed by surah and ayah. */
-    fun url(key: VerseKey) = "https://everyayah.com/data/$directory/${OfflineStore.audioName(key.surah, key.ayah)}"
+    /** The host's file for the ayah. A downloaded copy is found by this address, so it stays keyed by surah and ayah. */
+    fun url(key: VerseKey) = "${host.base}/$directory/${OfflineStore.audioName(key.surah, key.ayah)}"
 
     fun item(context: Context, surah: Surah, key: VerseKey): MediaItem {
         return MediaItem.Builder()

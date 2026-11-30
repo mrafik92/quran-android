@@ -1,4 +1,4 @@
-"""Check that EveryAyah serves the first and last ayah of every surah for each reciter in Recitation.kt."""
+"""Check that each reciter in Recitation.kt has the first and last ayah of every surah on the host it uses."""
 import re
 import sys
 import urllib.error
@@ -9,8 +9,13 @@ from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / "app/src/main/java/io/github/mrafik92/quran/Recitation.kt").read_text()
-directories = re.findall(r'^\s+[A-Z_]+\(R\.string\.reciter_\w+, R\.string\.reciter_\w+, "([^"]+)"\)', source, re.M)
-assert directories, "No reciters found in Recitation.kt"
+hosts = dict(re.findall(r'^\s+(\w+)\(R\.string\.audio_host_\w+, "[^"]+", "([^"]+)"\)', source, re.M))
+reciters = re.findall(
+    r'^\s+[A-Z_]+\(R\.string\.reciter_\w+, R\.string\.reciter_\w+, "([^"]+)"(?:, AudioHost\.(\w+))?\)', source, re.M
+)
+assert hosts and reciters, "No audio hosts or reciters found in Recitation.kt"
+# A reciter without a host uses the default, which is the first one listed.
+default = next(iter(hosts))
 surahs = ElementTree.parse(ROOT / "app/src/main/assets/quran-data.xml").findall("./suras/sura")
 ayat = [(int(s.attrib["index"]), ayah) for s in surahs for ayah in sorted({1, int(s.attrib["ayas"])})]
 
@@ -30,9 +35,10 @@ def status(url):
 
 failed = 0
 with ThreadPoolExecutor(8) as pool:
-    for directory in directories:
-        urls = [f"https://everyayah.com/data/{directory}/{surah:03d}{ayah:03d}.mp3" for surah, ayah in ayat]
+    for directory, host in reciters:
+        base = hosts[host or default]
+        urls = [f"{base}/{directory}/{surah:03d}{ayah:03d}.mp3" for surah, ayah in ayat]
         missing = [url for url, code in zip(urls, pool.map(status, urls)) if code != 200]
         failed += len(missing)
-        print(f"{directory}: {len(urls) - len(missing)}/{len(urls)}", *missing[:5], sep="\n  " if missing else "")
+        print(f"{directory} ({host or default}): {len(urls) - len(missing)}/{len(urls)}", *missing[:5], sep="\n  " if missing else "")
 sys.exit(1 if failed else 0)
