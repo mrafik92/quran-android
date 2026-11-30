@@ -8,7 +8,7 @@
 
 ## Android build and delivery
 
-- Use JDK 21, Android SDK Platform 35 and Build Tools 35.0.0. Set JAVA_HOME and ANDROID_HOME or configure the SDK in Android Studio. Use the checked-in Gradle wrapper.
+- Use JDK 21, Android SDK Platform 36 and Build Tools 35.0.0. Set JAVA_HOME and ANDROID_HOME or configure the SDK in Android Studio. Use the checked-in Gradle wrapper.
 - Run `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug` and `python3 scripts/check_quran.py` before opening a PR. Install on a device with `./gradlew :app:installDebug`.
 - Branch from main, keep changes scoped to the issue, and put `Closes #N` in the PR body when it completes the work. Review accessibility, RTL, content accuracy, and failure handling as applicable. Attach device verification notes or screenshots for reader and playback changes.
 - CI runs on pushes to main and pull requests and stores a debug APK. To distribute an internal preview, run the release workflow against main with a new version tag after CI passes and the device smoke tests are complete. If no runner is available, check the Actions job annotation and link the blocker in the release ticket. A locally verified debug APK can be attached to a private draft release for review. Use separate signing credentials for production distribution and keep them outside git.
@@ -69,6 +69,32 @@ Set `JAVA_HOME` and `ANDROID_HOME` as described above. Set `version` to the app'
 The release certificate SHA-256 is `b12a323549cd1c1a584336b3c8ea46f04849335ea7e94fe2644e647312097f7c`. Compare this against the certificate digest printed by `apksigner verify` before sending updates.
 
 Send the verified APK to the device over a private channel and install it there.
+
+## Google Play bundle
+
+Google Play takes an app bundle, and its base module may be at most 200 MB. Any Gradle task whose name starts with `bundle` therefore builds the app without the page fonts and the recognition models, and delivers them in the install-time asset pack `play/content_pack`. The pack's files are copied from the local asset directories into the ignored `play/content_pack/src/`. The app reads them through `AssetManager` at the same paths as in an APK. APK builds keep every asset in the app, and a checkout without the local assets builds a bundle with no pack.
+
+The bundle is signed with the `quran-release` key from the signing directory above, as the upload key. Set `QURAN_SIGNING_DIR` to use another directory. Without the keystore the bundle is unsigned. The [Play release epic](https://github.com/mrafik92/quran-android/issues/136) tracks the store listing and the content terms a Play build depends on.
+
+```sh
+(
+  set -eu
+  python3 scripts/check_quran.py
+  ./gradlew :app:bundleRelease
+  aab=app/build/outputs/bundle/release/app-release.aab
+  "$JAVA_HOME/bin/jarsigner" -verify "$aab"
+
+  # Install what Play would deliver to the connected device, from https://github.com/google/bundletool/releases.
+  signing_dir="$HOME/.local/share/quran-android/signing"
+  java -jar bundletool.jar build-apks --bundle "$aab" --output /tmp/quran.apks --connected-device \
+    --ks "$signing_dir/quran-release.keystore" --ks-key-alias quran-release \
+    --ks-pass "file:$signing_dir/quran-release.pass"
+  java -jar bundletool.jar get-size total --apks /tmp/quran.apks --modules base
+  java -jar bundletool.jar install-apks --apks /tmp/quran.apks
+)
+```
+
+On the device, check a Madani page, the Tajweed and Passages toggles, and that recitation practice offers the microphone. Increase `versionCode` for every upload.
 
 ## Content and playback
 
