@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -47,7 +48,8 @@ internal sealed interface Notes {
 
 /**
  * Recently read surahs' notes. The study view, the ayah sheet and the dialogs read the same surah, and a long
- * tafseer such as Ibn Kathir runs to megabytes for a long surah, so it is not fetched again for each of them.
+ * tafseer such as Ibn Kathir runs to megabytes for a long surah, so it is not read again for each of them. Behind
+ * it, [OfflineStore] reads a downloaded or earlier-saved surah from the device, and saves one read online.
  */
 private object NotesCache {
     private val values = object : LinkedHashMap<Pair<Edition, Int>, Map<Int, StudyNote>>(8, 0.75f, true) {
@@ -55,19 +57,21 @@ private object NotesCache {
             size > 6
     }
 
-    fun read(edition: Edition, surah: Surah): Map<Int, StudyNote> {
+    fun read(store: OfflineStore, edition: Edition, surah: Surah): Map<Int, StudyNote> {
         val key = edition to surah.number
         synchronized(values) { values[key] }?.let { return it }
-        return edition.read(surah).also { synchronized(values) { values[key] = it } }
+        return store.readNotes(edition.key, surah.number) { edition.read(surah) }
+            .also { synchronized(values) { values[key] = it } }
     }
 }
 
 @Composable
 internal fun notesFor(edition: Edition, surah: Surah, retry: Int): Notes {
+    val context = LocalContext.current
     return key(edition, surah, retry) {
         produceState<Notes>(Notes.Loading) {
             value = try {
-                Notes.Ready(withContext(Dispatchers.IO) { NotesCache.read(edition, surah) })
+                Notes.Ready(withContext(Dispatchers.IO) { NotesCache.read(Offline.store(context), edition, surah) })
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {

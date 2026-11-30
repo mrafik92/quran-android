@@ -6,8 +6,6 @@ import androidx.annotation.StringRes
 import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
 import java.io.FileNotFoundException
-import java.net.HttpURLConnection
-import java.net.URI
 
 data class VerseKey(val surah: Int, val ayah: Int) {
     override fun toString() = "$surah:$ayah"
@@ -174,7 +172,7 @@ enum class Edition(
     }
 
     private fun readQuranEnc(surah: Surah): Map<Int, StudyNote> {
-        val results = JSONObject(fetch("https://quranenc.com/api/v1/translation/sura/$key/${surah.number}"))
+        val results = JSONObject(fetchText("https://quranenc.com/api/v1/translation/sura/$key/${surah.number}"))
             .getJSONArray("result")
         val notes = buildMap {
             for (index in 0 until results.length()) {
@@ -190,7 +188,7 @@ enum class Edition(
 
     private fun readQuranCom(surah: Surah): Map<Int, StudyNote> {
         val response = JSONObject(
-            fetch("https://api.quran.com/api/v4/tafsirs/$quranComId/by_chapter/${surah.number}?per_page=${surah.count}")
+            fetchText("https://api.quran.com/api/v4/tafsirs/$quranComId/by_chapter/${surah.number}?per_page=${surah.count}")
         )
         check(response.getJSONObject("pagination").getInt("total_pages") == 1)
         val rows = response.getJSONArray("tafsirs")
@@ -200,17 +198,6 @@ enum class Edition(
             check(key.surah == surah.number && key.ayah in 1..surah.count)
             key.ayah to row.getString("text")
         })
-    }
-
-    private fun fetch(url: String): String {
-        val connection = URI(url).toURL().openConnection() as HttpURLConnection
-        connection.connectTimeout = 10_000
-        connection.readTimeout = 10_000
-        return try {
-            connection.inputStream.bufferedReader().use { it.readText() }
-        } finally {
-            connection.disconnect()
-        }
     }
 }
 
