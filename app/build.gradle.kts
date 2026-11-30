@@ -11,13 +11,14 @@ val localAssets = layout.projectDirectory.dir("src/main/assets")
 val hasPackAssets = localAssets.file("madani-local/p1.ttf").asFile.exists() ||
     localAssets.file("recitation-local/ggml-base-ar-quran-q8_0.bin").asFile.exists()
 
-// The upload key stays outside the repo. Without it a bundle is built unsigned.
+// Google Play's upload key, which is not the key that signs the direct-install APK. It stays outside the repo,
+// and without it a bundle is built unsigned.
 val signingDir = File(
     providers.environmentVariable("QURAN_SIGNING_DIR").orNull
         ?: "${System.getProperty("user.home")}/.local/share/quran-android/signing"
 )
-val uploadKeystore = File(signingDir, "quran-release.keystore")
-val uploadPassword = File(signingDir, "quran-release.pass")
+val uploadKeystore = File(signingDir, "quran-upload.keystore")
+val uploadPassword = File(signingDir, "quran-upload.pass")
 val signBundle = playBundle && uploadKeystore.exists() && uploadPassword.exists()
 
 android {
@@ -59,7 +60,7 @@ android {
             storeFile = uploadKeystore
             storeType = "pkcs12"
             storePassword = uploadPassword.readText().trim()
-            keyAlias = "quran-release"
+            keyAlias = "quran-upload"
             keyPassword = storePassword
         }
     }

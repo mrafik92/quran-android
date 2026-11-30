@@ -74,7 +74,9 @@ Send the verified APK to the device over a private channel and install it there.
 
 Google Play takes an app bundle, and its base module may be at most 200 MB. Any Gradle task whose name starts with `bundle` therefore builds the app without the page fonts and the recognition models, and delivers them in the install-time asset pack `play/content_pack`. The pack's files are copied from the local asset directories into the ignored `play/content_pack/src/`. The app reads them through `AssetManager` at the same paths as in an APK. APK builds keep every asset in the app, and a checkout without the local assets builds a bundle with no pack.
 
-The bundle is signed with the `quran-release` key from the signing directory above, as the upload key. Set `QURAN_SIGNING_DIR` to use another directory. Without the keystore the bundle is unsigned. The [Play release epic](https://github.com/mrafik92/quran-android/issues/136) tracks the store listing and the content terms a Play build depends on.
+The bundle is signed with Play's upload key, the `quran-upload` alias in `quran-upload.keystore`, with its password in `quran-upload.pass`. Both sit in the signing directory above, with the same permissions and backup as the release key. It is a separate key from `quran-release`: Play re-signs what users install with an app signing key that Google holds, so a Play install and a direct-install APK can't update each other. Set `QURAN_SIGNING_DIR` to use another directory. Without the keystore the bundle is unsigned. To create the upload key on a machine that has none, run the first-time key setup above with `quran-upload` in place of `quran-release` and `CN=Quran Android Upload`. If the key is lost, ask Play support to reset the upload key; the app signing key is unaffected.
+
+The upload certificate SHA-256 is `d321cc87f04a9add6241ad716a65bacf415c83d24e5159c01e9faa83c80b5f57`. The [Play release epic](https://github.com/mrafik92/quran-android/issues/136) tracks the store listing and the content terms a Play build depends on.
 
 ```sh
 (
@@ -87,8 +89,8 @@ The bundle is signed with the `quran-release` key from the signing directory abo
   # Install what Play would deliver to the connected device, from https://github.com/google/bundletool/releases.
   signing_dir="$HOME/.local/share/quran-android/signing"
   java -jar bundletool.jar build-apks --bundle "$aab" --output /tmp/quran.apks --connected-device \
-    --ks "$signing_dir/quran-release.keystore" --ks-key-alias quran-release \
-    --ks-pass "file:$signing_dir/quran-release.pass"
+    --ks "$signing_dir/quran-upload.keystore" --ks-key-alias quran-upload \
+    --ks-pass "file:$signing_dir/quran-upload.pass"
   java -jar bundletool.jar get-size total --apks /tmp/quran.apks --modules base
   java -jar bundletool.jar install-apks --apks /tmp/quran.apks
 )
