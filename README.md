@@ -6,7 +6,7 @@
 An open-source Android app for reading the Quran. It is built with Kotlin and Jetpack Compose and has an Arabic, right-to-left interface. The Uthmani text, the 604-page mushaf, the index, search and bookmarks all work offline. Study notes and recitation stream when a connection is available.
 
 <p align="center">
-  <img src="docs/screenshots/index.png" width="200" alt="Surah index with juz headings and ayah counts">
+  <img src="docs/screenshots/index.png" width="200" alt="Surah index grouped by juz">
   <img src="docs/screenshots/page.png" width="200" alt="Mushaf page showing Al-Baqarah 1 to 5">
   <img src="docs/screenshots/ayah-sheet.png" width="200" alt="Ayah sheet for Al-Baqarah 3 with play, repeat, bookmark, study and review actions">
   <img src="docs/screenshots/study.png" width="200" alt="Study view with an English translation and footnotes under each ayah">
@@ -20,20 +20,20 @@ The screenshots show a clean checkout, which uses the bundled Amiri Quran font. 
 ## Features
 
 **Reading**
-- All 114 surahs on 604 mushaf pages, with surah and juz indexes and page numbers that match the printed Madani mushaf.
+- All 114 surahs on 604 mushaf pages, with surah and juz indexes and page numbers that match the printed Madani mushaf. A surah picker grouped by juz opens over the page.
 - Swipe to turn pages, tap the page number to jump to a page, and pick up from where you stopped with Continue reading.
-- Search surah names and Arabic words, then go straight to the matching ayah.
+- Search surah names and Arabic words, then go straight to the matching ayah. Recent searches are remembered.
 - Bookmarks with ayah previews, a large-text mode, a landscape ayah view, and a dark theme.
 - Screen readers can read and select the page ayah by ayah.
 
 **Study** (needs a connection)
 - Tap an ayah to see its tafseer at once: At-Tafsir Al-Muyassar, Al-Mukhtasar, At-Tafsir Al-Yaseer or An-Nafahat Al-Makkiyyah from [QuranEnc](https://quranenc.com/), or Tafsir Ibn Kathir from [Quran.com](https://quran.com/).
 - Choose either of two English translations, from the Rowwad Translation Center or Noor International, with their footnotes.
-- A study view shows your chosen tafseer or translation under each ayah of the surah. When consecutive ayat share one note, it appears once.
+- A study view shows your chosen tafseer or translation under each ayah of the surah. When consecutive ayat share one note, it appears once. Long notes fold, and the text can be zoomed.
 - Long-press a word to see its meaning from the [Quranpedia](https://quranpedia.net/) glossaries. If the glossaries have no entry for that word, the app offers the ayah's tafseer instead.
 
 **Listening and memorization**
-- Stream recitation from any ayah by Mishary Alafasy or Mahmoud Khalil Al-Hussary, with lock-screen controls.
+- Stream recitation from any ayah by any of ten reciters, including Mishary Alafasy, Mahmoud Khalil Al-Hussary, Abdul Basit, Al-Minshawi and Maher Al-Muaiqly. Switch reciters from the player bar, and control playback from the lock screen.
 - Repeat a passage: choose Repeat from here on its first ayah, then tap its last ayah.
 - Hide the page and reveal it word by word to test your recall.
 - Recite from memory into the microphone, and hidden words appear as you say them. Recognition runs fully on the device with [whisper.cpp](https://github.com/ggml-org/whisper.cpp). It needs the optional local models below.
@@ -88,7 +88,7 @@ The app's source code is licensed under the [GNU General Public License v3.0](LI
 - **Typeface**: [Amiri Quran](https://aliftype.com/amiri/), © 2010–2022 The Amiri Quran Project Authors, under the SIL Open Font License 1.1 ([license](app/src/main/assets/amiri-quran-OFL.txt)).
 - **Translations and tafseer**: [QuranEnc](https://quranenc.com/) (Rowwad Translation Center, Noor International Center, and the Arabic tafseer editions) and [Quran.com](https://quran.com/) (Tafsir Ibn Kathir). The app fetches these when needed and credits each edition in the app.
 - **Word meanings**: [Quranpedia](https://quranpedia.net/) glossaries, with each book credited.
-- **Recitation audio**: streamed from [EveryAyah](https://everyayah.com/).
+- **Recitation audio**: streamed from [EveryAyah](https://everyayah.com/). `scripts/check_reciters.py` checks that every reciter serves each surah's first and last ayah.
 - **Speech recognition**: [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT), included as a submodule.
 
 The app's Sources dialog lists every provider with a link. If you redistribute a build, check each provider's terms first, especially for the optional local assets above.
