@@ -1,0 +1,36 @@
+A complete mushaf for reading, study and memorization, with an Arabic interface. Open source, with no ads and no accounts.
+
+READING
+• All 604 pages in the Madani mushaf's calligraphy, with page numbers that match the printed mushaf.
+• Tajweed colors with a color key, and shading by thematic passage.
+• Surah and juz indexes, jump to any page, and continue from where you stopped.
+• Search surah names and Quran words, and keep bookmarks with ayah previews.
+• Dark theme, large text, and screen-reader support ayah by ayah.
+• The Quran text, index, search and bookmarks work offline.
+
+STUDY
+• Tap an ayah to read its tafseer: Al-Muyassar, Al-Mukhtasar, Al-Yaseer, An-Nafahat Al-Makkiyyah or Tafsir Ibn Kathir.
+• Two English translations of the meanings, with their footnotes.
+• A study view sets the tafseer or translation under each ayah of the surah.
+• Long-press any word to see its meaning.
+
+LISTENING
+• Recitation from any ayah by a choice of reciters, including Mishary Alafasy, Mahmoud Khalil Al-Hussary, Abdul Basit, Al-Minshawi and Maher Al-Muaiqly.
+• Repeat a passage you choose, and control playback from the lock screen.
+
+MEMORIZATION
+• Hide the page and reveal it word by word to test your recall.
+• Recite from memory into the microphone: words appear as you say them, and a word you get wrong or skip is marked.
+• Recognition runs entirely on your device. Your voice is never sent anywhere.
+
+OFFLINE
+• Download the recitations, tafseers and translations you want, and delete them whenever you like.
+• Tafseer you have opened and ayat you have played stay available offline.
+
+PRIVACY
+No accounts, no ads and no tracking. Your data stays on your device.
+
+SOURCES
+Quran text from the Tanzil Project. Mushaf font and tajweed colors by the King Fahd Complex for the Printing of the Holy Quran, through Quran Foundation. Tafseers and translations from QuranEnc and Quran.com. Word meanings from Quranpedia. Recitations from EveryAyah. The app's Content sources screen has the details and links.
+
+Recitation recognition is a review aid that can be wrong. It does not replace reciting to a qualified teacher.
