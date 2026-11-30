@@ -129,7 +129,16 @@ data class Quran(
 }
 
 /** Where an edition's text comes from. */
-enum class EditionProvider { QuranEnc, QuranCom }
+enum class EditionProvider(
+    /**
+     * How long a saved copy of this provider's text is used before it is read again online, or null when it
+     * never needs to be. Quran Foundation's developer terms cap stored API content at one week.
+     */
+    val refreshAfter: Long? = null
+) {
+    QuranEnc,
+    QuranCom(refreshAfter = 7 * 24 * 60 * 60 * 1000L)
+}
 
 enum class Edition(
     @StringRes val label: Int,

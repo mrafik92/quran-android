@@ -51,23 +51,41 @@ internal class OfflineStore(val root: File) {
      * A surah's notes from the device when they are there, a download first and then a save from an earlier
      * reading. Otherwise [fetch] reads them online, and they are saved to the cache for next time. A file that
      * can't be read is removed and fetched again rather than shown broken.
+     *
+     * With [refreshAfter], a copy saved longer ago than that is read again online and replaced where it was. If
+     * that fails, as it does offline, the saved copy still shows.
      */
-    fun readNotes(edition: String, surah: Int, fetch: () -> Map<Int, StudyNote>): Map<Int, StudyNote> {
+    fun readNotes(
+        edition: String,
+        surah: Int,
+        refreshAfter: Long? = null,
+        now: Long = System.currentTimeMillis(),
+        fetch: () -> Map<Int, StudyNote>
+    ): Map<Int, StudyNote> {
+        var stale: Pair<File, Map<Int, StudyNote>>? = null
         for (file in listOf(downloadedNotes(edition, surah), cachedNotes(edition, surah))) {
             if (!file.isFile) continue
-            try {
-                return file.inputStream().buffered().use(::readNotes)
+            val saved = try {
+                file.inputStream().buffered().use(::readNotes)
             } catch (_: IOException) {
                 file.delete()
+                continue
             }
+            if (refreshAfter == null || now - file.lastModified() < refreshAfter) return saved
+            stale = file to saved
+            break
         }
-        return fetch().also { notes ->
-            try {
-                writeAtomically(cachedNotes(edition, surah)) { writeNotes(notes, it) }
-            } catch (_: IOException) {
-                // A full disk only costs the saved copy; the notes still show.
-            }
+        val notes = try {
+            fetch()
+        } catch (failure: Exception) {
+            return stale?.second ?: throw failure
         }
+        try {
+            writeAtomically(stale?.first ?: cachedNotes(edition, surah)) { writeNotes(notes, it) }
+        } catch (_: IOException) {
+            // A full disk only costs the saved copy; the notes still show.
+        }
+        return notes
     }
 
     fun saveDownloadedNotes(edition: String, surah: Int, notes: Map<Int, StudyNote>) =
