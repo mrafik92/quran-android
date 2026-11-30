@@ -10,6 +10,7 @@ local.properties
 /app/src/main/assets/madani-local/
 /app/src/main/assets/thematic-local/
 /app/src/main/assets/recitation-local/
+/play/content_pack/src/
 /app/.cxx/
 /scripts/recitation_eval/build/
 /scripts/recitation_eval/data/

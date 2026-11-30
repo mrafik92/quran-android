@@ -14,3 +14,5 @@ dependencyResolutionManagement {
 }
 rootProject.name = "QuranAndroid"
 include(":app")
+include(":content_pack")
+project(":content_pack").projectDir = file("play/content_pack")

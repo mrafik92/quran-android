@@ -15,7 +15,7 @@ An open-source Android app for reading the Quran. It is built with Kotlin and Je
 The screenshots show a clean checkout, which uses the bundled Amiri Quran font. See [Optional local assets](#optional-local-assets) for the Madani page calligraphy.
 
 > [!NOTE]
-> This is a personal project before version 1.0. There is no Play Store release. To try it, build it yourself or download the `quran-debug` APK from a [CI run](https://github.com/mrafik92/quran-android/actions/workflows/android.yml) (you must be signed in to GitHub).
+> This is a personal project before version 1.0. There is no Play Store release yet; the [release epic](https://github.com/mrafik92/quran-android/issues/136) tracks it. To try it, build it yourself or download the `quran-debug` APK from a [CI run](https://github.com/mrafik92/quran-android/actions/workflows/android.yml) (you must be signed in to GitHub).
 
 ## Features
 
@@ -40,7 +40,7 @@ The screenshots show a clean checkout, which uses the bundled Amiri Quran font. 
 
 ## Build
 
-You need JDK 21, Android SDK Platform 35, Build Tools 35.0.0, NDK 28.2.13676358 and CMake 3.31.6. Set `JAVA_HOME` and `ANDROID_HOME`, or open the project in Android Studio.
+You need JDK 21, Android SDK Platform 36, Build Tools 35.0.0, NDK 28.2.13676358 and CMake 3.31.6. Set `JAVA_HOME` and `ANDROID_HOME`, or open the project in Android Studio.
 
 ```sh
 git clone --recurse-submodules https://github.com/mrafik92/quran-android.git
