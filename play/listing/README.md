@@ -5,7 +5,7 @@ What goes into Play Console for `io.github.mrafik92.quran`. Keep it in step with
 ## Store listing
 
 - **Default language:** Arabic (`ar`). **Translation:** English, United States (`en-US`).
-- **Title, short description, full description:** the `.txt` files in `ar/` and `en-US/`. Limits are 30, 80 and 4,000 characters.
+- **Title, short description, full description:** the `.txt` files in `ar/` and `en-US/`. Limits are 30, 80 and 4,000 characters. The title is a working title until the maintainer confirms the name.
 - **App icon:** `images/icon-512.png`, rendered from `images/icon.svg`, which is the launcher emblem on its background color.
 - **Feature graphic:** `images/feature-1024x500.png`, rendered from `images/feature.svg`.
 - **Phone screenshots:** `images/phone/`, 1080×1920, from a Play bundle install with every local asset. Play rejects a screenshot whose long side is more than twice its short side, so set `adb shell wm size 1080x1920` before capturing on a taller screen.
@@ -56,4 +56,4 @@ Record each on a device with `adb shell screenrecord --time-limit 45 /sdcard/dem
 
 - Upload the bundle from `./gradlew :app:bundleRelease`. See "Google Play bundle" in [AGENTS.md](../../AGENTS.md).
 - A personal developer account created after 13 November 2023 needs a closed test with at least 12 testers opted in for 14 days in a row before it can apply for production.
-- Play App Signing: the `quran-release` key is the upload key. Choosing to give Play that same key as the app signing key lets a Play install update a direct-install APK. With Play's default generated key, the direct-install app has to be removed first.
+- Play App Signing: the upload key is `quran-upload`, a different key from the one that signs the direct-install APK, and Google generates and holds the app signing key. A direct-install app therefore has to be removed before installing from Play.
