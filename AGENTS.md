@@ -108,6 +108,28 @@ On the device, check a Madani page, the Tajweed and Passages toggles, and that r
 - The Downloads screen (settings sheet) keeps reciters and editions under `no_backup/offline/downloads/`, which only deleting the item removes. Notes opened and ayat played online are saved under `no_backup/offline/cache/`, with played audio capped at 250 MB and evicted oldest first. Downloaded audio keeps the hosts' `SSSAAA.mp3` names under the reciter's directory and is found by the ayah's address on either host, so add new reciters' sizes to `DownloadEstimates`. Offline storage of the EveryAyah-only reciters has no stated permission ([#12](https://github.com/mrafik92/quran-android/issues/12)); the maintainer chose to ship it, and #145 tracks moving them. After changing downloads, kill the app mid-download and check it resumes, then check playback and the study view offline.
 - Keep bookmarks, reading position, playback and future practice references keyed on `VerseKey`. The [memorization epic](https://github.com/mrafik92/quran-android/issues/10) tracks passage selection, repeat loops, hide/reveal recall, and local review scheduling. Keep practice progress independent of bookmarks.
 
+## Content backend
+
+Quran Foundation's developer terms allow a lasting offline copy of a tafsir only through Content Sync, which needs a client secret that must stay on a server. `backend/` is that server side, and [#148](https://github.com/mrafik92/quran-android/issues/148) tracks moving the app's Ibn Kathir onto it. Until that lands, the app still reads Ibn Kathir from Quran.com.
+
+- `backend/sync/content_sync.py` runs in the **Content sync** workflow. It gets an application token for the app registered in the Developer Console, follows the Content Sync protocol for tafsir 14, lays the rows out one surah at a time as the app reads them, and uploads the surahs that changed. It stores the sync token last, so a run that stops halfway is repeated in full.
+- `backend/worker/` is the Cloudflare Worker `quran-android-content`, whose address is the repository variable `CONTENT_BASE_URL`. It keeps the surahs, a manifest with each surah's checksum and the last sync time, and the sync token in Workers KV. It serves surahs and the manifest to requests that carry the app's `x-app-id`, and accepts writes only with the upload token. It never calls Quran Foundation.
+- Never commit the tafsir's text, upload it as a build artifact or print it in a log. The repository and its Actions logs are public, and the terms treat content there as redistribution. The workflow runs on a schedule or by hand only, so a pull request from a fork can't reach the secrets.
+
+Settings live in the repository's Actions configuration. The secrets are `QF_CLIENT_SECRET`, `QF_PRELIVE_CLIENT_SECRET` and `CONTENT_UPLOAD_TOKEN`. The variables are `QF_CLIENT_ID`, `QF_PRELIVE_CLIENT_ID`, `CONTENT_BASE_URL`, and `CONTENT_SYNC_ENABLED`, which starts the daily schedule when it is `true`. `CONTENT_UPLOAD_TOKEN` must equal the Worker's `UPLOAD_TOKEN` secret, so rotate both together:
+
+```sh
+(
+  set -eu
+  cd backend/worker
+  token=$(openssl rand -hex 32)
+  printf '%s' "$token" | npx wrangler secret put UPLOAD_TOKEN
+  printf '%s' "$token" | gh secret set CONTENT_UPLOAD_TOKEN
+)
+```
+
+Deploy the Worker with `npx wrangler deploy` from `backend/worker` after `npx wrangler login`. Run a sync from the Actions tab or with `gh workflow run content-sync.yml -f environment=production`. Quran Foundation's prelive environment holds surahs 1 and 2 only, and a run refuses to overwrite one environment's content with the other's unless it is started with `-f replace=true`. Test with `python3 -m unittest` in `backend/sync` and `node --test` in `backend/worker`; CI runs both. After changing the sync or the Worker, run a sync by hand and check the manifest: `curl -H 'x-app-id: io.github.mrafik92.quran' "$CONTENT_BASE_URL/v1/tafsirs/14"`.
+
 ## Local Madani page assets
 
 The local reader preview uses the [KFGQPC 1421H layout](https://qul.tarteel.ai/resources/mushaf-layout/10) and the matching QCF V2 page fonts from Quran Foundation (`https://verses.quran.foundation/fonts/quran/hafs/v2/ttf/p{1..604}.ttf`). The page JSON came from the public KFGQPC mirror at revision `dad9cf67588ab66c914c155924d8a3699704a03d`. Keep the downloaded assets in the ignored `app/src/main/assets/madani-local/` directory. Confirm the terms of the page JSON before including it in a distributed build.

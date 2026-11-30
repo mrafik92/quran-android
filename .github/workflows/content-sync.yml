@@ -1,0 +1,42 @@
+name: Content sync
+# Keeps the content backend's copy of Tafsir Ibn Kathir current through Quran Foundation's Content Sync.
+# It runs on a schedule or by hand only, never for a pull request, so a fork can't reach the secrets.
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Quran Foundation environment
+        type: choice
+        options: [production, prelive]
+        default: production
+      replace:
+        description: Replace content from the other environment
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: content-sync
+
+jobs:
+  sync:
+    # The schedule starts once the repository variable CONTENT_SYNC_ENABLED is set to true.
+    if: github.event_name == 'workflow_dispatch' || vars.CONTENT_SYNC_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Sync
+        env:
+          QF_ENV: ${{ inputs.environment || 'production' }}
+          QF_CLIENT_ID: ${{ inputs.environment == 'prelive' && vars.QF_PRELIVE_CLIENT_ID || vars.QF_CLIENT_ID }}
+          QF_CLIENT_SECRET: ${{ inputs.environment == 'prelive' && secrets.QF_PRELIVE_CLIENT_SECRET || secrets.QF_CLIENT_SECRET }}
+          QF_SCOPE: ${{ vars.QF_SCOPE || 'content.sync.read' }}
+          CONTENT_BASE_URL: ${{ vars.CONTENT_BASE_URL }}
+          CONTENT_UPLOAD_TOKEN: ${{ secrets.CONTENT_UPLOAD_TOKEN }}
+          CONTENT_REPLACE_ENVIRONMENT: ${{ inputs.replace && 'true' || 'false' }}
+        # The script prints counts and checksums only. Don't add steps that print or upload the tafsir's text.
+        run: python3 backend/sync/content_sync.py

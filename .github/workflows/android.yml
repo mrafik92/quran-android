@@ -8,6 +8,14 @@ permissions:
   contents: read
 
 jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest -q
+        working-directory: backend/sync
+      - run: node --test
+        working-directory: backend/worker
   build:
     runs-on: ubuntu-latest
     steps:

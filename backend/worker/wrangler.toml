@@ -1,0 +1,11 @@
+# The content backend's Worker. Deploy with `npx wrangler deploy` from this directory.
+name = "quran-android-content"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+# Holds the synced surahs, the manifest and the sync job's token. The upload token is a Worker secret, set with
+# `npx wrangler secret put UPLOAD_TOKEN`, and is never written here.
+[[kv_namespaces]]
+binding = "CONTENT"
+id = "aa38dbb7d119456280dcca44a79362d8"

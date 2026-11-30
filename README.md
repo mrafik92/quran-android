@@ -73,6 +73,7 @@ app/src/main/cpp/            JNI bridge to whisper.cpp and the guided recognizer
 app/src/main/assets/         Tanzil text, Quran metadata, Amiri font license
 app/src/test/                Unit tests, including recorded recognizer replays
 scripts/                     Content checks and the recitation evaluation harness
+backend/                     Content Sync job and the Cloudflare Worker that serves its result to the app
 third_party/whisper.cpp      Pinned submodule (v1.9.5)
 ```
 
