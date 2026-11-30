@@ -152,6 +152,13 @@ internal object PlayerIcons {
         autoMirror = true
     )
 
+    /** Material file_download and delete (Apache 2.0), for the Downloads screen. */
+    val Download: ImageVector = material("Download", "M19,9h-4V3H9v6H5l7,7 7,-7zM5,18v2h14v-2H5z")
+    val Delete: ImageVector = material(
+        "Delete",
+        "M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z"
+    )
+
     private fun material(
         name: String,
         pathData: String,

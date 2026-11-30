@@ -8,10 +8,11 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 
-enum class Reciter(@StringRes val label: Int, @StringRes val shortLabel: Int, private val directory: String) {
+enum class Reciter(@StringRes val label: Int, @StringRes val shortLabel: Int, internal val directory: String) {
     ALAFASY(R.string.reciter_alafasy, R.string.reciter_alafasy_short, "Alafasy_128kbps"),
     HUSARY(R.string.reciter_husary, R.string.reciter_husary_short, "Husary_128kbps"),
     ABDUL_BASIT(R.string.reciter_abdul_basit, R.string.reciter_abdul_basit_short, "Abdul_Basit_Murattal_192kbps"),
@@ -23,11 +24,13 @@ enum class Reciter(@StringRes val label: Int, @StringRes val shortLabel: Int, pr
     AJAMY(R.string.reciter_ajamy, R.string.reciter_ajamy_short, "Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net"),
     QATAMI(R.string.reciter_qatami, R.string.reciter_qatami_short, "Nasser_Alqatami_128kbps");
 
+    /** EveryAyah's file for the ayah. A downloaded copy is found by this address, so it stays keyed by surah and ayah. */
+    fun url(key: VerseKey) = "https://everyayah.com/data/$directory/${OfflineStore.audioName(key.surah, key.ayah)}"
+
     fun item(context: Context, surah: Surah, key: VerseKey): MediaItem {
-        val file = key.surah.toString().padStart(3, '0') + key.ayah.toString().padStart(3, '0')
         return MediaItem.Builder()
             .setMediaId(key.toString())
-            .setUri("https://everyayah.com/data/$directory/$file.mp3")
+            .setUri(url(key))
             .setMediaMetadata(
                 MediaMetadata.Builder()
                     .setTitle(context.getString(R.string.surah_ayah, surah.arabic, arabicNumber(key.ayah)))
@@ -38,6 +41,7 @@ enum class Reciter(@StringRes val label: Int, @StringRes val shortLabel: Int, pr
     }
 }
 
+@androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
 class RecitationService : MediaSessionService() {
     private lateinit var session: MediaSession
 
@@ -47,10 +51,14 @@ class RecitationService : MediaSessionService() {
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
             .build()
-        val player = ExoPlayer.Builder(this).build().apply {
-            setAudioAttributes(attributes, true)
-            setHandleAudioBecomingNoisy(true)
-        }
+        // Downloaded ayat play from the device, and ayat streamed online are kept for offline replay.
+        val player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(Offline.recitationSource(this)))
+            .build()
+            .apply {
+                setAudioAttributes(attributes, true)
+                setHandleAudioBecomingNoisy(true)
+            }
         session = MediaSession.Builder(this, player).build()
     }
 

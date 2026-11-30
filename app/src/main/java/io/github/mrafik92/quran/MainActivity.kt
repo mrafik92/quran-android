@@ -102,6 +102,8 @@ class MainActivity : ComponentActivity() {
         applyWindowTheme()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setTranslucent(false)
         val animateOpening = !openedInProcess && savedInstanceState == null && launchAnimationsEnabled()
+        // Downloads stopped by the app being closed continue from where they were.
+        DownloadQueue.restore(this)
         openedInProcess = true
         controllerFuture.addListener({
             try {
@@ -372,6 +374,7 @@ class MainActivity : ComponentActivity() {
             preferences.edit().putFloat("zoom", zoom).apply()
         }
         var showSources by rememberSaveable { mutableStateOf(false) }
+        var showDownloads by rememberSaveable { mutableStateOf(false) }
         var showSettings by rememberSaveable { mutableStateOf(false) }
         var showLegend by rememberSaveable { mutableStateOf(false) }
         val hints = rememberReaderHints(preferences)
@@ -882,11 +885,16 @@ class MainActivity : ComponentActivity() {
                 reciter = reciter,
                 onReciter = ::changeReciter,
                 onSources = { showSources = true },
+                onDownloads = {
+                    showSettings = false
+                    showDownloads = true
+                },
                 onDismiss = { showSettings = false }
             )
         }
         if (showLegend) TajweedLegendDialog { showLegend = false }
         if (showSources) SourcesDialog { showSources = false }
+        if (showDownloads && content != null) DownloadsScreen(content.surahs) { showDownloads = false }
     }
 }
 

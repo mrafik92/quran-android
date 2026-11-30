@@ -77,6 +77,7 @@ internal fun SettingsSheet(
     reciter: Reciter,
     onReciter: (Reciter) -> Unit,
     onSources: () -> Unit,
+    onDownloads: () -> Unit,
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
@@ -103,6 +104,7 @@ internal fun SettingsSheet(
                 Text(stringResource(R.string.reciter), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                 ChoiceChip(stringResource(R.string.reciter), Reciter.entries, reciter, { stringResource(it.label) }, onPick = onReciter)
             }
+            LinkRow(stringResource(R.string.downloads), onDownloads)
             LinkRow(stringResource(R.string.content_sources), onSources)
         }
     }
