@@ -1,0 +1,8 @@
+{
+  "name": "quran-android-content",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
