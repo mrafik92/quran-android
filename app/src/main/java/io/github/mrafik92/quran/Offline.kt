@@ -137,8 +137,6 @@ internal object DownloadEstimates {
         "Husary_128kbps" to 2_471_643_510L,
         "Abdul_Basit_Murattal_192kbps" to 2_679_668_090L,
         "Minshawy_Murattal_128kbps" to 1_656_713_666L,
-        "Abdurrahmaan_As-Sudais_192kbps" to 1_813_519_256L,
-        "Saood_ash-Shuraym_128kbps" to 1_046_245_477L,
         "MaherAlMuaiqly128kbps" to 1_204_312_492L,
         "Yasser_Ad-Dussary_128kbps" to 1_495_802_496L,
         "Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net" to 1_551_292_971L,
