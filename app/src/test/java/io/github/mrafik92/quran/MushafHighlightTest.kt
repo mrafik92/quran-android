@@ -2,20 +2,59 @@ package io.github.mrafik92.quran
 
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.compose.ui.graphics.luminance
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.pow
+import kotlin.math.sqrt
 
 class MushafHighlightTest {
     @Test
-    fun cueContrastsWithAllPageBackgroundsAndFillPreservesTextContrast() {
+    fun selectionFillStandsOutFromPaperAndPassageAndPreservesTextContrast() {
         for (palette in listOf(LightMushaf, DarkMushaf)) {
-            val backgrounds = listOf(palette.paper, palette.passage, palette.selection)
-            assertTrue(backgrounds.all { contrastRatio(palette.selectionCue, it) >= 3f })
+            // The fill alone marks the ayah in reading, including one inside a shaded passage.
+            assertTrue(colorDifference(palette.selection, palette.paper) >= 5f)
+            assertTrue(colorDifference(palette.selection, palette.passage) >= 5f)
             // This is the maximum contrast loss for any opaque color drawn on the selection fill.
             assertTrue(1f - 1f / contrastRatio(palette.paper, palette.selection) <= 0.15f)
         }
+    }
+
+    @Test
+    fun practiceCueContrastsWithThePaperItSitsOn() {
+        // Practice leaves the page plain, and the cue sits in the side padding.
+        for (palette in listOf(LightMushaf, DarkMushaf)) {
+            assertTrue(contrastRatio(palette.selectionCue, palette.paper) >= 3f)
+        }
+    }
+
+    @Test
+    fun readingMarksTheAyahWithTheFillAlone() {
+        val bands = listOf(Rect(0f, 0f, 100f, 20f), Rect(40f, 20f, 100f, 40f))
+
+        val marks = ayahMarks(bands, practice = false, cueX = 102f, cueWidth = 3f, maxInset = 3f)
+
+        assertEquals(bands, marks.fills)
+        assertEquals(emptyList<Rect>(), marks.cues)
+    }
+
+    @Test
+    fun practiceMarksTheAyahWithAMarginCueBesideEachLine() {
+        val bands = listOf(Rect(0f, 0f, 100f, 20f), Rect(40f, 20f, 100f, 40f))
+
+        val marks = ayahMarks(bands, practice = true, cueX = 102f, cueWidth = 3f, maxInset = 3f)
+
+        assertEquals(emptyList<Rect>(), marks.fills)
+        assertEquals(listOf(Rect(102f, 3f, 105f, 17f), Rect(102f, 23f, 105f, 37f)), marks.cues)
+    }
+
+    /** CIE76 distance in CIELAB, where about 2.3 is just noticeable side by side. */
+    private fun colorDifference(first: Color, second: Color): Float {
+        val a = first.convert(ColorSpaces.CieLab)
+        val b = second.convert(ColorSpaces.CieLab)
+        return sqrt((a.red - b.red).pow(2) + (a.green - b.green).pow(2) + (a.blue - b.blue).pow(2))
     }
 
     private fun contrastRatio(first: Color, second: Color): Float {

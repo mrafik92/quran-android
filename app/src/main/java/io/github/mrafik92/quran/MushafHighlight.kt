@@ -100,13 +100,34 @@ private fun List<Rect>.slice(top: Float, bottom: Float): Rect {
     )
 }
 
+/**
+ * Where the highlighted ayah is marked. In reading, [fills] covers each of its [highlight] bands. In recall practice
+ * ([practice]) the page stays plain and [cues] holds a bar of [cueWidth] at [cueX] beside each band instead, inset
+ * by up to [maxInset] from the band's top and bottom.
+ */
+internal data class AyahMarks(val fills: List<Rect>, val cues: List<Rect>)
+
+internal fun ayahMarks(highlight: List<Rect>, practice: Boolean, cueX: Float, cueWidth: Float, maxInset: Float): AyahMarks =
+    if (!practice) {
+        AyahMarks(highlight, emptyList())
+    } else {
+        AyahMarks(emptyList(), highlight.map { bounds ->
+            val inset = minOf(maxInset, bounds.height * 0.15f)
+            Rect(cueX, bounds.top + inset, cueX + cueWidth, bounds.bottom - inset)
+        })
+    }
+
+/**
+ * Draws the passage shading under [bands] and marks the [highlight]ed ayah. In reading the selection fill alone marks
+ * it. During recall practice ([fill] off) a high-contrast bar marks it in the reader's side padding, on the right or
+ * left as [cueOnRight] says, clear of the glyphs.
+ */
 internal fun DrawScope.drawMushafHighlights(
     bands: List<SelectionArea>,
     highlight: List<Rect>,
     shadedPassages: Set<VerseKey>,
     palette: MushafPalette,
     cueOnRight: Boolean = true,
-    /** Off during recall practice, where the margin cue alone marks the ayah and the page stays plain. */
     fill: Boolean = true
 ) {
     bands.forEach { area ->
@@ -115,22 +136,12 @@ internal fun DrawScope.drawMushafHighlights(
             drawRect(palette.passage, Offset(bounds.left, bounds.top), Size(bounds.width, bounds.height))
         }
     }
-    if (fill) highlight.forEach { bounds ->
-        drawRect(palette.selection, Offset(bounds.left, bounds.top), Size(bounds.width, bounds.height))
-    }
-    // Draw in the reader's horizontal padding so the high-contrast cue sits clear of the glyphs.
     val cueWidth = 3.dp.toPx()
     val cueGap = 2.dp.toPx()
     val cueX = if (cueOnRight) size.width + cueGap else -cueGap - cueWidth
-    highlight.forEach { bounds ->
-        val inset = minOf(3.dp.toPx(), bounds.height * 0.15f)
-        drawRoundRect(
-            palette.selectionCue,
-            Offset(cueX, bounds.top + inset),
-            Size(cueWidth, bounds.height - 2 * inset),
-            CornerRadius(cueWidth / 2)
-        )
-    }
+    val marks = ayahMarks(highlight, practice = !fill, cueX, cueWidth, maxInset = 3.dp.toPx())
+    marks.fills.forEach { drawRect(palette.selection, it.topLeft, it.size) }
+    marks.cues.forEach { drawRoundRect(palette.selectionCue, it.topLeft, it.size, CornerRadius(cueWidth / 2)) }
 }
 
 /**

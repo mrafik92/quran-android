@@ -45,10 +45,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -267,23 +264,9 @@ private fun AyahPage(
     }
 }
 
-/**
- * Marks the ayah being recited the way the page reader does: the selection fill behind the text and the
- * high-contrast cue just outside its right (reading-start) edge, faded in by [amount].
- */
+/** Marks the ayah being recited the way the page reader does, with the selection fill faded in by [amount]. */
 private fun Modifier.recitingMark(amount: Float, palette: MushafPalette): Modifier =
-    if (amount == 0f) this else drawBehind {
-        drawRect(palette.selection, alpha = amount)
-        val cueWidth = 3.dp.toPx()
-        val inset = minOf(3.dp.toPx(), size.height * 0.15f)
-        drawRoundRect(
-            palette.selectionCue,
-            Offset(size.width + 2.dp.toPx(), inset),
-            Size(cueWidth, size.height - 2 * inset),
-            CornerRadius(cueWidth / 2),
-            alpha = amount
-        )
-    }
+    if (amount == 0f) this else drawBehind { drawRect(palette.selection, alpha = amount) }
 
 private data class PlacedRun(val word: MadaniWord, val paint: Paint, val x: Float, val width: Float, val line: Int)
 
