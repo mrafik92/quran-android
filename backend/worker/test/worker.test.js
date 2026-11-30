@@ -106,3 +106,27 @@ test("the job can delete a surah, and a bad checksum header is refused", async (
   assert.equal((await call(e, "GET", "/v1/tafsirs/14/chapters/1", APP)).status, 404);
   assert.equal((await call(e, "PUT", "/v1/admin/tafsirs/14/chapters/1", { ...AUTH, "x-content-sha256": "nope" }, "{}")).status, 400);
 });
+
+test("an address that reads too fast is told to wait, and others are not affected", async () => {
+  const e = env();
+  const counts = new Map();
+  // Three reads for each address, like the binding configured in wrangler.toml but smaller.
+  e.READS = {
+    async limit({ key }) {
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+      return { success: counts.get(key) <= 3 };
+    },
+  };
+  await call(e, "PUT", "/v1/admin/tafsirs/14/chapters/1", AUTH, "{}");
+  const read = (address) => call(e, "GET", "/v1/tafsirs/14/chapters/1", { ...APP, "cf-connecting-ip": address });
+
+  for (let attempt = 0; attempt < 3; attempt++) assert.equal((await read("203.0.113.7")).status, 200);
+  const refused = await read("203.0.113.7");
+  assert.equal(refused.status, 429);
+  assert.equal(refused.headers.get("retry-after"), "10");
+  assert.equal((await read("203.0.113.8")).status, 200);
+  // Requests without the app's id are turned away before they are counted, and the sync job is never limited.
+  assert.equal((await call(e, "GET", "/v1/tafsirs/14/chapters/1", { "cf-connecting-ip": "203.0.113.9" })).status, 403);
+  assert.equal(counts.has("203.0.113.9"), false);
+  assert.equal((await call(e, "PUT", "/v1/admin/tafsirs/14/chapters/2", { ...AUTH, "cf-connecting-ip": "203.0.113.7" }, "{}")).status, 200);
+});

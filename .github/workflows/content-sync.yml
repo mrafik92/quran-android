@@ -1,5 +1,5 @@
 name: Content sync
-# Keeps the content backend's copy of Tafsir Ibn Kathir current through Quran Foundation's Content Sync.
+# Keeps the content backend's copies of Quran Foundation tafsirs current through its Content Sync.
 # It runs on a schedule or by hand only, never for a pull request, so a fork can't reach the secrets.
 on:
   schedule:
@@ -35,6 +35,7 @@ jobs:
           QF_CLIENT_ID: ${{ inputs.environment == 'prelive' && vars.QF_PRELIVE_CLIENT_ID || vars.QF_CLIENT_ID }}
           QF_CLIENT_SECRET: ${{ inputs.environment == 'prelive' && secrets.QF_PRELIVE_CLIENT_SECRET || secrets.QF_CLIENT_SECRET }}
           QF_SCOPE: ${{ vars.QF_SCOPE || 'content.sync.read' }}
+          TAFSIR_IDS: ${{ vars.TAFSIR_IDS || '14' }}
           CONTENT_BASE_URL: ${{ vars.CONTENT_BASE_URL }}
           CONTENT_UPLOAD_TOKEN: ${{ secrets.CONTENT_UPLOAD_TOKEN }}
           CONTENT_REPLACE_ENVIRONMENT: ${{ inputs.replace && 'true' || 'false' }}

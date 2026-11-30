@@ -9,3 +9,15 @@ workers_dev = true
 [[kv_namespaces]]
 binding = "CONTENT"
 id = "aa38dbb7d119456280dcca44a79362d8"
+
+# Reads allowed from one address in 10 seconds at one Cloudflare location. Cloudflare's count is approximate and
+# loose. Measured live on 2026-11-30: at 4 reads a second nothing was refused; at about 60 a second, 1% were; and
+# with the limit set to 20, half of a 300-read burst was. So this slows a client that hammers the Worker and is
+# not a quota. A refused read still counts toward the plan's daily requests. Downloading a tafsir is 114 reads.
+[[ratelimits]]
+name = "READS"
+namespace_id = "1001"
+
+  [ratelimits.simple]
+  limit = 100
+  period = 10
