@@ -1,17 +1,21 @@
 ---
 name: Bug report
-about: Report a reproducible Android or Quran content issue
+about: Report something in the app that doesn't work as expected
 labels: bug
 ---
 
-## Reproduction
+## Steps to reproduce
 
-Include the app version, Android version, device, and steps.
+1.
 
 ## Expected and actual behavior
 
-For content errors, include the surah and ayah, the edition or reciter, and the upstream source when available.
+## Environment
 
-## Verification
+- App version (Android Settings → Apps → القرآن (Quran) → App info):
+- Android version:
+- Device:
 
-Describe how to confirm the fix.
+## Screenshots or logs
+
+Optional.
