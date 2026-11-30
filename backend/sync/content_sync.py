@@ -148,17 +148,33 @@ def changes(http, api_base, headers, tafsir, sync_token):
 
 
 def run(http, env, now=None):
+    """Syncs every tafsir named in TAFSIR_IDS. One that fails doesn't stop the others, and fails the run at the end."""
     environment = env.get("QF_ENV", "prelive")
     auth_base, api_base = HOSTS[environment]
-    tafsir = int(env.get("TAFSIR_ID", "14"))
-    backend = env["CONTENT_BASE_URL"].rstrip("/")
-    admin = {"Authorization": f"Bearer {env['CONTENT_UPLOAD_TOKEN']}"}
-    state_url = f"{backend}/v1/admin/state/tafsirs-{tafsir}-{environment}"
+    tafsirs = [int(value) for value in env.get("TAFSIR_IDS", "14").split(",") if value.strip()]
     now = now or datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     scope = env.get("QF_SCOPE", "content.sync.read")
     token = access_token(http, auth_base, env["QF_CLIENT_ID"], env["QF_CLIENT_SECRET"], scope)
     quran = {"x-auth-token": token, "x-client-id": env["QF_CLIENT_ID"]}
+
+    actions, failures = {}, []
+    for tafsir in tafsirs:
+        try:
+            actions[tafsir] = sync_tafsir(http, env, environment, api_base, quran, tafsir, now)
+        except Exception as error:
+            print(f"{environment} tafsirs:{tafsir}: failed: {error}")
+            failures.append(tafsir)
+    if failures:
+        raise RuntimeError("tafsirs " + ", ".join(map(str, failures)) + " did not sync")
+    return actions
+
+
+def sync_tafsir(http, env, environment, api_base, quran, tafsir, now):
+    """One tafsir's sync. Each keeps its own token, since a token belongs to the resource filter it was issued for."""
+    backend = env["CONTENT_BASE_URL"].rstrip("/")
+    admin = {"Authorization": f"Bearer {env['CONTENT_UPLOAD_TOKEN']}"}
+    state_url = f"{backend}/v1/admin/state/tafsirs-{tafsir}-{environment}"
 
     state = http.json("GET", state_url, admin, missing_ok=True) or {}
     manifest = http.json("GET", f"{backend}/v1/tafsirs/{tafsir}", {"x-app-id": APP_ID}, missing_ok=True) or {}

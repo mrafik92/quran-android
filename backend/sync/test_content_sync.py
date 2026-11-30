@@ -89,7 +89,7 @@ class FakeHttp:
     """Quran Foundation and the Worker, in memory."""
 
     def __init__(self, rows, mutations, store=None):
-        self.rows, self.mutations, self.store, self.calls = rows, mutations, store or {}, []
+        self.rows, self.mutations, self.store, self.calls, self.broken = rows, mutations, store or {}, [], set()
 
     def request(self, method, url, headers=None, body=None, missing_ok=False):
         self.calls.append((method, url.split("?")[0]))
@@ -114,9 +114,14 @@ class FakeHttp:
             return b'{"access_token":"access"}'
         assert headers == {"x-auth-token": "access", "x-client-id": "client"}
         if "/resources/sync" in url:
-            page = {"has_more": False, "next_page_url": None, "next_sync_token": "token-2", "mutations": self.mutations}
+            tafsir = int(url.split("tafsirs%3A", 1)[1].split("&", 1)[0])
+            mutations = [{**m, "resource_id": tafsir} for m in self.mutations]
+            page = {"has_more": False, "next_page_url": None, "next_sync_token": "token-2", "mutations": mutations}
             return json.dumps({"sync": page}).encode()
-        if url.endswith("/resources/snapshots/tafsirs/14"):
+        if "/resources/snapshots/tafsirs/" in url:
+            tafsir = int(url.rsplit("/", 1)[1])
+            if tafsir in self.broken:
+                raise RuntimeError(f"GET snapshot answered 500")
             return json.dumps({"sync_sequence": 9, "records": self.rows}).encode()
         raise AssertionError(url)
 
@@ -136,7 +141,7 @@ ADMIN = "/v1/admin/tafsirs/14"
 class Run(unittest.TestCase):
     def test_a_first_sync_uploads_every_surah_then_the_manifest_then_the_token(self):
         http = FakeHttp([row(1, "1:1", "<p>a</p>"), row(2, "2:1", "<p>b</p>", "2:1", "2:2")], CREATE)
-        self.assertEqual(run(http, ENV, now="2026-11-30T00:00:00Z"), "replace")
+        self.assertEqual(run(http, ENV, now="2026-11-30T00:00:00Z"), {14: "replace"})
 
         first = json.loads(http.store[f"{ADMIN}/chapters/1"])
         self.assertEqual(first["rows"], [{"verse_key": "1:1", "text": "<p>a</p>"}])
@@ -153,7 +158,7 @@ class Run(unittest.TestCase):
         http.calls.clear()
         http.rows = [row(1, "1:1", "<p>a</p>"), row(3, "3:1", "<p>new</p>")]
         http.mutations = [{"type": "ROW_UPDATE", "sequence": 2, "resource_group": "tafsirs", "resource_id": 14}]
-        self.assertEqual(run(http, ENV, now="2026-12-01T00:00:00Z"), "replace")
+        self.assertEqual(run(http, ENV, now="2026-12-01T00:00:00Z"), {14: "replace"})
 
         changed = [(method, path.rsplit("/chapters/", 1)[1]) for method, path in http.calls if "/chapters/" in path]
         self.assertEqual(changed, [("PUT", "3"), ("DELETE", "2")])
@@ -164,7 +169,7 @@ class Run(unittest.TestCase):
         run(http, ENV, now="2026-11-30T00:00:00Z")
         http.calls.clear()
         http.mutations = []
-        self.assertEqual(run(http, ENV, now="2026-12-01T00:00:00Z"), "keep")
+        self.assertEqual(run(http, ENV, now="2026-12-01T00:00:00Z"), {14: "keep"})
         manifest = json.loads(http.store[f"{ADMIN}/manifest"])
         self.assertEqual((manifest["synced_at"], manifest["checked_at"]), ("2026-11-30T00:00:00Z", "2026-12-01T00:00:00Z"))
         self.assertFalse(any("/chapters/" in path or "/snapshots/" in path for _, path in http.calls))
@@ -173,7 +178,7 @@ class Run(unittest.TestCase):
         http = FakeHttp([row(1, "1:1", "<p>a</p>")], CREATE)
         run(http, ENV, now="2026-11-30T00:00:00Z")
         http.mutations = [{"type": "RESOURCE_DELETE", "sequence": 3, "resource_group": "tafsirs", "resource_id": 14}]
-        self.assertEqual(run(http, ENV, now="2026-12-01T00:00:00Z"), "delete")
+        self.assertEqual(run(http, ENV, now="2026-12-01T00:00:00Z"), {14: "delete"})
         self.assertNotIn(f"{ADMIN}/chapters/1", http.store)
         self.assertEqual(json.loads(http.store[f"{ADMIN}/manifest"])["chapters"], {})
 
@@ -189,11 +194,24 @@ class Run(unittest.TestCase):
         run(http, {**ENV, "QF_ENV": "prelive"}, now="2026-11-30T00:00:00Z")
         http.rows = [row(1, "1:1", "<p>real</p>")]
         switched = {**ENV, "CONTENT_REPLACE_ENVIRONMENT": "true"}
-        self.assertEqual(run(http, switched, now="2026-12-01T00:00:00Z"), "replace")
+        self.assertEqual(run(http, switched, now="2026-12-01T00:00:00Z"), {14: "replace"})
         manifest = json.loads(http.store[f"{ADMIN}/manifest"])
         self.assertEqual((manifest["environment"], sorted(manifest["chapters"])), ("production", ["1"]))
         self.assertNotIn(f"{ADMIN}/chapters/2", http.store)
         self.assertIn("<p>real</p>", http.store[f"{ADMIN}/chapters/1"].decode())
+
+    def test_several_tafsirs_sync_separately_and_one_failure_does_not_stop_the_rest(self):
+        http = FakeHttp([row(1, "1:1", "<p>a</p>")], CREATE)
+        http.broken = {15}
+        with self.assertRaises(RuntimeError) as failure:
+            run(http, {**ENV, "TAFSIR_IDS": "14, 15,90"}, now="2026-11-30T00:00:00Z")
+        self.assertIn("15", str(failure.exception))
+        for tafsir, synced in ((14, True), (15, False), (90, True)):
+            self.assertEqual(f"/v1/admin/tafsirs/{tafsir}/chapters/1" in http.store, synced)
+            self.assertEqual(f"/v1/admin/state/tafsirs-{tafsir}-production" in http.store, synced)
+        self.assertEqual(json.loads(http.store["/v1/admin/tafsirs/90/chapters/1"])["resource_id"], 90)
+        # One token request serves them all.
+        self.assertEqual(sum(1 for _, path in http.calls if path.endswith("/oauth2/token")), 1)
 
     def test_a_failed_upload_leaves_the_old_token_so_the_next_run_repeats(self):
         http = FakeHttp([row(1, "1:1", "<p>a</p>")], CREATE)

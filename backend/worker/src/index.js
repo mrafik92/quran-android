@@ -11,6 +11,8 @@ const ADMIN_CHAPTER = /^\/v1\/admin\/tafsirs\/(\d{1,6})\/chapters\/(\d{1,3})$/;
 const ADMIN_STATE = /^\/v1\/admin\/state\/([a-z0-9-]{1,64})$/;
 
 const JSON_TYPE = "application/json; charset=utf-8";
+/** The rate limit's window, which is when a refused reader may try again. */
+const RETRY_AFTER_SECONDS = 10;
 
 export default {
   fetch(request, env) {
@@ -23,12 +25,27 @@ export async function handle(request, env) {
   if (pathname.startsWith("/v1/admin/")) return admin(request, env, pathname);
   if (request.method !== "GET" && request.method !== "HEAD") return text(405, "Method not allowed");
   if (request.headers.get("x-app-id") !== APP_ID) return text(403, "Forbidden");
+  if (await limited(request, env)) {
+    return new Response("Too many requests", { status: 429, headers: { "retry-after": String(RETRY_AFTER_SECONDS) } });
+  }
 
   let match = CHAPTER.exec(pathname);
   if (match && validChapter(match[2])) return read(request, env, chapterKey(match[1], match[2]));
   match = MANIFEST.exec(pathname);
   if (match) return read(request, env, manifestKey(match[1]));
   return text(404, "Not found");
+}
+
+/**
+ * Whether this address has read too much in the last few seconds. The limit is set in wrangler.toml. Cloudflare
+ * counts it per location and lets a burst overshoot, so it is a brake on abuse and not an exact quota. It sits
+ * well above what downloading a tafsir needs, since people on one mobile network can share an address. The app
+ * waits and retries on 429.
+ */
+async function limited(request, env) {
+  if (!env.READS) return false;
+  const { success } = await env.READS.limit({ key: request.headers.get("cf-connecting-ip") ?? "unknown" });
+  return !success;
 }
 
 /** A stored document, or 304 when the app already has this version. */
