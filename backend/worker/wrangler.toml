@@ -2,7 +2,10 @@
 name = "quran-android-content"
 main = "src/index.js"
 compatibility_date = "2026-11-01"
-workers_dev = true
+# Served on a hostname of the maintainer's domain only. A custom security rule on that zone blocks requests
+# without the app's id before they reach the Worker, and the workers.dev address would bypass it.
+workers_dev = false
+routes = [{ pattern = "quran-content.rafikii.co", custom_domain = true }]
 
 # Holds the synced surahs, the manifest and the sync job's token. The upload token is a Worker secret, set with
 # `npx wrangler secret put UPLOAD_TOKEN`, and is never written here.
