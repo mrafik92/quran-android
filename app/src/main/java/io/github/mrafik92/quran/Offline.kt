@@ -56,7 +56,7 @@ internal object Offline {
 
     /**
      * Where the player reads an ayah: the downloaded file when the reciter's ayah is on the device, otherwise
-     * EveryAyah through the played-audio cache, which keeps what was heard for offline replay.
+     * the reciter's audio host through the played-audio cache, which keeps what was heard for offline replay.
      */
     fun recitationSource(context: Context): DataSource.Factory {
         val app = context.applicationContext
@@ -128,7 +128,7 @@ internal fun DownloadItem.delete(store: OfflineStore) = when (this) {
 
 /**
  * Sizes measured from the providers, for the Downloads screen before anything is downloaded: EveryAyah's file
- * listing for each reciter's 6,236 ayat, and the stored notes of every surah for each edition. An item missing here
+ * listing for each reciter's 6,236 ayat, which Quran Foundation's mirror matches, and the stored notes of every surah for each edition. An item missing here
  * shows no estimate until it is on the device.
  */
 internal object DownloadEstimates {

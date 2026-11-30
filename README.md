@@ -33,7 +33,7 @@ The screenshots show a clean checkout, which uses the bundled Amiri Quran font. 
 - Long-press a word to see its meaning from the [Quranpedia](https://quranpedia.net/) glossaries. If the glossaries have no entry for that word, the app offers the ayah's tafseer instead.
 
 **Listening and memorization**
-- Stream recitation from any ayah by any of ten reciters, including Mishary Alafasy, Mahmoud Khalil Al-Hussary, Abdul Basit, Al-Minshawi and Maher Al-Muaiqly. Switch reciters from the player bar, and control playback from the lock screen.
+- Stream recitation from any ayah by any of eight reciters, including Mishary Alafasy, Mahmoud Khalil Al-Hussary, Abdul Basit, Al-Minshawi and Maher Al-Muaiqly. Switch reciters from the player bar, and control playback from the lock screen.
 - Repeat a passage: choose Repeat from here on its first ayah, then tap its last ayah.
 - Hide the page and reveal it word by word to test your recall.
 - Recite from memory into the microphone, and hidden words appear as you say them. Recognition runs fully on the device with [whisper.cpp](https://github.com/ggml-org/whisper.cpp). It needs the optional local models below.
@@ -92,7 +92,7 @@ The app's source code is licensed under the [GNU General Public License v3.0](LI
 - **Typeface**: [Amiri Quran](https://aliftype.com/amiri/), © 2010–2022 The Amiri Quran Project Authors, under the SIL Open Font License 1.1 ([license](app/src/main/assets/amiri-quran-OFL.txt)).
 - **Translations and tafseer**: [QuranEnc](https://quranenc.com/) (Rowwad Translation Center, Noor International Center, and the Arabic tafseer editions) and [Quran.com](https://quran.com/) (Tafsir Ibn Kathir). The app fetches these when needed and credits each edition in the app.
 - **Word meanings**: [Quranpedia](https://quranpedia.net/) glossaries, with each book credited.
-- **Recitation audio**: streamed from [EveryAyah](https://everyayah.com/). `scripts/check_reciters.py` checks that every reciter serves each surah's first and last ayah.
+- **Recitation audio**: five reciters from [Quran Foundation](https://quranicaudio.com/)'s audio host, and Al-Muaiqly, Al-Ajamy and Al-Qatami from [EveryAyah](https://everyayah.com/). `scripts/check_reciters.py` checks that each reciter's host serves every surah's first and last ayah.
 - **Speech recognition**: [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (MIT), included as a submodule.
 
 The app's Sources dialog lists every provider with a link. If you redistribute a build, check each provider's terms first, especially for the optional local assets above.

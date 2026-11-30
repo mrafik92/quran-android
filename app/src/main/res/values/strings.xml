@@ -237,7 +237,10 @@
     <string name="source_tajweed">ألوان التجويد، QCF V4، مجمّع الملك فهد لطباعة المصحف الشريف / Quran Foundation</string>
     <string name="source_passages">المقاطع الموضوعية، Qur’an QA 2023</string>
     <string name="source_amiri">خط أميري القرآن، SIL Open Font License</string>
-    <string name="source_recitations">التلاوات، EveryAyah</string>
+    <!-- Reciters' short names, then the host that serves their recordings. -->
+    <string name="source_recitations">تلاوات %1$s، %2$s</string>
+    <string name="audio_host_quran_foundation">Quran Foundation (QuranicAudio)</string>
+    <string name="audio_host_everyayah">EveryAyah</string>
     <!-- Downloads for offline use. -->
     <string name="downloads">التنزيلات</string>
     <string name="downloads_hint">احفظ التلاوات والتفاسير على الجهاز لاستخدامها دون اتصال.</string>

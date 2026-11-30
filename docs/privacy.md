@@ -44,7 +44,7 @@ title: Privacy policy · سياسة الخصوصية
 | [QuranEnc](https://quranenc.com/) | الترجمات والتفاسير العربية |
 | [Quran.com](https://quran.com/) عبر واجهات Quran Foundation ([سياسة الخصوصية](https://quran.com/privacy)) | تفسير ابن كثير والتحقق من الكلمات |
 | [Quranpedia](https://quranpedia.net/) | معاني الكلمات |
-| [EveryAyah](https://everyayah.com/) | التلاوات الصوتية |
+| Quran Foundation ([QuranicAudio](https://quranicaudio.com/)) و [EveryAyah](https://everyayah.com/) | التلاوات الصوتية |
 
 نص القرآن وبياناته العامة يُجلَبان من هذه الواجهات دون جمع أي بيانات شخصية من المصدر. هذه الجهات مستقلة عن التطبيق ولها سياساتها.
 
@@ -122,7 +122,7 @@ When online, the app fetches content directly from the providers below. Each one
 | [QuranEnc](https://quranenc.com/) | Translations and Arabic tafseers |
 | [Quran.com](https://quran.com/) through the Quran Foundation APIs ([privacy policy](https://quran.com/privacy)) | Tafsir Ibn Kathir and word verification |
 | [Quranpedia](https://quranpedia.net/) | Word meanings |
-| [EveryAyah](https://everyayah.com/) | Recitation audio |
+| Quran Foundation's [QuranicAudio](https://quranicaudio.com/) host and [EveryAyah](https://everyayah.com/) | Recitation audio |
 
 Public Quran text and metadata are retrieved from these APIs without collecting personal data from the source. The providers are independent of this app and have their own policies.
 
