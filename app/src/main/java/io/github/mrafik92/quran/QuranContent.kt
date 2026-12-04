@@ -42,6 +42,29 @@ data class Surah(
     val revelation: String = "",
     val tanzilName: String = name
 )
+private fun XmlPullParser.surah(): Surah {
+    val number = getAttributeValue(null, "index").toInt()
+    return Surah(
+        number,
+        SurahTransliterations[number - 1],
+        getAttributeValue(null, "name"),
+        getAttributeValue(null, "ayas").toInt(),
+        getAttributeValue(null, "type").orEmpty(),
+        tanzilName = getAttributeValue(null, "tname")
+    )
+}
+
+/** The 114 surahs alone, for callers such as the car's browse list that don't need the text or the pages. */
+fun loadSurahs(assets: AssetManager): List<Surah> = assets.open("quran-data.xml").use { input ->
+    val xml = Xml.newPullParser()
+    xml.setInput(input, "UTF-8")
+    buildList {
+        while (xml.next() != XmlPullParser.END_DOCUMENT) {
+            if (xml.eventType == XmlPullParser.START_TAG && xml.name == "sura") add(xml.surah())
+        }
+    }.also { check(it.size == 114) }
+}
+
 data class Quran(
     val surahs: List<Surah>,
     val juzStarts: List<VerseKey>,
@@ -74,17 +97,7 @@ data class Quran(
                 while (xml.next() != XmlPullParser.END_DOCUMENT) {
                     if (xml.eventType != XmlPullParser.START_TAG) continue
                     when (xml.name) {
-                        "sura" -> {
-                            val number = xml.getAttributeValue(null, "index").toInt()
-                            chapters += Surah(
-                                number,
-                                SurahTransliterations[number - 1],
-                                xml.getAttributeValue(null, "name"),
-                                xml.getAttributeValue(null, "ayas").toInt(),
-                                xml.getAttributeValue(null, "type").orEmpty(),
-                                tanzilName = xml.getAttributeValue(null, "tname")
-                            )
-                        }
+                        "sura" -> chapters += xml.surah()
                         "juz", "page", "quarter" -> when (xml.name) {
                             "juz" -> juzStarts
                             "page" -> pageStarts
