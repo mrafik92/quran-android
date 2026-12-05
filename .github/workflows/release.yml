@@ -1,39 +1,99 @@
-name: Internal APK release
+name: Release
+# Publishes the APK that Android CI built on main as a GitHub prerelease tagged v<versionName>.
+# It runs after each successful CI run on main and skips a version that already has a tag, so
+# bumping versionName in app/build.gradle.kts is what makes a new release. Run it by hand to
+# release the latest successful CI build on main, optionally under another tag such as
+# v0.7.34-alpha.1. This replaces the manual Internal APK release.
 on:
+  workflow_run:
+    workflows: [Android CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       tag:
-        description: 'New version tag, e.g. v0.1.0-alpha.1'
-        required: true
+        description: Tag to release under instead of v<versionName>, e.g. v0.7.34-alpha.1
+        required: false
 
 permissions:
+  actions: read
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   release:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' ||
+      github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
+      - name: Find the CI run
+        id: run
+        env:
+          EVENT_RUN_ID: ${{ github.event.workflow_run.id }}
+          EVENT_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          if [ -n "$EVENT_RUN_ID" ]; then
+            run_id=$EVENT_RUN_ID sha=$EVENT_SHA
+          else
+            read -r run_id sha < <(gh run list -R "$GITHUB_REPOSITORY" --workflow android.yml \
+              --branch main --event push --status success -L 1 --json databaseId,headSha \
+              --jq '.[0] | "\(.databaseId) \(.headSha)"')
+          fi
+          [ -n "$run_id" ] && [ -n "$sha" ]
+          echo "id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
-          submodules: true
-      - uses: actions/setup-java@v4
+          ref: ${{ steps.run.outputs.sha }}
+          sparse-checkout: app/build.gradle.kts
+          sparse-checkout-cone-mode: false
+      - name: Read the version
+        id: version
+        env:
+          TAG_INPUT: ${{ inputs.tag }}
+        run: |
+          version=$(sed -nE 's/^ *versionName = "([^"]+)".*/\1/p' app/build.gradle.kts)
+          code=$(sed -nE 's/^ *versionCode = ([0-9]+).*/\1/p' app/build.gradle.kts)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]
+          [[ "$code" =~ ^[0-9]+$ ]]
+          tag=${TAG_INPUT:-v$version}
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" > /dev/null 2>&1; then
+            echo "::notice::$tag is already released. Bump versionName and versionCode to release this build."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+          printf 'version=%s\ncode=%s\ntag=%s\n' "$version" "$code" "$tag" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@v4
+        if: steps.version.outputs.skip != 'true'
         with:
-          distribution: temurin
-          java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Install Android SDK packages
+          name: quran-debug
+          run-id: ${{ steps.run.outputs.id }}
+          github-token: ${{ github.token }}
+          path: apk
+      - name: Publish the prerelease
+        if: steps.version.outputs.skip != 'true'
+        env:
+          CODE: ${{ steps.version.outputs.code }}
+          TAG: ${{ steps.version.outputs.tag }}
+          SHA: ${{ steps.run.outputs.sha }}
+          RUN_ID: ${{ steps.run.outputs.id }}
         run: |
-          # The runner image ships the command-line tools without putting them on PATH.
-          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
-          yes | "$sdkmanager" --licenses > /dev/null
-          "$sdkmanager" 'platforms;android-36' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.31.6'
-      - run: python3 scripts/check_quran.py
-      - run: ./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.tag }}
-        run: |
-          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]
-          gh release create "$RELEASE_TAG" app/build/outputs/apk/debug/app-debug.apk \
-            --target "$GITHUB_SHA" --prerelease --generate-notes
+          apk="quran-android-${TAG#v}-debug.apk"
+          mv apk/app-debug.apk "$apk"
+          sha256sum "$apk"
+          {
+            echo "Debug-signed internal preview, versionCode $CODE, built by [Android CI]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$RUN_ID)."
+            echo
+            echo "CI builds without the local Madani page fonts, tajweed fonts, passage dataset and recitation models, so this APK uses Tanzil page starts and the Amiri Quran font and has no Tajweed, Passages or recitation practice. It is signed with a debug key, so it can't update a direct-install release build."
+            echo
+            echo "SHA-256: \`$(sha256sum "$apk" | cut -d' ' -f1)\`"
+          } > notes.md
+          gh release create "$TAG" "$apk" -R "$GITHUB_REPOSITORY" --target "$SHA" \
+            --title "$TAG" --prerelease --notes-file notes.md --generate-notes
