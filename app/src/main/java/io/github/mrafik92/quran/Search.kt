@@ -57,7 +57,7 @@ internal fun normalizeArabic(text: String): String {
 }
 
 /** Letters only, lowercase, so "Al-Baqara" is found by "baqara" or "al baqara". */
-private fun latinKey(text: String) = text.lowercase().filter { it in 'a'..'z' }
+internal fun latinKey(text: String) = text.lowercase().filter { it in 'a'..'z' }
 
 /** How many recent searches are kept. */
 internal const val RecentSearchLimit = 10
