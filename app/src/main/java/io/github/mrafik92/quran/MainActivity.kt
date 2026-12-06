@@ -268,8 +268,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         // Leaving the app with Back ends recitation too. Locking the screen or going Home does not
-        // finish the activity, so playback and the lock-screen controls continue there.
-        if (isFinishing) controller?.run {
+        // finish the activity, so playback and the lock-screen controls continue there. A connected car keeps it.
+        if (isFinishing && controller?.sessionExtras?.getBoolean(CAR_CONNECTED) != true) controller?.run {
             stop()
             clearMediaItems()
         }

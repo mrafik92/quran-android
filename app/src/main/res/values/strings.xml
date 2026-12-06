@@ -130,6 +130,10 @@
     <string name="playback_speed">سرعة التلاوة %1$s</string>
     <string name="reciter">القارئ</string>
     <string name="change_reciter">تغيير القارئ</string>
+    <!-- Android Auto: the first row of the surah list, which resumes recitation. -->
+    <string name="car_continue">المتابعة من آخر موضع</string>
+    <!-- The ayah, then the reciter. -->
+    <string name="car_continue_detail">%1$s · %2$s</string>
     <string name="reciter_alafasy">مشاري راشد العفاسي</string>
     <string name="reciter_husary">محمود خليل الحصري</string>
     <string name="reciter_alafasy_short">العفاسي</string>
