@@ -20,14 +20,8 @@ import androidx.media3.datasource.cache.SimpleCache
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import java.io.ByteArrayInputStream
-import java.io.Closeable
+import okio.Path.Companion.toOkioPath
 import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
-import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URI
 
 /** The offline files and the played-audio cache, one of each per process. */
 @OptIn(markerClass = [UnstableApi::class])
@@ -39,12 +33,12 @@ internal object Offline {
     @Volatile private var playedAudio: SimpleCache? = null
 
     fun store(context: Context): OfflineStore = store ?: synchronized(this) {
-        store ?: OfflineStore(File(context.applicationContext.noBackupFilesDir, "offline")).also { store = it }
+        store ?: OfflineStore(File(context.applicationContext.noBackupFilesDir, "offline").toOkioPath()).also { store = it }
     }
 
     fun playedAudio(context: Context): SimpleCache = playedAudio ?: synchronized(this) {
         playedAudio ?: SimpleCache(
-            store(context).audioCacheDirectory, playedAudioEvictor(), StandaloneDatabaseProvider(context.applicationContext)
+            store(context).audioCacheDirectory.toFile(), playedAudioEvictor(), StandaloneDatabaseProvider(context.applicationContext)
         ).also { playedAudio = it }
     }
 
@@ -62,7 +56,7 @@ internal object Offline {
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         val store = store(app)
         return ResolvingDataSource.Factory(DefaultDataSource.Factory(app, network)) { spec ->
-            store.downloadedAudio(spec.uri.toString())?.let { spec.withUri(Uri.fromFile(it)) } ?: spec
+            store.downloadedAudio(spec.uri.toString())?.let { spec.withUri(Uri.fromFile(it.toFile())) } ?: spec
         }
     }
 
@@ -255,101 +249,5 @@ internal object DownloadQueue {
         } catch (_: IllegalStateException) {
             // Android refuses foreground services started from the background. The queue waits for the app.
         }
-    }
-}
-
-/**
- * A response body for [fetchToFile]: its status, the length of this response, and the whole file's length when the
- * server names it in `Content-Range`.
- */
-internal class HttpBody(
-    val status: Int,
-    val length: Long?,
-    val stream: InputStream,
-    val fileLength: Long? = null,
-    private val onClose: () -> Unit = {}
-) : Closeable {
-    override fun close() {
-        try {
-            stream.close()
-        } finally {
-            onClose()
-        }
-    }
-}
-
-internal class HttpStatusException(val status: Int) : IOException("HTTP $status")
-
-/**
- * Downloads one file into its partial file and moves it into place once complete. Bytes already in the partial file
- * from an interrupted attempt are asked for again only if the server can't continue from them. [open] receives the
- * offset to ask for, and [onBytes] each chunk's size, and may throw to stop.
- */
-internal fun fetchToFile(store: OfflineStore, target: File, open: (Long) -> HttpBody, onBytes: (Int) -> Unit = {}) {
-    val partial = store.partialFile(target)
-    checkNotNull(target.parentFile).mkdirs()
-    val offset = if (partial.isFile) partial.length() else 0L
-    open(offset).use { body ->
-        val append = when (body.status) {
-            206 -> offset > 0
-            200 -> false
-            416 -> {
-                // Stopped after the last byte but before the move, the partial file is the whole file. Otherwise
-                // the server can't continue from these bytes, so they don't belong to its file. Start again.
-                if (offset > 0 && body.fileLength == offset) null
-                else {
-                    partial.delete()
-                    throw IOException("Range not satisfiable")
-                }
-            }
-            else -> throw HttpStatusException(body.status)
-        }
-        if (append == null) return@use
-        var written = 0L
-        FileOutputStream(partial, append).use { output ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val count = body.stream.read(buffer)
-                if (count < 0) break
-                output.write(buffer, 0, count)
-                written += count
-                onBytes(count)
-            }
-            output.fd.sync()
-        }
-        if (body.length != null && written != body.length) throw IOException("Incomplete download")
-    }
-    if (!partial.renameTo(target)) throw IOException("Can't move $partial into place")
-}
-
-/** Opens [url] for [fetchToFile], asking for the bytes from [offset] on. */
-internal fun openRange(url: String, offset: Long): HttpBody {
-    val connection = URI(url).toURL().openConnection() as HttpURLConnection
-    connection.connectTimeout = 15_000
-    connection.readTimeout = 20_000
-    // Compressed responses would make the byte offsets and lengths meaningless.
-    connection.setRequestProperty("Accept-Encoding", "identity")
-    if (offset > 0) connection.setRequestProperty("Range", "bytes=$offset-")
-    return try {
-        val status = connection.responseCode
-        val length = connection.getHeaderField("Content-Length")?.toLongOrNull()
-        val fileLength = connection.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
-        val stream = if (status in 200..299) connection.inputStream else ByteArrayInputStream(ByteArray(0))
-        HttpBody(status, length, stream, fileLength) { connection.disconnect() }
-    } catch (error: IOException) {
-        connection.disconnect()
-        throw error
-    }
-}
-
-/** Downloads text from [url]. */
-internal fun fetchText(url: String): String {
-    val connection = URI(url).toURL().openConnection() as HttpURLConnection
-    connection.connectTimeout = 10_000
-    connection.readTimeout = 10_000
-    return try {
-        connection.inputStream.bufferedReader().use { it.readText() }
-    } finally {
-        connection.disconnect()
     }
 }

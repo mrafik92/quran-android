@@ -1,7 +1,6 @@
 package io.github.mrafik92.quran
 
 import androidx.annotation.StringRes
-import org.json.JSONObject
 
 enum class Edition(
     @StringRes val label: Int,
@@ -38,37 +37,12 @@ enum class Edition(
      * The surah's notes by ayah. QuranEnc has a note for every ayah. Quran.com leaves out ayat its source
      * explains nowhere on their own, so those have no entry.
      */
-    fun read(surah: Surah): Map<Int, StudyNote> = when (provider) {
-        EditionProvider.QuranEnc -> readQuranEnc(surah)
-        EditionProvider.QuranCom -> readQuranCom(surah)
-    }
-
-    private fun readQuranEnc(surah: Surah): Map<Int, StudyNote> {
-        val results = JSONObject(fetchText("https://quranenc.com/api/v1/translation/sura/$key/${surah.number}"))
-            .getJSONArray("result")
-        val notes = buildMap {
-            for (index in 0 until results.length()) {
-                val row = results.getJSONObject(index)
-                check(row.getInt("sura") == surah.number)
-                val footnotes = if (row.isNull("footnotes")) "" else row.getString("footnotes")
-                put(row.getInt("aya"), StudyNote(row.getString("translation"), footnotes))
-            }
-        }
-        check(notes.keys == (1..surah.count).toSet())
-        return notes
-    }
-
-    private fun readQuranCom(surah: Surah): Map<Int, StudyNote> {
-        val response = JSONObject(
-            fetchText("https://api.quran.com/api/v4/tafsirs/$quranComId/by_chapter/${surah.number}?per_page=${surah.count}")
+    suspend fun read(surah: Surah): Map<Int, StudyNote> = when (provider) {
+        EditionProvider.QuranEnc ->
+            quranEncNotes(fetchText("https://quranenc.com/api/v1/translation/sura/$key/${surah.number}"), surah)
+        EditionProvider.QuranCom -> quranComTafsirNotes(
+            fetchText("https://api.quran.com/api/v4/tafsirs/$quranComId/by_chapter/${surah.number}?per_page=${surah.count}"),
+            surah
         )
-        check(response.getJSONObject("pagination").getInt("total_pages") == 1)
-        val rows = response.getJSONArray("tafsirs")
-        return quranComNotes((0 until rows.length()).map { index ->
-            val row = rows.getJSONObject(index)
-            val key = checkNotNull(VerseKey.parse(row.getString("verse_key")))
-            check(key.surah == surah.number && key.ayah in 1..surah.count)
-            key.ayah to row.getString("text")
-        })
     }
 }

@@ -1,29 +1,29 @@
 package io.github.mrafik92.quran
 
-import org.junit.After
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import java.io.ByteArrayInputStream
-import java.io.ByteArrayOutputStream
-import java.io.File
-import java.io.IOException
-import java.nio.file.Files
+import kotlinx.coroutines.test.runTest
+import okio.Buffer
+import okio.IOException
+import kotlin.test.AfterTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class OfflineStoreTest {
-    private val root: File = Files.createTempDirectory("offline").toFile()
+    private val root = temporaryDirectory("offline")
     private val store = OfflineStore(root)
+    private val files = store.files
 
-    @After
+    @AfterTest
     fun cleanUp() {
-        root.deleteRecursively()
+        files.deleteRecursively(root)
     }
 
     private fun roundTrip(notes: Map<Int, StudyNote>): Map<Int, StudyNote> {
-        val bytes = ByteArrayOutputStream().also { writeNotes(notes, it) }.toByteArray()
-        return readNotes(ByteArrayInputStream(bytes))
+        val bytes = Buffer().also { writeNotes(notes, it) }.readByteArray()
+        return readNotes(Buffer().write(bytes))
     }
 
     @Test
@@ -42,19 +42,32 @@ class OfflineStoreTest {
     }
 
     @Test
+    fun notesAreWrittenInTheFormatEarlierBuildsSaved() {
+        // DataOutputStream's layout: big-endian ints, and each string as its UTF-8 length and bytes.
+        val bytes = Buffer().also { writeNotes(mapOf(2 to StudyNote("نص", "f"), 1 to StudyNote("a", "")), it) }.readByteArray()
+        val expected = byteArrayOf(
+            0, 0, 0, 1, 0, 0, 0, 2,
+            0, 0, 0, 1, 0, 0, 0, 1, 'a'.code.toByte(), 0, 0, 0, 0,
+            0, 0, 0, 2, 0, 0, 0, 4, 0xD9.toByte(), 0x86.toByte(), 0xD8.toByte(), 0xB5.toByte(), 0, 0, 0, 1, 'f'.code.toByte()
+        )
+        assertEquals(expected.toList(), bytes.toList())
+        assertEquals(listOf(1, 2), readNotes(Buffer().write(bytes)).keys.toList())
+    }
+
+    @Test
     fun notesLongerThanSixtyFourKilobytesSurvive() {
         val long = "ابن كثير ".repeat(20_000)
         assertEquals(mapOf(255 to StudyNote(long, "")), roundTrip(mapOf(255 to StudyNote(long, ""))))
     }
 
-    @Test(expected = IOException::class)
+    @Test
     fun truncatedNotesAreRejected() {
-        val bytes = ByteArrayOutputStream().also { writeNotes(mapOf(1 to StudyNote("نص", "")), it) }.toByteArray()
-        readNotes(ByteArrayInputStream(bytes.copyOf(bytes.size - 1)))
+        val bytes = Buffer().also { writeNotes(mapOf(1 to StudyNote("نص", "")), it) }.readByteArray()
+        assertFailsWith<IOException> { readNotes(Buffer().write(bytes.copyOf(bytes.size - 1))) }
     }
 
     @Test
-    fun notesReadOnlineAreSavedToTheCacheAndReadFromItAfterwards() {
+    fun notesReadOnlineAreSavedToTheCacheAndReadFromItAfterwards() = runTest {
         var fetches = 0
         val online = mapOf(1 to StudyNote("first", "note"))
         assertEquals(online, store.readNotes("arabic_mokhtasar", 2) { fetches++; online })
@@ -66,9 +79,9 @@ class OfflineStoreTest {
     }
 
     @Test
-    fun aSavedCopyPastItsLimitIsReadAgainAndReplacedWhereItWas() {
+    fun aSavedCopyPastItsLimitIsReadAgainAndReplacedWhereItWas() = runTest {
         val week = 7 * 24 * 60 * 60 * 1000L
-        val later = System.currentTimeMillis() + 2 * week
+        val later = currentTimeMillis() + 2 * week
         store.readNotes("ar-tafsir-ibn-kathir", 86) { mapOf(1 to StudyNote("cached", "")) }
         store.saveDownloadedNotes("ar-tafsir-ibn-kathir", 87, mapOf(1 to StudyNote("downloaded", "")))
 
@@ -80,35 +93,35 @@ class OfflineStoreTest {
         assertEquals(fresh, store.readNotes("ar-tafsir-ibn-kathir", 87, week, later) { fresh })
         assertEquals(fresh, store.readNotes("ar-tafsir-ibn-kathir", 86, week) { error("offline") })
         // The download is still a download.
-        assertEquals(fresh, store.downloadedNotes("ar-tafsir-ibn-kathir", 87).inputStream().use(::readNotes))
+        assertEquals(fresh, files.read(store.downloadedNotes("ar-tafsir-ibn-kathir", 87)) { readNotes(this) })
         assertEquals(1, store.textUsage("ar-tafsir-ibn-kathir", 114).files)
     }
 
     @Test
-    fun aSavedCopyPastItsLimitStillShowsWhenItCannotBeReadAgain() {
+    fun aSavedCopyPastItsLimitStillShowsWhenItCannotBeReadAgain() = runTest {
         val week = 7 * 24 * 60 * 60 * 1000L
-        val later = System.currentTimeMillis() + 2 * week
+        val later = currentTimeMillis() + 2 * week
         store.saveDownloadedNotes("ar-tafsir-ibn-kathir", 1, mapOf(1 to StudyNote("downloaded", "")))
-        val shown = store.readNotes("ar-tafsir-ibn-kathir", 1, week, later) { throw java.io.IOException("offline") }
+        val shown = store.readNotes("ar-tafsir-ibn-kathir", 1, week, later) { throw IOException("offline") }
         assertEquals("downloaded", shown.getValue(1).text)
     }
 
     @Test
-    fun aCopyWithNoLimitIsNeverReadAgain() {
-        val later = System.currentTimeMillis() + 365L * 24 * 60 * 60 * 1000
+    fun aCopyWithNoLimitIsNeverReadAgain() = runTest {
+        val later = currentTimeMillis() + 365L * 24 * 60 * 60 * 1000
         store.readNotes("arabic_moyassar", 1) { mapOf(1 to StudyNote("cached", "")) }
         assertEquals("cached", store.readNotes("arabic_moyassar", 1, null, later) { error("offline") }.getValue(1).text)
     }
 
     @Test
-    fun aDownloadIsPreferredToTheCache() {
+    fun aDownloadIsPreferredToTheCache() = runTest {
         store.readNotes("arabic_moyassar", 1) { mapOf(1 to StudyNote("cached", "")) }
         store.saveDownloadedNotes("arabic_moyassar", 1, mapOf(1 to StudyNote("downloaded", "")))
         assertEquals("downloaded", store.readNotes("arabic_moyassar", 1) { error("offline") }.getValue(1).text)
     }
 
     @Test
-    fun clearingTheCacheNeverRemovesDownloads() {
+    fun clearingTheCacheNeverRemovesDownloads() = runTest {
         store.saveDownloadedNotes("arabic_moyassar", 1, mapOf(1 to StudyNote("downloaded", "")))
         store.readNotes("arabic_moyassar", 2) { mapOf(1 to StudyNote("cached", "")) }
         audioFile("Alafasy_128kbps", 1, 1, 10)
@@ -116,11 +129,11 @@ class OfflineStoreTest {
         assertEquals(0L, store.textCacheBytes())
         assertEquals("downloaded", store.readNotes("arabic_moyassar", 1) { error("offline") }.getValue(1).text)
         assertEquals(1, store.audioUsage("Alafasy_128kbps", 7).files)
-        assertFalse(store.audioCacheDirectory.startsWith(File(root, "downloads")))
+        assertFalse((root / "downloads").toString() in store.audioCacheDirectory.toString())
     }
 
     @Test
-    fun deletingADownloadLeavesTheCacheAndOtherItems() {
+    fun deletingADownloadLeavesTheCacheAndOtherItems() = runTest {
         store.saveDownloadedNotes("english_rwwad", 1, mapOf(1 to StudyNote("downloaded", "")))
         store.saveDownloadedNotes("english_saheeh", 1, mapOf(1 to StudyNote("other", "")))
         store.readNotes("english_rwwad", 2) { mapOf(1 to StudyNote("cached", "")) }
@@ -131,9 +144,9 @@ class OfflineStoreTest {
     }
 
     @Test
-    fun anUnreadableSavedFileIsFetchedAgain() {
+    fun anUnreadableSavedFileIsFetchedAgain() = runTest {
         store.saveDownloadedNotes("arabic_yaseer", 3, mapOf(1 to StudyNote("old", "")))
-        store.downloadedNotes("arabic_yaseer", 3).writeText("not notes")
+        files.write(store.downloadedNotes("arabic_yaseer", 3)) { writeUtf8("not notes") }
         assertEquals("fresh", store.readNotes("arabic_yaseer", 3) { mapOf(1 to StudyNote("fresh", "")) }.getValue(1).text)
     }
 
@@ -158,16 +171,25 @@ class OfflineStoreTest {
     }
 
     @Test
+    fun anEditionRecordAnEarlierBuildWroteReadsBack() {
+        // java.util.Properties.store wrote a date comment first and escaped the colon.
+        val written = "#Mon Dec 14 10:00:00 GMT 2026\ndownloadedAt=1700000000000\nprovider=QuranEnc\n" +
+            "lastUpdate=1794213356\nversion=1.0.21\\:b\n"
+        val file = root / "downloads" / "text" / "english_rwwad" / "edition.properties"
+        files.createDirectories(file.parent!!)
+        files.write(file) { writeUtf8(written) }
+        assertEquals(EditionRecord("QuranEnc", "1.0.21:b", 1_794_213_356L, 1_700_000_000_000L), store.editionRecord("english_rwwad"))
+    }
+
+    @Test
     fun audioIsFoundByItsAddressOnEitherHostOnlyOnceComplete() {
-        val url = Reciter.ALAFASY.url(VerseKey(114, 6))
-        assertEquals("https://mirrors.quranicaudio.com/everyayah/Alafasy_128kbps/114006.mp3", url)
-        assertEquals("https://everyayah.com/data/Nasser_Alqatami_128kbps/001001.mp3", Reciter.QATAMI.url(VerseKey(1, 1)))
+        val url = "https://mirrors.quranicaudio.com/everyayah/Alafasy_128kbps/114006.mp3"
         assertNull(store.downloadedAudio(url))
-        val file = store.audioFile(Reciter.ALAFASY.directory, 114, 6)
-        file.parentFile!!.mkdirs()
-        store.partialFile(file).writeBytes(ByteArray(5))
+        val file = store.audioFile("Alafasy_128kbps", 114, 6)
+        files.createDirectories(file.parent!!)
+        files.write(store.partialFile(file)) { write(ByteArray(5)) }
         assertNull(store.downloadedAudio(url))
-        store.partialFile(file).renameTo(file)
+        files.atomicMove(store.partialFile(file), file)
         assertEquals(file, store.downloadedAudio(url))
         // A file downloaded from EveryAyah before the reciter moved hosts is the same file.
         assertEquals(file, store.downloadedAudio("https://everyayah.com/data/Alafasy_128kbps/114006.mp3"))
@@ -181,14 +203,14 @@ class OfflineStoreTest {
         audioFile("Husary_128kbps", 1, 1, 100)
         audioFile("Husary_128kbps", 1, 2, 50)
         val partial = store.partialFile(store.audioFile("Husary_128kbps", 1, 3))
-        partial.writeBytes(ByteArray(25))
+        files.write(partial) { write(ByteArray(25)) }
         val usage = store.audioUsage("Husary_128kbps", 7)
         assertEquals(OfflineUsage(2, 7, 175), usage)
         assertEquals(OfflineState.Partial, usage.state)
         // A partial file alone still takes space, so it shows as partly downloaded and can be deleted.
         assertTrue(store.deleteAudio("Husary_128kbps"))
-        partial.parentFile!!.mkdirs()
-        partial.writeBytes(ByteArray(3))
+        files.createDirectories(partial.parent!!)
+        files.write(partial) { write(ByteArray(3)) }
         assertEquals(OfflineState.Partial, store.audioUsage("Husary_128kbps", 7).state)
         assertTrue(store.deleteAudio("Husary_128kbps"))
         assertEquals(OfflineState.None, store.audioUsage("Husary_128kbps", 7).state)
@@ -196,7 +218,7 @@ class OfflineStoreTest {
 
     private fun audioFile(directory: String, surah: Int, ayah: Int, size: Int) {
         val file = store.audioFile(directory, surah, ayah)
-        file.parentFile!!.mkdirs()
-        file.writeBytes(ByteArray(size))
+        files.createDirectories(file.parent!!)
+        files.write(file) { write(ByteArray(size)) }
     }
 }

@@ -4,7 +4,9 @@ import okio.FileSystem
 import okio.Path.Companion.toPath
 import org.xml.sax.Attributes
 import org.xml.sax.helpers.DefaultHandler
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.util.Properties
 import javax.xml.parsers.SAXParserFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -14,6 +16,20 @@ class JavaFormatsTest {
     private val assets = AppAssets { path ->
         val file = "../app/src/main/assets".toPath() / path
         if (FileSystem.SYSTEM.exists(file)) FileSystem.SYSTEM.source(file) else null
+    }
+
+    @Test
+    fun editionRecordsMatchJavaProperties() {
+        val values = linkedMapOf(
+            "provider" to "QuranEnc", "version" to " 1.0:21=#!\\ تفسير", "lastUpdate" to "1794213356",
+            "downloadedAt" to "1700000000000", "key with space" to "a\tb\nc\r\u000c"
+        )
+        val java = Properties().apply { load(encodeProperties(values).inputStream()) }
+        assertEquals(values, java.stringPropertyNames().associateWith(java::getProperty))
+        val written = ByteArrayOutputStream().also { output ->
+            Properties().apply { values.forEach { (key, value) -> setProperty(key, value) } }.store(output, null)
+        }
+        assertEquals(values.toMap(), decodeProperties(written.toByteArray()))
     }
 
     @Test
