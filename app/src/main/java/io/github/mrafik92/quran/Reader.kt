@@ -210,24 +210,6 @@ internal fun Reader(
     dialogAyah?.let { key -> StudyNoteDialog(surah, key, other, options, onOptions) { dialogAyah = null } }
 }
 
-/**
- * Maps each ayah whose note covers more than one ayah to that range. QuranEnc repeats a commentary written for
- * several ayat on each of them, word for word. Identical notes further apart, such as for the refrain in Ar-Rahman,
- * explain repeated ayat one at a time, so only consecutive ayat are joined.
- */
-internal fun sharedNoteRanges(notes: Map<Int, StudyNote>): Map<Int, IntRange> {
-    val ranges = mutableMapOf<Int, IntRange>()
-    val last = notes.keys.maxOrNull() ?: return ranges
-    var first = 0
-    for (ayah in 1..last + 1) {
-        val note = notes[ayah]
-        if (ayah > 1 && note != null && note.text.isNotBlank() && note == notes[ayah - 1]) continue
-        if (first != 0 && ayah - 1 > first) (first..<ayah).forEach { ranges[it] = first..<ayah }
-        first = ayah
-    }
-    return ranges
-}
-
 /** Says that the edition has no note of its own for an ayah, rather than leaving the space empty. */
 @Composable
 private fun MissingNote() {

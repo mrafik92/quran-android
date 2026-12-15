@@ -37,10 +37,6 @@ private val verseOrder = compareBy(VerseKey::surah, VerseKey::ayah)
 /** A bookmarked ayah, or the juz that start at [key]. */
 internal data class IndexEntry(val key: VerseKey, val juz: IntRange? = null)
 
-/** The juz each surah starts in, by surah number from 1, for juz that start at [juzStarts]. */
-internal fun surahStartJuz(surahCount: Int, juzStarts: List<VerseKey>): List<Int> =
-    (1..surahCount).map { surah -> juzStarts.indexOfLast { verseOrder.compare(it, VerseKey(surah, 1)) <= 0 } + 1 }
-
 @Composable
 internal fun QuranIndex(
     quran: Quran, tab: Int, onTab: (Int) -> Unit, surahGrid: LazyListState, listState: LazyListState,

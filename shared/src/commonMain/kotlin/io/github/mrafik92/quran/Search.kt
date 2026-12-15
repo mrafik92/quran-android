@@ -8,7 +8,7 @@ package io.github.mrafik92.quran
  * because Uthmani often writes it as a dagger alef or leaves it out: "الكتاب" finds "ٱلْكِتَـٰبُ".
  * Other Uthmani spellings, such as "ٱلصَّلَوٰةَ" for "الصلاة", still need the Uthmani letters.
  */
-internal class QuranSearch(private val surahs: List<Surah>, verseMap: Map<Int, List<Verse>>) {
+class QuranSearch(private val surahs: List<Surah>, verseMap: Map<Int, List<Verse>>) {
     private val verses = (1..surahs.size).flatMap { verseMap.getValue(it) }
     private val plain = verses.map { normalizeArabic(it.text) }
     // Both the display name and Tanzil's spelling match, so "fatiha", "fatihah" and "faatiha" all work.
@@ -43,7 +43,7 @@ private fun alefOptional(query: String) = Regex(buildString {
 })
 
 /** Drops harakat, Quranic marks, tatweel and the dagger alef, and folds alef forms and alef maqsura. */
-internal fun normalizeArabic(text: String): String {
+fun normalizeArabic(text: String): String {
     val out = StringBuilder(text.length)
     for (c in text) {
         when (c) {
@@ -57,16 +57,16 @@ internal fun normalizeArabic(text: String): String {
 }
 
 /** Letters only, lowercase, so "Al-Baqara" is found by "baqara" or "al baqara". */
-internal fun latinKey(text: String) = text.lowercase().filter { it in 'a'..'z' }
+fun latinKey(text: String) = text.lowercase().filter { it in 'a'..'z' }
 
 /** How many recent searches are kept. */
-internal const val RecentSearchLimit = 10
+const val RecentSearchLimit = 10
 
 /**
  * Puts [query] first in [history], newest first. A query that differs from an older one only in harakat,
  * spacing or letter case replaces it, and the oldest searches drop off past [limit].
  */
-internal fun addRecentSearch(history: List<String>, query: String, limit: Int = RecentSearchLimit): List<String> {
+fun addRecentSearch(history: List<String>, query: String, limit: Int = RecentSearchLimit): List<String> {
     val text = query.trim().replace(Regex("\\s+"), " ")
     if (text.isEmpty()) return history
     val key = recentSearchKey(text)
