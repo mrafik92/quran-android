@@ -1,6 +1,8 @@
 package io.github.mrafik92.quran
 
+import androidx.compose.runtime.Composable
 import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
 
 enum class Edition(
     val label: StringResource,
@@ -43,6 +45,22 @@ enum class Edition(
         EditionProvider.QuranCom -> quranComTafsirNotes(
             fetchText("https://api.quran.com/api/v4/tafsirs/$quranComId/by_chapter/${surah.number}?per_page=${surah.count}"),
             surah
+        )
+    }
+}
+
+/** The credit shown under a translation or tafseer and in the sources list. */
+@Composable
+fun editionAttribution(edition: Edition): String {
+    val englishCredit = edition.englishCredit
+    return when {
+        englishCredit != null ->
+            stringResource(Res.string.translation_attribution, stringResource(englishCredit), edition.version)
+        edition.provider == EditionProvider.QuranCom ->
+            stringResource(Res.string.tafseer_quran_com_attribution, stringResource(edition.label))
+        else -> stringResource(
+            Res.string.tafseer_attribution, stringResource(edition.label),
+            arabicDigits(edition.version.replace('.', '٫'))
         )
     }
 }

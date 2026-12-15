@@ -316,22 +316,6 @@ internal fun StudyNoteContent(surah: Surah, key: VerseKey, edition: Edition, tex
     EditionCaption(edition)
 }
 
-/** The credit shown under a translation or tafseer and in the sources list. */
-@Composable
-internal fun editionAttribution(edition: Edition): String {
-    val englishCredit = edition.englishCredit
-    return when {
-        englishCredit != null ->
-            stringResource(Res.string.translation_attribution, stringResource(englishCredit), edition.version)
-        edition.provider == EditionProvider.QuranCom ->
-            stringResource(Res.string.tafseer_quran_com_attribution, stringResource(edition.label))
-        else -> stringResource(
-            Res.string.tafseer_attribution, stringResource(edition.label),
-            arabicDigits(edition.version.replace('.', '٫'))
-        )
-    }
-}
-
 @Composable
 internal fun EditionSource(edition: Edition, modifier: Modifier = Modifier) {
     val uri = LocalUriHandler.current
