@@ -63,6 +63,8 @@ android {
     namespace = "io.github.mrafik92.quran.shared"
     compileSdk = 36
     defaultConfig { minSdk = 24 }
+    // The recitation listener logs through android.util.Log, which the unit tests' android.jar only stubs.
+    testOptions { unitTests.isReturnDefaultValues = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

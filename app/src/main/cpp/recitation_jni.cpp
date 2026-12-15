@@ -52,7 +52,7 @@ Java_io_github_mrafik92_quran_WhisperRecognizer_nativeTranscribe(
 // Silero voice activity detection, for telling speech from background noise as the audio arrives.
 
 extern "C" JNIEXPORT jlong JNICALL
-Java_io_github_mrafik92_quran_SpeechDetector_nativeLoad(JNIEnv *env, jclass, jstring path) {
+Java_io_github_mrafik92_quran_SileroDetector_nativeLoad(JNIEnv *env, jclass, jstring path) {
     recitation_log_set(quiet_log, nullptr);
     const char *model = env->GetStringUTFChars(path, nullptr);
     recitation_speech_detector *detector = recitation_speech_detector_load(model);
@@ -61,18 +61,18 @@ Java_io_github_mrafik92_quran_SpeechDetector_nativeLoad(JNIEnv *env, jclass, jst
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_io_github_mrafik92_quran_SpeechDetector_nativeFree(JNIEnv *, jclass, jlong handle) {
+Java_io_github_mrafik92_quran_SileroDetector_nativeFree(JNIEnv *, jclass, jlong handle) {
     recitation_speech_detector_free(reinterpret_cast<recitation_speech_detector *>(handle));
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_io_github_mrafik92_quran_SpeechDetector_nativeReset(JNIEnv *, jclass, jlong handle) {
+Java_io_github_mrafik92_quran_SileroDetector_nativeReset(JNIEnv *, jclass, jlong handle) {
     recitation_speech_detector_reset(reinterpret_cast<recitation_speech_detector *>(handle));
 }
 
 // Returns the probability that a 512-sample frame is speech, keeping the model's state from earlier frames.
 extern "C" JNIEXPORT jfloat JNICALL
-Java_io_github_mrafik92_quran_SpeechDetector_nativeProbability(JNIEnv *env, jclass, jlong handle, jfloatArray audio) {
+Java_io_github_mrafik92_quran_SileroDetector_nativeProbability(JNIEnv *env, jclass, jlong handle, jfloatArray audio) {
     jsize count = env->GetArrayLength(audio);
     jfloat *samples = env->GetFloatArrayElements(audio, nullptr);
     float probability = recitation_speech_detector_probability(reinterpret_cast<recitation_speech_detector *>(handle), samples, count);
