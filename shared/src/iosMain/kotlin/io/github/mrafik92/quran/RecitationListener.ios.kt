@@ -19,12 +19,15 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.newSingleThreadContext
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.concurrent.Volatile
 import platform.AVFAudio.AVAudioApplication
 import platform.AVFAudio.AVAudioApplicationRecordPermissionGranted
 import platform.AVFAudio.AVAudioConverter
 import platform.AVFAudio.AVAudioConverterInputStatus_HaveData
 import platform.AVFAudio.AVAudioConverterInputStatus_NoDataNow
 import platform.AVFAudio.AVAudioConverterOutputStatus_Error
+import platform.AVFAudio.AVAudioConverterOutputStatus_HaveData
 import platform.AVFAudio.AVAudioEngine
 import platform.AVFAudio.AVAudioEngineConfigurationChangeNotification
 import platform.AVFAudio.AVAudioFormat
@@ -35,6 +38,7 @@ import platform.AVFAudio.AVAudioSessionCategoryOptionAllowBluetooth
 import platform.AVFAudio.AVAudioSessionCategoryOptionDefaultToSpeaker
 import platform.AVFAudio.AVAudioSessionCategoryPlayAndRecord
 import platform.AVFAudio.AVAudioSessionInterruptionNotification
+import platform.AVFAudio.AVAudioSessionMediaServicesWereResetNotification
 import platform.AVFAudio.AVAudioSessionModeDefault
 import platform.AVFAudio.AVAudioSessionRecordPermissionGranted
 import platform.AVFAudio.AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation
@@ -91,33 +95,36 @@ internal class SpeechFrameConverter private constructor(private val converter: A
     /** The whole frames [buffer] completes, or null when conversion fails. */
     fun convert(buffer: AVAudioPCMBuffer): List<FloatArray>? {
         val capacity = ceil(buffer.frameLength.toDouble() * target.sampleRate / buffer.format.sampleRate).toUInt() + 32u
-        val output = AVAudioPCMBuffer(target, capacity)
+        val frames = mutableListOf<FloatArray>()
         var supplied = false
-        val status = memScoped {
-            val error = alloc<ObjCObjectVar<NSError?>>()
-            converter.convertToBuffer(output, error.ptr) { _, inputStatus ->
-                if (supplied) {
-                    // More will come with the next buffer, so the converter keeps its state rather than ending.
-                    inputStatus?.pointed?.value = AVAudioConverterInputStatus_NoDataNow
-                    null
-                } else {
-                    supplied = true
-                    inputStatus?.pointed?.value = AVAudioConverterInputStatus_HaveData
-                    buffer
+        do {
+            val output = AVAudioPCMBuffer(target, capacity)
+            val status = memScoped {
+                val error = alloc<ObjCObjectVar<NSError?>>()
+                converter.convertToBuffer(output, error.ptr) { _, inputStatus ->
+                    if (supplied) {
+                        // More will come with the next buffer, so the converter keeps its state rather than ending.
+                        inputStatus?.pointed?.value = AVAudioConverterInputStatus_NoDataNow
+                        null
+                    } else {
+                        supplied = true
+                        inputStatus?.pointed?.value = AVAudioConverterInputStatus_HaveData
+                        buffer
+                    }
                 }
             }
-        }
-        if (status == AVAudioConverterOutputStatus_Error) return null
-        val samples = output.floatChannelData?.get(0) ?: return emptyList()
-        val frames = mutableListOf<FloatArray>()
-        for (index in 0 until output.frameLength.toInt()) {
-            pending[pendingCount++] = samples[index]
-            if (pendingCount == pending.size) {
-                frames += pending
-                pending = FloatArray(SpeechDetector.FrameSamples)
-                pendingCount = 0
+            if (status == AVAudioConverterOutputStatus_Error) return null
+            val samples = output.floatChannelData?.get(0) ?: return frames
+            for (index in 0 until output.frameLength.toInt()) {
+                pending[pendingCount++] = samples[index]
+                if (pendingCount == pending.size) {
+                    frames += pending
+                    pending = FloatArray(SpeechDetector.FrameSamples)
+                    pendingCount = 0
+                }
             }
-        }
+            // A full output buffer may leave converted audio behind, which the next call collects.
+        } while (status == AVAudioConverterOutputStatus_HaveData)
         return frames
     }
 
@@ -145,6 +152,10 @@ private class AudioEngineMicrophone : Microphone {
     private val observers = mutableListOf<NSObjectProtocol>()
     private var tapped = false
 
+    /** Set once the engine runs, so a configuration change from turning on voice processing before that is ignored. */
+    @Volatile
+    private var recording = false
+
     // The audio arrives on the engine's own thread and waits in the channel, so the reads need no thread of their own.
     override val dispatcher: CoroutineDispatcher get() = Dispatchers.Default
 
@@ -164,7 +175,12 @@ private class AudioEngineMicrophone : Microphone {
             recitationLog("no voice processing: ${error.value?.localizedDescription}")
         }
         val format = input.outputFormatForBus(0u)
-        val converter = SpeechFrameConverter.from(format) ?: return false
+        val converter = SpeechFrameConverter.from(format)
+        if (converter == null) {
+            // As when the app may not record: the input then has no channels and no sample rate.
+            recitationLog("the microphone gives no audio: $format")
+            return false
+        }
         // The tap runs on the engine's thread, one buffer at a time.
         input.installTapOnBus(0u, 4096u, format) { buffer, _ ->
             val converted = buffer?.let(converter::convert)
@@ -173,22 +189,31 @@ private class AudioEngineMicrophone : Microphone {
         tapped = true
         val center = NSNotificationCenter.defaultCenter
         observers += center.addObserverForName(AVAudioSessionInterruptionNotification, session, null) { frames.close() }
-        observers += center.addObserverForName(AVAudioEngineConfigurationChangeNotification, engine, null) { frames.close() }
+        observers += center.addObserverForName(AVAudioSessionMediaServicesWereResetNotification, session, null) { frames.close() }
+        // A new input or output route stops the engine, which then posts this.
+        observers += center.addObserverForName(AVAudioEngineConfigurationChangeNotification, engine, null) {
+            if (recording && !engine.running) frames.close()
+        }
         engine.prepare()
         if (!engine.startAndReturnError(error.ptr)) {
             recitationLog("the microphone failed: ${error.value?.localizedDescription}")
             return false
         }
+        recording = true
         true
     }
 
     override suspend fun read(frame: FloatArray): Boolean {
-        val next = frames.receiveCatching().getOrNull() ?: return false
+        // The tap brings audio about ten times a second, so a long wait means the engine stopped without a word.
+        val received = withTimeoutOrNull(StalledMillis) { frames.receiveCatching() }
+        if (received == null) recitationLog("the microphone stopped sending audio")
+        val next = received?.getOrNull() ?: return false
         next.copyInto(frame)
         return true
     }
 
     override fun close() {
+        recording = false
         observers.forEach(NSNotificationCenter.defaultCenter::removeObserver)
         observers.clear()
         if (tapped) engine.inputNode.removeTapOnBus(0u)
@@ -198,6 +223,9 @@ private class AudioEngineMicrophone : Microphone {
         AVAudioSession.sharedInstance().setActive(false, AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation, null)
     }
 }
+
+/** How long the microphone may go without audio before the session ends as a failure. */
+private const val StalledMillis = 3_000L
 
 actual fun openMicrophone(): Microphone? = AudioEngineMicrophone()
 
