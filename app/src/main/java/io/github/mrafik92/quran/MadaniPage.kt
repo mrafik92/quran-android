@@ -1,9 +1,6 @@
 package io.github.mrafik92.quran
 
 import android.content.res.AssetManager
-import android.graphics.Paint
-import android.graphics.Typeface
-import android.util.LruCache
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -18,18 +15,18 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.core.content.res.ResourcesCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -46,7 +43,36 @@ internal sealed interface MadaniLine {
     data object Basmala : MadaniLine
 }
 
-internal data class MadaniPage(val lines: List<MadaniLine>, val font: Typeface, val tajweed: Boolean) {
+/**
+ * A page's QCF font: [family] for Compose, and its [ascent] (negative) and [descent] per em from the font's own
+ * tables, the line metrics the page centers each line of words on.
+ */
+internal class PageFont(val family: FontFamily, val ascent: Float, val descent: Float) {
+    /**
+     * The baseline that centers the font's line on [centerY] at [size] pixels, halfway between its ascent and
+     * descent. The arithmetic follows how Skia scales a font's metrics, so lines land on the same pixels.
+     */
+    fun centeredBaseline(size: Float, centerY: Float): Float = centerY - (ascent * size + descent * size) / 2
+
+    companion object {
+        /** The font in [bytes], read for its line metrics: the `hhea` ascender and descender over the `head` em. */
+        fun of(family: FontFamily, bytes: ByteArray): PageFont {
+            fun u16(at: Int) = (bytes[at].toInt() and 0xFF) shl 8 or (bytes[at + 1].toInt() and 0xFF)
+            fun s16(at: Int) = u16(at).toShort().toInt()
+            fun u32(at: Int) = u16(at) shl 16 or u16(at + 2)
+            fun table(tag: String) = (0 until u16(4)).map { 12 + it * 16 }
+                .firstOrNull { record -> tag.indices.all { bytes[record + it] == tag[it].code.toByte() } }
+                ?.let { u32(it + 8) }
+                ?: error("No $tag table in the font")
+            val em = u16(table("head") + 18).toFloat()
+            val hhea = table("hhea")
+            return PageFont(family, -s16(hhea + 4).toFloat() / em, -s16(hhea + 6).toFloat() / em)
+        }
+    }
+}
+
+/** A page's lines and the page's own QCF font, [font], which is the tajweed copy when [tajweed]. */
+internal data class MadaniPage(val lines: List<MadaniLine>, val font: PageFont, val tajweed: Boolean) {
     companion object {
         private const val BASE = "madani-local"
 
@@ -101,9 +127,10 @@ internal data class MadaniPage(val lines: List<MadaniLine>, val font: Typeface, 
                     }
                 },
                 if (fontPath.contains("/tajweed/")) {
-                    Typeface.createFromFile(tajweedFont(assets, fontPath, dark, cacheDir))
+                    val file = tajweedFont(assets, fontPath, dark, cacheDir)
+                    PageFont.of(FontFamily(Font(file)), file.readBytes())
                 } else {
-                    Typeface.createFromAsset(assets, fontPath)
+                    PageFont.of(FontFamily(Font(fontPath, assets)), assets.open(fontPath).use { it.readBytes() })
                 },
                 tajweed = fontPath.contains("/tajweed/")
             )
@@ -111,99 +138,30 @@ internal data class MadaniPage(val lines: List<MadaniLine>, val font: Typeface, 
     }
 }
 
+/** The glyphs of every word on the page, in reading order. */
+internal fun MadaniPage.glyphs(): List<String> = lines.flatMap { (it as? MadaniLine.Text)?.words.orEmpty() }.map { it.glyphs }
+
 // The study view shows several ayat from each page, so recently read pages are kept instead of parsed per ayah.
-private val recentPages = LruCache<String, MadaniPage>(8)
+private val recentPages = RecentCache<String, MadaniPage>(8)
 
 @Composable
 internal fun rememberMadaniPage(page: Int, tajweed: Boolean): MadaniPage? {
     val context = LocalContext.current
     val assets = context.assets
+    val fonts = LocalFontFamilyResolver.current
     val dark = LocalMushafPalette.current.dark
     val cacheKey = "$page:$tajweed:$dark"
     return key(page, tajweed, dark, assets) {
         produceState(recentPages[cacheKey]) {
             value = value ?: withContext(Dispatchers.IO) {
-                MadaniPage.read(assets, page, tajweed, dark, context.cacheDir)?.also { recentPages.put(cacheKey, it) }
+                MadaniPage.read(assets, page, tajweed, dark, context.cacheDir)?.also { madani ->
+                    // Load the font file here, off the main thread, rather than when the page is first drawn.
+                    fonts.preload(madani.font.family)
+                    recentPages.put(cacheKey, madani)
+                }
             }
         }.value
     }
-}
-
-internal data class WordPosition(val word: MadaniWord, val x: Float, val bounds: Rect)
-internal data class SelectionArea(val key: VerseKey, val bounds: Rect)
-private data class LinePosition(
-    val line: MadaniLine,
-    val top: Float,
-    val words: List<WordPosition> = emptyList(),
-    /** Below 1 only for a line too wide to fit at the page's text size. */
-    val scale: Float = 1f
-)
-private data class PageGeometry(
-    val lines: List<LinePosition>,
-    val selections: List<SelectionArea>,
-    val lineHeight: Float,
-    /** Blank space kept inside each side of the canvas beside full lines. */
-    val edge: Float,
-    val paint: Paint
-)
-
-private fun layoutPage(page: MadaniPage, size: IntSize): PageGeometry {
-    val width = size.width.toFloat()
-    // The text size is set by the width, so the 15 lines are spread over the height the page has, as in the
-    // printed mushaf. A very tall window stops spreading them at about twice the text size.
-    val lineHeight = min(size.height / 15f, width / 7.6f)
-    val topInset = (size.height - lineHeight * page.lines.size) / 2f
-    val edge = width * 0.005f
-    val textWidth = width - edge * 2
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = page.font
-        textSize = min(lineHeight, width / 9.1f) * 0.86f
-    }
-    fun naturalWidth(line: MadaniLine.Text) =
-        line.words.sumOf { paint.measureText(it.glyphs).toDouble() }.toFloat() +
-            (line.words.size - 1) * paint.textSize * 0.085f
-    // Size the page from a typical full line. The tajweed fonts have a few unusually wide lines, and fitting
-    // the widest one would shrink every line on the page. Those lines are scaled down on their own below.
-    val textLines = page.lines.filterIsInstance<MadaniLine.Text>()
-    val typical = textLines.filterNot { it.centered }.map(::naturalWidth).sorted()
-        .let { if (it.isEmpty()) textLines.maxOf(::naturalWidth) else it[it.size / 2] }
-    paint.textSize *= min(1f, textWidth / typical)
-    val selections = mutableListOf<SelectionArea>()
-    val lines = page.lines.mapIndexed { index, line ->
-        val top = topInset + index * lineHeight
-        if (line !is MadaniLine.Text) return@mapIndexed LinePosition(line, top)
-        val scale = min(1f, textWidth / naturalWidth(line))
-        val widths = line.words.map { paint.measureText(it.glyphs) * scale }
-        val gap = if (line.centered || widths.size < 2) paint.textSize * 0.095f
-            else (textWidth - widths.sum()) / (widths.size - 1)
-        var right = if (line.centered || widths.size < 2) {
-            (width + widths.sum() + gap * (widths.size - 1)) / 2
-        } else {
-            width - edge
-        }
-        val words = line.words.mapIndexed { wordIndex, word ->
-            val wordWidth = widths[wordIndex]
-            val left = right - wordWidth
-            val area = Rect(
-                left - if (wordIndex == widths.lastIndex) 0f else gap / 2,
-                top,
-                right + if (wordIndex == 0) 0f else gap / 2,
-                top + lineHeight
-            )
-            val prior = selections.lastOrNull()
-            if (prior?.key == word.key && prior.bounds.top == top) {
-                selections[selections.lastIndex] = SelectionArea(word.key, Rect(
-                    area.left, top, prior.bounds.right, top + lineHeight
-                ))
-            } else {
-                selections += SelectionArea(word.key, area)
-            }
-            right = left - gap
-            WordPosition(word, left, area)
-        }
-        LinePosition(line, top, words, scale)
-    }
-    return PageGeometry(lines, selections, lineHeight, edge, paint)
 }
 
 @Composable
@@ -223,16 +181,16 @@ internal fun MadaniPageBody(
     var measured by remember { mutableStateOf(IntSize.Zero) }
     // Read only when a word is pressed, to give the card the word's place in the window.
     val placement = remember { arrayOfNulls<LayoutCoordinates>(1) }
-    val context = LocalContext.current
     val nextAyah by rememberUpdatedState(onAyah)
     val showWord by rememberUpdatedState(onWord)
     val practice by rememberUpdatedState(recall)
     val order = remember(page) { page.recallOrder() }
     val nextHidden = recall?.nextHidden(order)
     val palette = LocalMushafPalette.current
-    val amiri = remember(context) { ResourcesCompat.getFont(context, R.font.amiri_quran) }
-    val geometry = remember(page, measured) {
-        if (measured != IntSize.Zero) layoutPage(page, measured) else null
+    val glyphs = rememberGlyphText(page.font.family, remember(page) { page.glyphs() })
+    val amiri = rememberGlyphText(QuranCalligraphy)
+    val geometry = remember(page, measured, glyphs) {
+        if (measured != IntSize.Zero) layoutPage(page.lines, measured, glyphs::width) else null
     }
     Box(modifier.onSizeChanged { measured = it }) {
         val layout = geometry ?: return@Box
@@ -285,67 +243,61 @@ internal fun MadaniPageBody(
             drawMushafHighlights(
                 bands, highlight.value, shadedPassages, palette, cueOnRight = !outerMarginRight, fill = recall == null
             )
-            val paint = layout.paint
             if (pressedWord != null) {
                 layout.lines.firstNotNullOfOrNull { row ->
                     row.words.firstOrNull { it.word == pressedWord }?.let { row to it }
                 }?.let { (row, placed) ->
-                    val width = paint.measureText(placed.word.glyphs) * row.scale
+                    val width = glyphs.width(placed.word.glyphs, layout.textSize) * row.scale
                     drawPressedWord(placed.x, row.top, placed.x + width, row.top + layout.lineHeight, palette)
                 }
             }
-            drawIntoCanvas { canvas ->
-                // Mark each hizb quarter in the outer margin beside the line where its ayah begins, centered in
-                // the gap between the line's end and the screen edge.
-                val gap = MushafPagePadding.toPx() + layout.edge
-                val offset = (MushafPagePadding.toPx() - layout.edge) / 2
-                val marginX = if (outerMarginRight) size.width + offset else -offset
-                val markSize = min(10.dp.toPx(), gap - 1.dp.toPx())
-                layout.lines.flatMap { row -> row.words.map { row to it.word.key } }
-                    .distinctBy { it.second }
-                    .filter { it.second in quarterStarts }
-                    .forEach { (row, _) ->
-                        drawHizbMark(
-                            canvas.nativeCanvas, marginX, row.top + layout.lineHeight / 2, markSize, amiri,
-                            palette.gold.toArgb()
-                        )
-                    }
-                layout.lines.forEach { row ->
-                    val center = row.top + layout.lineHeight / 2
-                    when (val line = row.line) {
-                        is MadaniLine.Text -> {
-                            val linePaint = if (row.scale == 1f) paint else Paint(paint).apply {
-                                textSize *= row.scale
-                            }
-                            val baseline = center - (linePaint.ascent() + linePaint.descent()) / 2
-                            row.words.forEach { placed ->
-                                val word = placed.word
-                                if (recall != null && !word.marker && recall.isHidden(word.ref)) {
-                                    val right = placed.x + linePaint.measureText(word.glyphs)
-                                    drawHiddenWord(
-                                        placed.x, row.top, right, row.top + layout.lineHeight,
-                                        word.ref == nextHidden, palette
-                                    )
-                                } else {
-                                    linePaint.color = if (word.marker) palette.gold.toArgb() else palette.ink.toArgb()
-                                    canvas.nativeCanvas.drawText(word.glyphs, placed.x, baseline, linePaint)
-                                    recall?.marks?.get(word.ref)?.let { mark ->
-                                        val right = placed.x + linePaint.measureText(word.glyphs)
-                                        drawWordMark(placed.x, row.top, right, row.top + layout.lineHeight, mark, palette)
-                                    }
+            // Mark each hizb quarter in the outer margin beside the line where its ayah begins, centered in
+            // the gap between the line's end and the screen edge.
+            val gap = MushafPagePadding.toPx() + layout.edge
+            val offset = (MushafPagePadding.toPx() - layout.edge) / 2
+            val marginX = if (outerMarginRight) size.width + offset else -offset
+            val markSize = min(10.dp.toPx(), gap - 1.dp.toPx())
+            layout.lines.flatMap { row -> row.words.map { row to it.word.key } }
+                .distinctBy { it.second }
+                .filter { it.second in quarterStarts }
+                .forEach { (row, _) ->
+                    drawHizbMark(amiri, marginX, row.top + layout.lineHeight / 2, markSize, palette.gold)
+                }
+            layout.lines.forEach { row ->
+                val center = row.top + layout.lineHeight / 2
+                when (val line = row.line) {
+                    is MadaniLine.Text -> {
+                        val textSize = layout.textSize * row.scale
+                        val baseline = page.font.centeredBaseline(textSize, center)
+                        row.words.forEach { placed ->
+                            val word = placed.word
+                            if (recall != null && !word.marker && recall.isHidden(word.ref)) {
+                                val right = placed.x + glyphs.width(word.glyphs, textSize)
+                                drawHiddenWord(
+                                    placed.x, row.top, right, row.top + layout.lineHeight,
+                                    word.ref == nextHidden, palette
+                                )
+                            } else {
+                                glyphs.draw(
+                                    this, word.glyphs, textSize, placed.x, baseline,
+                                    if (word.marker) palette.gold else palette.ink
+                                )
+                                recall?.marks?.get(word.ref)?.let { mark ->
+                                    val right = placed.x + glyphs.width(word.glyphs, textSize)
+                                    drawWordMark(placed.x, row.top, right, row.top + layout.lineHeight, mark, palette)
                                 }
                             }
                         }
-                        // Amiri's line metrics are far taller than these short lines, so center the drawn letters instead.
-                        is MadaniLine.Heading -> drawSurahHeading(
-                            canvas.nativeCanvas, surahTitles.getValue(line.surah), layout.edge, size.width - layout.edge,
-                            center, layout.lineHeight, paint.textSize, amiri, palette
-                        )
-                        MadaniLine.Basmala -> drawBasmala(
-                            canvas.nativeCanvas, quran.verses.getValue(1).first().text, size.width / 2, center,
-                            layout.lineHeight, paint.textSize, size.width - layout.edge * 2, amiri, palette
-                        )
                     }
+                    // Amiri's line metrics are far taller than these short lines, so center the drawn letters instead.
+                    is MadaniLine.Heading -> drawSurahHeading(
+                        amiri, surahTitles.getValue(line.surah), layout.edge, size.width - layout.edge,
+                        center, layout.lineHeight, layout.textSize, palette
+                    )
+                    MadaniLine.Basmala -> drawBasmala(
+                        amiri, quran.verses.getValue(1).first().text, size.width / 2, center,
+                        layout.lineHeight, layout.textSize, size.width - layout.edge * 2, palette
+                    )
                 }
             }
         }
@@ -359,12 +311,6 @@ internal fun MadaniPageBody(
 /** [bounds] in this layout's coordinates, moved into the window's. */
 internal fun LayoutCoordinates.inWindow(bounds: Rect): Rect =
     Rect(localToWindow(bounds.topLeft), localToWindow(bounds.bottomRight))
-
-internal fun drawInkCentered(canvas: android.graphics.Canvas, text: String, x: Float, centerY: Float, paint: Paint) {
-    val bounds = android.graphics.Rect()
-    paint.getTextBounds(text, 0, text.length, bounds)
-    canvas.drawText(text, x, centerY - bounds.exactCenterY(), paint)
-}
 
 /**
  * Writes a cached copy of a QCF V4 page font with its CPAL colors adjusted for this reader, because Android has
