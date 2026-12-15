@@ -9,6 +9,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "recitation_c.h"
 
 #define FRAME 512
@@ -18,6 +19,12 @@ static int failures = 0;
 static void check(int ok, const char *what) {
     printf("%s: %s\n", ok ? "ok" : "FAILED", what);
     if (!ok) failures++;
+}
+
+static double now(void) {
+    struct timespec time;
+    clock_gettime(CLOCK_MONOTONIC, &time);
+    return time.tv_sec + time.tv_nsec / 1e9;
 }
 
 static void log_warnings(int32_t level, const char *text, void *user_data) {
@@ -123,7 +130,10 @@ int main(int argc, char **argv) {
     check(recognizer != NULL, "the recognizer loads");
     if (recognizer) {
         size_t length = 0;
+        double started = now();
         char *words = recitation_recognizer_transcribe(recognizer, audio, count, 4, skeletons, -1, 0, true, &length);
+        /* The same measure as the app's log and the iOS simulator test, to compare the platforms. */
+        printf("recognized %.1f s of speech in %.2f s\n", count / 16000.0, now() - started);
         check(words != NULL && strlen(words) == length, "a finished piece is transcribed");
         if (words) {
             printf("heard:\n%s", words);

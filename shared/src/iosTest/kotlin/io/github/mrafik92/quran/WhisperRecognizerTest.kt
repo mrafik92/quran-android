@@ -8,6 +8,7 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.test.fail
+import kotlin.time.TimeSource
 
 /**
  * Runs the recognizer and speech detector through cinterop in the simulator, on the recordings in
@@ -86,10 +87,14 @@ class WhisperRecognizerTest {
                 val pieces = segment(audio, detector)
                 assertTrue(pieces.isNotEmpty(), "$case: the detector finds speech")
                 val heard = pieces.flatMap { piece ->
-                    assertNotNull(recognizer.transcribe(piece, case.skeletons, 0, finished = true), "$case: a piece is transcribed")
+                    timed("$case: piece", piece) {
+                        assertNotNull(recognizer.transcribe(piece, case.skeletons, 0, finished = true), "$case: a piece is transcribed")
+                    }
                 }
                 println("$case: ${pieces.size} piece(s), heard ${heard.joinToString(" ") { it.text }}")
                 assertInOrder(case, heard)
+                // The whole recording at once, as scripts/test_recitation_host.sh times it on the Mac.
+                timed("$case: whole recording", audio) { assertNotNull(recognizer.transcribe(audio, case.skeletons, 0, finished = true)) }
 
                 // A preview of the first half, and an unguided transcription, both work.
                 assertNotNull(recognizer.transcribe(audio.copyOf(audio.size / 2), case.skeletons, 0, finished = false))
@@ -124,6 +129,15 @@ class WhisperRecognizerTest {
             detector.close()
         }
         assertNull(detector.probability(FloatArray(SpeechDetector.FrameSamples)), "a closed detector fails")
+    }
+
+    /** Runs [transcribe] on [audio] and prints how long it took, in the words of the app's log. */
+    private fun <T> timed(what: String, audio: FloatArray, transcribe: () -> T): T {
+        val started = TimeSource.Monotonic.markNow()
+        val result = transcribe()
+        val seconds = started.elapsedNow().inWholeMilliseconds / 1000f
+        println("$what: recognized ${formatDecimal(audio.size / SpeechSampleRate.toFloat(), 1)} s of speech in ${formatDecimal(seconds, 2)} s")
+        return result
     }
 
     /** The pieces of speech [SpeechSegmenter] cuts from [audio] and two seconds of silence after it. */

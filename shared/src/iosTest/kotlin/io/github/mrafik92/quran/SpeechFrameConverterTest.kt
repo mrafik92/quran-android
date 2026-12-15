@@ -46,6 +46,14 @@ class SpeechFrameConverterTest {
         val middle = frames[frames.size / 2]
         val rms = sqrt(middle.fold(0f) { sum, sample -> sum + sample * sample } / middle.size)
         assertTrue(abs(rms - 0.5f / sqrt(2f)) < 0.02f, "the tone keeps its level: $rms")
+        // Past the resampler's start, the frames join into one smooth 440 Hz tone: no samples dropped, repeated or
+        // reset at the tap's buffer boundaries. A 440 Hz sine of 0.5 moves at most 0.087 between 16 kHz samples.
+        val stream = frames.drop(2).dropLast(1).flatMap { it.asList() }
+        val steepest = stream.zipWithNext { a, b -> abs(b - a) }.max()
+        assertTrue(steepest < 0.1f, "a step of $steepest breaks the tone")
+        val crossings = stream.zipWithNext().count { (a, b) -> (a < 0f) != (b < 0f) }
+        val expectedCrossings = 2 * 440 * stream.size / SpeechSampleRate.toFloat()
+        assertTrue(abs(crossings - expectedCrossings) <= 2f, "$crossings zero crossings, not $expectedCrossings")
     }
 
     @Test
@@ -53,6 +61,12 @@ class SpeechFrameConverterTest {
 
     @Test
     fun mixesStereoDownToMono() = check(44_100.0, 2u)
+
+    @Test
+    fun keepsSixteenKilohertzAsItIs() = check(16_000.0, 1u)
+
+    @Test
+    fun resamplesVoiceProcessingRates() = check(24_000.0, 2u)
 
     @Test
     fun noInputHasNoConverter() {
