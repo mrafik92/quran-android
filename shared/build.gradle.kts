@@ -30,13 +30,24 @@ kotlin {
     androidTarget {
         compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
     }
-    iosArm64()
-    iosSimulatorArm64()
+    // The iOS app links the shared code as one static framework, Shared, which embedAndSignAppleFrameworkForXcode
+    // builds for the Xcode target being compiled.
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "Shared"
+            isStatic = true
+            binaryOption("bundleId", "io.github.mrafik92.quran.shared")
+        }
+    }
     jvmToolchain(21)
 
     sourceSets {
         commonMain.dependencies {
             implementation(compose.runtime)
+            implementation(compose.foundation)
+            implementation(compose.material3)
+            implementation(compose.ui)
+            implementation(compose.components.resources)
             api("org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutines")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
             api("io.ktor:ktor-client-core:$ktor")
