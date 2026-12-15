@@ -8,7 +8,7 @@ package io.github.mrafik92.quran
  * "Al-Baqarah". Tanzil's `tname` attributes in quran-data.xml mix styles ("Al-Faatiha", "Al-Baqara"),
  * so the app shows these names and keeps the Tanzil spellings only as extra search terms.
  */
-internal val SurahTransliterations = listOf(
+val SurahTransliterations = listOf(
     "Al-Fatihah", "Al-Baqarah", "Ali 'Imran", "An-Nisa", "Al-Ma'idah", "Al-An'am", "Al-A'raf", "Al-Anfal",
     "At-Tawbah", "Yunus", "Hud", "Yusuf", "Ar-Ra'd", "Ibrahim", "Al-Hijr", "An-Nahl", "Al-Isra", "Al-Kahf",
     "Maryam", "Taha", "Al-Anbya", "Al-Hajj", "Al-Mu'minun", "An-Nur", "Al-Furqan", "Ash-Shu'ara", "An-Naml",
