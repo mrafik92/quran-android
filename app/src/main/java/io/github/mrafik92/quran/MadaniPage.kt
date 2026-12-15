@@ -1,6 +1,5 @@
 package io.github.mrafik92.quran
 
-import android.content.res.AssetManager
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -15,7 +14,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -23,123 +21,11 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import org.jetbrains.compose.resources.stringResource
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
-import java.io.File
-import java.io.FileNotFoundException
-import java.nio.ByteBuffer
 import kotlin.math.min
-
-internal data class MadaniWord(val key: VerseKey, val position: Int, val glyphs: String, val marker: Boolean)
-
-internal sealed interface MadaniLine {
-    data class Text(val words: List<MadaniWord>, val centered: Boolean) : MadaniLine
-    data class Heading(val surah: Int) : MadaniLine
-    data object Basmala : MadaniLine
-}
-
-/**
- * A page's QCF font: [family] for Compose, and its [ascent] (negative) and [descent] per em from the font's own
- * tables, the line metrics the page centers each line of words on.
- */
-internal class PageFont(val family: FontFamily, val ascent: Float, val descent: Float) {
-    /**
-     * The baseline that centers the font's line on [centerY] at [size] pixels, halfway between its ascent and
-     * descent. The arithmetic follows how Skia scales a font's metrics, so lines land on the same pixels.
-     */
-    fun centeredBaseline(size: Float, centerY: Float): Float = centerY - (ascent * size + descent * size) / 2
-
-    companion object {
-        /** The font in [bytes], read for its line metrics: the `hhea` ascender and descender over the `head` em. */
-        fun of(family: FontFamily, bytes: ByteArray): PageFont {
-            fun u16(at: Int) = (bytes[at].toInt() and 0xFF) shl 8 or (bytes[at + 1].toInt() and 0xFF)
-            fun s16(at: Int) = u16(at).toShort().toInt()
-            fun u32(at: Int) = u16(at) shl 16 or u16(at + 2)
-            fun table(tag: String) = (0 until u16(4)).map { 12 + it * 16 }
-                .firstOrNull { record -> tag.indices.all { bytes[record + it] == tag[it].code.toByte() } }
-                ?.let { u32(it + 8) }
-                ?: error("No $tag table in the font")
-            val em = u16(table("head") + 18).toFloat()
-            val hhea = table("hhea")
-            return PageFont(family, -s16(hhea + 4).toFloat() / em, -s16(hhea + 6).toFloat() / em)
-        }
-    }
-}
-
-/** A page's lines and the page's own QCF font, [font], which is the tajweed copy when [tajweed]. */
-internal data class MadaniPage(val lines: List<MadaniLine>, val font: PageFont, val tajweed: Boolean) {
-    companion object {
-        private const val BASE = "madani-local"
-
-        // QCF V4 page fonts draw the same V2 glyph codes with the Complex's tajweed colors (COLR/CPAL).
-        fun hasTajweed(assets: AssetManager) = exists(assets, "$BASE/tajweed/p1.ttf")
-
-        /** Whether the local page layout is present, so words can be long-pressed for their meaning. */
-        fun hasPages(assets: AssetManager) = exists(assets, "$BASE/page-001.json")
-
-        private fun exists(assets: AssetManager, path: String) = try {
-            assets.open(path).close()
-            true
-        } catch (_: FileNotFoundException) {
-            false
-        }
-
-        fun read(assets: AssetManager, page: Int, tajweed: Boolean, dark: Boolean, cacheDir: File): MadaniPage? {
-            val path = "$BASE/page-${page.toString().padStart(3, '0')}.json"
-            val json = try {
-                assets.open(path).bufferedReader().use { JSONObject(it.readText()) }
-            } catch (_: FileNotFoundException) {
-                return null
-            }
-            val fontPath = "$BASE/tajweed/p$page.ttf".takeIf { tajweed && exists(assets, it) }
-                ?: "$BASE/p$page.ttf".takeIf { exists(assets, it) }
-                ?: return null
-            val lines = json.getJSONArray("lines")
-            return MadaniPage(
-                buildList {
-                    for (row in 0 until lines.length()) {
-                        val line = lines.getJSONObject(row)
-                        when (line.getString("type")) {
-                            "text" -> {
-                                val words = line.getJSONArray("words")
-                                add(MadaniLine.Text(
-                                    words = List(words.length()) { index ->
-                                        val word = words.getJSONObject(index)
-                                        val (surah, ayah, position) = word.getString("location").split(':')
-                                        MadaniWord(
-                                            VerseKey(surah.toInt(), ayah.toInt()),
-                                            position.toInt(),
-                                            word.getString("qpcV2"),
-                                            word.optString("kind") == "marker"
-                                        )
-                                    },
-                                    centered = line.optBoolean("centered")
-                                ))
-                            }
-                            "surah_name" -> add(MadaniLine.Heading(line.getJSONObject("decor").getInt("surah")))
-                            "basmallah" -> add(MadaniLine.Basmala)
-                        }
-                    }
-                },
-                if (fontPath.contains("/tajweed/")) {
-                    val file = tajweedFont(assets, fontPath, dark, cacheDir)
-                    PageFont.of(FontFamily(Font(file)), file.readBytes())
-                } else {
-                    PageFont.of(FontFamily(Font(fontPath, assets)), assets.open(fontPath).use { it.readBytes() })
-                },
-                tajweed = fontPath.contains("/tajweed/")
-            )
-        }
-    }
-}
-
-/** The glyphs of every word on the page, in reading order. */
-internal fun MadaniPage.glyphs(): List<String> = lines.flatMap { (it as? MadaniLine.Text)?.words.orEmpty() }.map { it.glyphs }
 
 // The study view shows several ayat from each page, so recently read pages are kept instead of parsed per ayah.
 private val recentPages = RecentCache<String, MadaniPage>(8)
@@ -154,7 +40,7 @@ internal fun rememberMadaniPage(page: Int, tajweed: Boolean): MadaniPage? {
     return key(page, tajweed, dark, assets) {
         produceState(recentPages[cacheKey]) {
             value = value ?: withContext(Dispatchers.IO) {
-                MadaniPage.read(assets, page, tajweed, dark, context.cacheDir)?.also { madani ->
+                MadaniPage.read(context, page, tajweed, dark)?.also { madani ->
                     // Load the font file here, off the main thread, rather than when the page is first drawn.
                     fonts.preload(madani.font.family)
                     recentPages.put(cacheKey, madani)
@@ -313,69 +199,3 @@ internal fun MadaniPageBody(
 /** [bounds] in this layout's coordinates, moved into the window's. */
 internal fun LayoutCoordinates.inWindow(bounds: Rect): Rect =
     Rect(localToWindow(bounds.topLeft), localToWindow(bounds.bottomRight))
-
-/**
- * Writes a cached copy of a QCF V4 page font with its CPAL colors adjusted for this reader, because Android has
- * no API to pick a palette or override a palette entry.
- *
- * - Palette entry [TajweedFrameColor] only paints thin boxes and ovals around small marks (tanween, small waw
- *   and ya, pause marks). They are absent from the printed mushaf and the V2 fonts, so the copy makes that
- *   entry transparent.
- * - The fonts paint base letters from palette 0, which is black. Palette 1 is the fonts' own dark-mode palette,
- *   so a dark copy points palette 0 at palette 1's colors, with the base letter color warmed to the dark ink.
- */
-private fun tajweedFont(assets: AssetManager, fontPath: String, dark: Boolean, cacheDir: File): File =
-    // The study view loads the same page for each of its ayat at once, so only one load writes a copy at a time.
-    synchronized(TajweedCacheLock) {
-        // Bump the folder version when the recoloring changes, so older cached copies are not reused.
-        val folder = File(cacheDir, "tajweed-v2/${if (dark) "dark" else "light"}")
-        val target = File(folder, fontPath.substringAfterLast('/'))
-        if (target.isFile) return target
-        File(cacheDir, "tajweed-dark").takeIf { it.exists() }?.deleteRecursively()
-        val bytes = assets.open(fontPath).use { it.readBytes() }
-        recolorTajweedFont(bytes, if (dark) DarkMushaf.ink.toArgb() else null)
-        folder.mkdirs()
-        val partial = File.createTempFile(target.name, ".part", folder)
-        try {
-            partial.writeBytes(bytes)
-            check(partial.renameTo(target)) { "Could not cache $target" }
-        } finally {
-            partial.delete()
-        }
-        target
-    }
-
-private val TajweedCacheLock = Any()
-
-/** CPAL entry the QCF V4 fonts use only for the outline boxes and ovals around small marks. */
-internal const val TajweedFrameColor = 14
-
-/**
- * Recolors a QCF V4 font in place: hides [TajweedFrameColor], and with [darkInk] (an ARGB color) makes palette 1
- * the default palette with [darkInk] as its base letter color.
- */
-internal fun recolorTajweedFont(bytes: ByteArray, darkInk: Int?) {
-    val font = ByteBuffer.wrap(bytes)
-    val tables = font.getShort(4).toInt() and 0xFFFF
-    val cpal = (0 until tables).map { 12 + it * 16 }
-        .firstOrNull { font.getInt(it) == 0x4350414C } // 'CPAL'
-        ?.let { font.getInt(it + 8) }
-        ?: error("No color palette in the font")
-    val entries = font.getShort(cpal + 2).toInt() and 0xFFFF
-    val palettes = font.getShort(cpal + 4).toInt() and 0xFFFF
-    val records = cpal + font.getInt(cpal + 8)
-    // Color records are stored as blue, green, red, alpha.
-    fun record(palette: Int, entry: Int) =
-        records + ((font.getShort(cpal + 12 + palette * 2).toInt() and 0xFFFF) + entry) * 4
-    if (darkInk != null) {
-        check(palettes >= 2) { "No dark palette in the font" }
-        val darkStart = font.getShort(cpal + 14)
-        font.putShort(cpal + 12, darkStart)
-        val base = record(0, 0)
-        font.put(base, (darkInk and 0xFF).toByte())
-        font.put(base + 1, (darkInk shr 8 and 0xFF).toByte())
-        font.put(base + 2, (darkInk shr 16 and 0xFF).toByte())
-        font.put(base + 3, 0xFF.toByte())
-    }
-    if (TajweedFrameColor < entries) font.put(record(0, TajweedFrameColor) + 3, 0)
-}

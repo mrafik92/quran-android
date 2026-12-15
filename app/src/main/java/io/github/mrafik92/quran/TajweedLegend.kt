@@ -64,7 +64,7 @@ internal fun TajweedLegendDialog(onDismiss: () -> Unit) {
         value = withContext(Dispatchers.IO) {
             TajweedExamples(
                 runCatching {
-                    MadaniPage.read(context.assets, TajweedExamplePage, tajweed = true, dark, context.cacheDir)
+                    MadaniPage.read(context, TajweedExamplePage, tajweed = true, dark)
                         ?.also { fonts.preload(it.font.family) }
                 }.getOrNull()?.takeIf { it.tajweed }
             )
