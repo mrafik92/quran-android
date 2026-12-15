@@ -2,7 +2,6 @@ package io.github.mrafik92.quran
 
 import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -180,16 +179,16 @@ internal data class DownloadsState(
 internal object DownloadQueue {
     private val mutable = MutableStateFlow(DownloadsState())
     val state: StateFlow<DownloadsState> = mutable
-    @Volatile private var preferences: SharedPreferences? = null
+    @Volatile private var saved: SavedDownloadQueue? = null
 
     /** Loads the saved queue once per process, and with [start] picks up downloads left unfinished. */
     fun restore(context: Context, start: Boolean = true) {
-        if (preferences == null) synchronized(this) {
-            if (preferences == null) {
-                val saved = context.applicationContext.getSharedPreferences("downloads", Context.MODE_PRIVATE)
-                val queue = saved.getString("queue", null).orEmpty().split(',').mapNotNull(DownloadItem::parse).distinct()
-                mutable.update { it.copy(queue = queue, paused = saved.getBoolean("paused", false)) }
-                preferences = saved
+        if (saved == null) synchronized(this) {
+            if (saved == null) {
+                val restored = SavedDownloadQueue(AndroidPreferences.named(context, "downloads"))
+                val queue = restored.ids.mapNotNull(DownloadItem::parse).distinct()
+                mutable.update { it.copy(queue = queue, paused = restored.paused) }
+                saved = restored
             }
         }
         if (start) startIfNeeded(context)
@@ -245,10 +244,7 @@ internal object DownloadQueue {
     private fun change(transform: (DownloadsState) -> DownloadsState) {
         mutable.update(transform)
         val current = mutable.value
-        preferences?.edit()
-            ?.putString("queue", current.queue.joinToString(",") { it.id })
-            ?.putBoolean("paused", current.paused)
-            ?.apply()
+        saved?.save(current.queue.map { it.id }, current.paused)
     }
 
     private fun startIfNeeded(context: Context) {

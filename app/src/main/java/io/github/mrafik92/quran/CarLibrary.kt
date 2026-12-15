@@ -1,7 +1,6 @@
 package io.github.mrafik92.quran
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
@@ -83,31 +82,22 @@ sealed interface CarNode {
  * The reading position and reciter the app already keeps in its `reader` preferences. Recitation in the car moves
  * the position, so Continue reading on the phone opens where the drive ended, and the car opens where reading did.
  */
-class LastPosition(private val preferences: SharedPreferences) {
+class LastPosition(private val settings: ReaderSettings) {
     fun ayah(surahs: List<Surah>): VerseKey {
-        val surah = surahs.getOrNull(preferences.getInt("surah", 0) - 1) ?: return VerseKey(1, 1)
-        val ayah = preferences.getInt("ayah", 1).takeIf { it in 1..surah.count } ?: 1
+        val surah = surahs.getOrNull(settings.savedSurah - 1) ?: return VerseKey(1, 1)
+        val ayah = settings.savedAyah.takeIf { it in 1..surah.count } ?: 1
         return VerseKey(surah.number, ayah)
     }
 
-    fun reciter(): Reciter =
-        Reciter.entries.firstOrNull { it.name == preferences.getString("reciter", null) } ?: Reciter.ALAFASY
+    fun reciter(): Reciter = Reciter.entries.firstOrNull { it.name == settings.reciter } ?: Reciter.ALAFASY
 
-    fun saveReciter(reciter: Reciter) {
-        preferences.edit().putString("reciter", reciter.name).apply()
-    }
+    fun saveReciter(reciter: Reciter) = settings.saveReciter(reciter.name)
 
     /** Saved as the reader saves an ayah it follows, highlighted when the reader next opens. */
-    fun saveAyah(key: VerseKey) {
-        preferences.edit()
-            .putInt("surah", key.surah)
-            .putInt("ayah", key.ayah)
-            .putBoolean("highlightReadingPosition", true)
-            .apply()
-    }
+    fun saveAyah(key: VerseKey) = settings.saveReadingPosition(key, highlight = true)
 
     companion object {
-        fun of(context: Context) = LastPosition(context.getSharedPreferences("reader", Context.MODE_PRIVATE))
+        fun of(context: Context) = LastPosition(context.readerSettings())
     }
 }
 
