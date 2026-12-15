@@ -1,6 +1,8 @@
 package io.github.mrafik92.quran
 
 import androidx.compose.runtime.Composable
+import kotlinx.atomicfu.locks.SynchronizedObject
+import kotlinx.atomicfu.locks.synchronized
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -27,16 +29,18 @@ import kotlin.math.ceil
 
 /**
  * A least recently used cache of at most [maxSize] entries, safe to share between threads. It keeps the
- * semantics of Android's `LruCache` that the page and font caches rely on, without depending on Android.
+ * semantics of Android's `LruCache` that the page and font caches rely on, without depending on Android. The lock
+ * is atomicfu's, which is the JVM's monitor on Android and a mutex on Apple platforms.
  */
-internal class RecentCache<K : Any, V : Any>(private val maxSize: Int) {
+class RecentCache<K : Any, V : Any>(private val maxSize: Int) {
     private val entries = LinkedHashMap<K, V>()
+    private val lock = SynchronizedObject()
 
-    operator fun get(key: K): V? = synchronized(entries) {
+    operator fun get(key: K): V? = synchronized(lock) {
         entries.remove(key)?.also { entries[key] = it }
     }
 
-    fun put(key: K, value: V): Unit = synchronized(entries) {
+    fun put(key: K, value: V): Unit = synchronized(lock) {
         entries.remove(key)
         entries[key] = value
         while (entries.size > maxSize) entries.remove(entries.keys.first())
@@ -55,11 +59,12 @@ internal class RecentCache<K : Any, V : Any>(private val maxSize: Int) {
  * each is drawn from its own line, clipped to it. Any other text is laid out on its own. Laid out text is kept for
  * reuse.
  */
-internal class GlyphText(
+class GlyphText(
     private val measurer: TextMeasurer,
     private val font: FontFamily,
     density: Float,
-    private val measureInk: InkBounds,
+    /** The platform's own glyph bounds, or null to find them by drawing the text, see [rasterInkBounds]. */
+    private val measureInk: InkBounds?,
     words: List<String> = emptyList()
 ) {
     // A font scale of 1 makes a size in sp exactly its size in pixels divided by the density.
@@ -140,7 +145,8 @@ internal class GlyphText(
      * The bounds of the ink [text] puts down at [size] pixels, relative to its start on the baseline and rounded
      * out to whole pixels, as `Paint.getTextBounds` gives them.
      */
-    fun inkBounds(text: String, size: Float): Rect = ink.getOrPut(text to size) { measureInk(text, size) }
+    fun inkBounds(text: String, size: Float): Rect =
+        ink.getOrPut(text to size) { measureInk?.invoke(text, size) ?: rasterInkBounds(alone(text, size), size) }
 }
 
 /** Line height, in ems, of the paragraphs that hold a page's words. */
@@ -157,10 +163,10 @@ private const val WordsPerParagraph = 8
  * so turning back to a page does not lay its words out again.
  */
 @Composable
-internal fun rememberGlyphText(font: FontFamily, words: List<String> = emptyList()): GlyphText {
+fun rememberGlyphText(font: FontFamily, words: List<String> = emptyList()): GlyphText {
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val density = LocalDensity.current.density
-    val ink = rememberInkBounds(font)
+    val ink = rememberPlatformInkBounds(font)
     return remember(measurer, font, density, ink, words) {
         recentGlyphText.getOrPut(Triple(font, density, words)) { GlyphText(measurer, font, density, ink, words) }
     }
@@ -169,6 +175,6 @@ internal fun rememberGlyphText(font: FontFamily, words: List<String> = emptyList
 private val recentGlyphText = RecentCache<Triple<FontFamily, Float, List<String>>, GlyphText>(8)
 
 /** Draws [text] centred on [x] by its advance and on [centerY] by its ink, like a centred `Paint`. */
-internal fun DrawScope.drawInkCentered(glyphs: GlyphText, text: String, size: Float, x: Float, centerY: Float, color: Color) {
+fun DrawScope.drawInkCentered(glyphs: GlyphText, text: String, size: Float, x: Float, centerY: Float, color: Color) {
     glyphs.draw(this, text, size, x - glyphs.advance(text, size) / 2, centerY - glyphs.inkBounds(text, size).center.y, color)
 }

@@ -46,6 +46,8 @@ kotlin {
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
             api("io.ktor:ktor-client-core:$ktor")
             api("com.squareup.okio:okio:$okio")
+            // Locks for caches shared between threads. The version kotlinx-coroutines already brings in.
+            implementation("org.jetbrains.kotlinx:atomicfu:0.28.0")
         }
         androidMain.dependencies {
             implementation("io.ktor:ktor-client-okhttp:$ktor")
