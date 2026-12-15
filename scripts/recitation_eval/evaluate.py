@@ -125,7 +125,8 @@ class Tracker(Process):
             sys.exit(build.stdout + build.stderr)
         stdlib = glob.glob(os.path.expanduser("~/.gradle/caches/modules-2/**/kotlin-stdlib-2*.jar"), recursive=True)
         classes = REPO / "app/build/tmp/kotlin-classes"
-        classpath = f"{classes}/debugUnitTest:{classes}/debug:{sorted(stdlib)[-1]}"
+        shared = REPO / "shared/build/tmp/kotlin-classes"
+        classpath = f"{classes}/debugUnitTest:{classes}/debug:{shared}/debug:{sorted(stdlib)[-1]}"
         super().__init__([f"{java_home}/bin/java", "-cp", classpath, "io.github.mrafik92.quran.RecitationReplay"], cwd=REPO / "app")
 
     def begin(self, expected):

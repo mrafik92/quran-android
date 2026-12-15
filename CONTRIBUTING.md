@@ -16,7 +16,7 @@ Thank you for helping improve Quran Android. Bug reports, content corrections, a
 
    ```sh
    python3 scripts/check_quran.py
-   ./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+   ./gradlew :app:lintDebug :app:testDebugUnitTest :shared:testDebugUnitTest :app:assembleDebug
    ```
 
 4. In the pull request, describe what changed and how you tested it, and add `Closes #N` if it completes an issue. For changes to the reader, the study view or playback, attach a screenshot or short notes from testing on a device.

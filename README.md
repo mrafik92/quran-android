@@ -46,7 +46,7 @@ You need JDK 21, Android SDK Platform 36, Build Tools 35.0.0, NDK 28.2.13676358 
 git clone --recurse-submodules https://github.com/mrafik92/quran-android.git
 cd quran-android
 python3 scripts/check_quran.py      # verify the bundled Quran text against its pinned checksum
-./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug
+./gradlew :app:lintDebug :app:testDebugUnitTest :shared:testDebugUnitTest :app:assembleDebug
 ./gradlew :app:installDebug         # install on a connected device or emulator
 ```
 
@@ -72,6 +72,8 @@ app/src/main/java/…/quran/   Compose UI, reader, study, playback and recitatio
 app/src/main/cpp/            JNI bridge to whisper.cpp and the guided recognizer
 app/src/main/assets/         Tanzil text, Quran metadata, Amiri font license
 app/src/test/                Unit tests, including recorded recognizer replays
+shared/src/commonMain/       Kotlin Multiplatform logic for Android and iOS: Quran model, search, recitation tracking
+shared/src/commonTest/       Unit tests of the shared logic, which also run on the iOS simulator
 scripts/                     Content checks and the recitation evaluation harness
 backend/                     Content Sync job and the Cloudflare Worker that serves its result to the app
 third_party/whisper.cpp      Pinned submodule (v1.9.5)
