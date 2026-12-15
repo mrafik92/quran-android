@@ -7,9 +7,10 @@ local.properties
 *.jks
 *.keystore
 .DS_Store
-/app/src/main/assets/madani-local/
-/app/src/main/assets/thematic-local/
-/app/src/main/assets/recitation-local/
+# No trailing slash, so the rules also match a symlink to the assets in another checkout.
+/app/src/main/assets/madani-local
+/app/src/main/assets/thematic-local
+/app/src/main/assets/recitation-local
 /play/content_pack/src/
 /app/.cxx/
 /scripts/recitation_eval/build/
