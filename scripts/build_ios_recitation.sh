@@ -41,7 +41,7 @@ build_slice() {
   local slice=$1 system=$2 sysroot=$3 target=$4
   local dir="$out/build/$slice"
   echo "== $slice"
-  cmake -S "$repo/app/src/main/cpp" -B "$dir" -G "Unix Makefiles" -Wno-dev \
+  cmake -S "$repo/app/src/main/cpp" -B "$dir" -G "Unix Makefiles" -Wno-deprecated \
     -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_SYSTEM_NAME="$system" \
     -DCMAKE_OSX_SYSROOT="$sysroot" \
@@ -52,6 +52,9 @@ build_slice() {
     -DGGML_BLAS=ON \
     -DGGML_BLAS_VENDOR=Apple \
     >/dev/null
+  # Every library left after the build goes into the merged one, so drop those of an earlier configuration, such as
+  # a Metal backend, before building.
+  find "$dir" -name '*.a' -delete
   cmake --build "$dir" --target recitation -j "$jobs" >/dev/null
 
   local libraries=()
