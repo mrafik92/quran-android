@@ -57,7 +57,7 @@ import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -135,12 +135,12 @@ internal fun surahGridIndex(quran: Quran, surah: Int): Int {
 /** "الجزء" over the juz number, or numbers such as ٢–٣ for juz that share a group. */
 @Composable
 private fun JuzLabel(juz: IntRange, modifier: Modifier = Modifier) {
-    val spoken = juz.map { stringResource(R.string.juz_number, arabicNumber(it)) }.joinToString(ArabicSeparator)
+    val spoken = juz.map { stringResource(Res.string.juz_number, arabicNumber(it)) }.joinToString(ArabicSeparator)
     Column(
         modifier.heightIn(min = 48.dp).padding(end = 6.dp).semantics { heading(); contentDescription = spoken },
         verticalArrangement = Arrangement.Center
     ) {
-        Text(stringResource(R.string.juz_tab_single), color = MushafGold, fontSize = 11.sp, lineHeight = 14.sp)
+        Text(stringResource(Res.string.juz_tab_single), color = MushafGold, fontSize = 11.sp, lineHeight = 14.sp)
         Text(ayahRangeLabel(juz.first, juz.last), color = MushafGold, fontSize = 17.sp, lineHeight = 22.sp, maxLines = 1)
     }
 }
@@ -160,16 +160,16 @@ private fun SurahTile(
     // The tile shows the number and name. The rest of the list's detail is read to a screen reader.
     val description = arabicList(
         surah.arabic,
-        stringResource(R.string.surah_number, arabicNumber(surah.number)),
+        stringResource(Res.string.surah_number, arabicNumber(surah.number)),
         when (surah.revelation) {
-            "Meccan" -> stringResource(R.string.meccan)
-            "Medinan" -> stringResource(R.string.medinan)
+            "Meccan" -> stringResource(Res.string.meccan)
+            "Medinan" -> stringResource(Res.string.medinan)
             else -> null
         },
-        stringResource(R.string.ayah_count, arabicNumber(surah.count)),
-        stringResource(R.string.juz_number, arabicNumber(juz)),
-        stringResource(R.string.page_number, arabicNumber(quran.pageIndex(destination) + 1)),
-        resume?.let { stringResource(R.string.continue_reading) }
+        stringResource(Res.string.ayah_count, arabicNumber(surah.count)),
+        stringResource(Res.string.juz_number, arabicNumber(juz)),
+        stringResource(Res.string.page_number, arabicNumber(quran.pageIndex(destination) + 1)),
+        resume?.let { stringResource(Res.string.continue_reading) }
     )
     val fill = when {
         resume != null -> colors.primaryContainer
@@ -293,7 +293,7 @@ internal fun SurahPanelHost(
                 color = MushafPaper,
                 shadowElevation = 6.dp
             ) {
-                val title = stringResource(R.string.surahs)
+                val title = stringResource(Res.string.surahs)
                 Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing).semantics { paneTitle = title }) {
                     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
@@ -301,7 +301,7 @@ internal fun SurahPanelHost(
                             color = MushafInk, style = MaterialTheme.typography.titleLarge
                         )
                         IconButton(onClick = { setOpen(false) }) {
-                            Icon(PlayerIcons.Close, contentDescription = stringResource(R.string.close_surah_list), tint = MushafGold)
+                            Icon(PlayerIcons.Close, contentDescription = stringResource(Res.string.close_surah_list), tint = MushafGold)
                         }
                     }
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

@@ -67,7 +67,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -192,7 +192,7 @@ internal fun MushafReader(
         val focus = remember { FocusRequester() }
         AlertDialog(
             onDismissRequest = { showPagePicker = false },
-            title = { Text(stringResource(R.string.go_to_page)) },
+            title = { Text(stringResource(Res.string.go_to_page)) },
             text = {
                 val keyboard = LocalSoftwareKeyboardController.current
                 LaunchedEffect(Unit) {
@@ -214,7 +214,7 @@ internal fun MushafReader(
                         if (enter && event.type == KeyEventType.KeyUp) go()
                         enter
                     },
-                    label = { Text(stringResource(R.string.page_range, arabicNumber(1), arabicNumber(quran.pages.size))) },
+                    label = { Text(stringResource(Res.string.page_range, arabicNumber(1), arabicNumber(quran.pages.size))) },
                     singleLine = true,
                     visualTransformation = ArabicPageDigits,
                     textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr, textAlign = TextAlign.Right),
@@ -223,10 +223,10 @@ internal fun MushafReader(
                 )
             },
             confirmButton = {
-                TextButton(enabled = target != null, onClick = go) { Text(stringResource(R.string.go)) }
+                TextButton(enabled = target != null, onClick = go) { Text(stringResource(Res.string.go)) }
             },
             dismissButton = {
-                TextButton(onClick = { showPagePicker = false }) { Text(stringResource(R.string.cancel)) }
+                TextButton(onClick = { showPagePicker = false }) { Text(stringResource(Res.string.cancel)) }
             }
         )
     }
@@ -311,7 +311,7 @@ private fun MushafPage(
                     var titleWidth by remember(surah) { mutableFloatStateOf(0f) }
                     val amiri = rememberGlyphText(QuranCalligraphy)
                     Text(
-                        stringResource(R.string.surah_title, quran.surahs[surah - 1].arabic),
+                        stringResource(Res.string.surah_title, quran.surahs[surah - 1].arabic),
                         Modifier.fillMaxWidth().padding(vertical = 6.dp)
                             .drawBehind {
                                 drawSurahFrame(0f, 0f, size.width, size.height, titleWidth, amiri, palette)
@@ -348,10 +348,10 @@ private fun MushafPage(
                 val spoken = if (recall == null) null else entries.map { verse ->
                     val words = order.filter { it.key == verse.key }
                     val hidden = words.filter { recall.isHidden(it) }
-                    if (hidden.isEmpty()) stringResource(R.string.ayah_reading, arabicNumber(verse.key.ayah), verse.text)
+                    if (hidden.isEmpty()) stringResource(Res.string.ayah_reading, arabicNumber(verse.key.ayah), verse.text)
                     else recallAyahLabel(verse.key, verse.text, words, hidden)
                 }.joinToString(ArabicSeparator)
-                val revealNextLabel = stringResource(R.string.reveal_next_word_action)
+                val revealNextLabel = stringResource(Res.string.reveal_next_word_action)
                 var layout by remember(section) { mutableStateOf<TextLayoutResult?>(null) }
                 val bands = remember(layout) { layout?.let { fallbackHighlightBands(section.ayat, it) }.orEmpty() }
                 val slots = remember(layout, revealed != null) {
@@ -489,17 +489,17 @@ private fun PageHeader(
     actions: @Composable RowScope.() -> Unit
 ) {
     val first = quran.pages[index].first().key
-    val juzLabel = stringResource(R.string.juz_number, arabicNumber(pageJuz(quran, index)))
+    val juzLabel = stringResource(Res.string.juz_number, arabicNumber(pageJuz(quran, index)))
     val division = pageDivision(quran, index, short = true)
     val description = arabicList(
         pageDivision(quran, index, short = false), juzLabel,
-        stringResource(R.string.open_page_picker, arabicNumber(index + 1))
+        stringResource(Res.string.open_page_picker, arabicNumber(index + 1))
     )
     ReaderBar(onBack) {
         Text(
             quran.surahs[first.surah - 1].arabic,
             Modifier.clip(RoundedCornerShape(12.dp))
-                .clickable(onClickLabel = stringResource(R.string.open_surah_list), role = Role.Button) { onSurah(first.surah) }
+                .clickable(onClickLabel = stringResource(Res.string.open_surah_list), role = Role.Button) { onSurah(first.surah) }
                 .heightIn(min = ReaderControlSize).wrapContentHeight()
                 .padding(horizontal = 8.dp),
             color = MushafGold,

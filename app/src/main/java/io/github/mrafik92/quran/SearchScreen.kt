@@ -30,7 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -69,11 +69,11 @@ internal fun SearchScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).focusRequester(focus),
             singleLine = true,
             shape = RoundedCornerShape(28.dp),
-            placeholder = { Text(stringResource(R.string.search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+            placeholder = { Text(stringResource(Res.string.search_hint), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             leadingIcon = { Icon(PlayerIcons.Search, contentDescription = null) },
             trailingIcon = {
                 if (query.isNotEmpty()) {
-                    IconButton(onClick = { onQuery("") }) { Icon(PlayerIcons.Close, contentDescription = stringResource(R.string.clear_search)) }
+                    IconButton(onClick = { onQuery("") }) { Icon(PlayerIcons.Close, contentDescription = stringResource(Res.string.clear_search)) }
                 }
             },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search)
@@ -84,15 +84,15 @@ internal fun SearchScreen(
             if (query.isBlank() && recent.isNotEmpty()) {
                 item(key = "recent-heading") {
                     Row(Modifier.fillMaxWidth().padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.weight(1f)) { Heading(stringResource(R.string.recent_searches)) }
+                        Box(Modifier.weight(1f)) { Heading(stringResource(Res.string.recent_searches)) }
                         TextButton(onClick = onClearRecent, modifier = Modifier.padding(top = 8.dp)) {
-                            Text(stringResource(R.string.clear_recent_searches))
+                            Text(stringResource(Res.string.clear_recent_searches))
                         }
                     }
                 }
                 items(recent, key = { "recent-$it" }) { text ->
                     Row(
-                        Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.search_again)) { onQuery(text) }
+                        Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(Res.string.search_again)) { onQuery(text) }
                             .padding(start = 24.dp, end = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -103,7 +103,7 @@ internal fun SearchScreen(
                         )
                         IconButton(onClick = { onRemoveRecent(text) }) {
                             Icon(
-                                PlayerIcons.Close, contentDescription = stringResource(R.string.remove_recent_search, text),
+                                PlayerIcons.Close, contentDescription = stringResource(Res.string.remove_recent_search, text),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -111,20 +111,20 @@ internal fun SearchScreen(
                 }
             }
             when {
-                search == null -> item { Note(stringResource(R.string.search_loading)) }
-                query.isBlank() -> item { Note(stringResource(R.string.search_instructions)) }
+                search == null -> item { Note(stringResource(Res.string.search_loading)) }
+                query.isBlank() -> item { Note(stringResource(Res.string.search_instructions)) }
                 found == null -> Unit
-                found.surahs.isEmpty() && found.ayat.isEmpty() -> item { Note(stringResource(R.string.search_no_results)) }
+                found.surahs.isEmpty() && found.ayat.isEmpty() -> item { Note(stringResource(Res.string.search_no_results)) }
             }
             if (query.isNotBlank() && found != null) {
-                if (found.surahs.isNotEmpty()) item { Heading(stringResource(R.string.surahs)) }
+                if (found.surahs.isNotEmpty()) item { Heading(stringResource(Res.string.surahs)) }
                 items(found.surahs, key = { "surah-${it.number}" }) { surah ->
                     Row(
                         Modifier.fillMaxWidth().clickable { onOpen(VerseKey(surah.number, 1)) }
                             .padding(horizontal = 24.dp, vertical = 14.dp)
                     ) {
                         Text(
-                            stringResource(R.string.search_surah_result, surah.arabic, arabicNumber(surah.number)),
+                            stringResource(Res.string.search_surah_result, surah.arabic, arabicNumber(surah.number)),
                             Modifier.weight(1f), fontSize = 16.sp
                         )
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -138,11 +138,11 @@ internal fun SearchScreen(
                         Heading(
                             if (found.totalAyat > found.ayat.size) {
                                 stringResource(
-                                    R.string.search_ayat_count_limited,
+                                    Res.string.search_ayat_count_limited,
                                     arabicNumber(found.ayat.size), arabicNumber(found.totalAyat)
                                 )
                             } else {
-                                stringResource(R.string.search_ayat_count, arabicNumber(found.totalAyat))
+                                stringResource(Res.string.search_ayat_count, arabicNumber(found.totalAyat))
                             }
                         )
                     }
@@ -153,7 +153,7 @@ internal fun SearchScreen(
                             .padding(horizontal = 24.dp, vertical = 10.dp)
                     ) {
                         Text(
-                            stringResource(R.string.surah_ayah, quran.surahs[verse.key.surah - 1].arabic, arabicNumber(verse.key.ayah)),
+                            stringResource(Res.string.surah_ayah, quran.surahs[verse.key.surah - 1].arabic, arabicNumber(verse.key.ayah)),
                             Modifier.fillMaxWidth(),
                             color = MushafGold,
                             fontSize = 13.sp,

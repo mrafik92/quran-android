@@ -19,7 +19,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 
 /**
  * Large text: the page's words reflowed at [zoom] times the page size and scrolled vertically.
@@ -56,7 +56,7 @@ internal fun ZoomedMadaniPage(
         val bands = remember(layout, width) { fullWidthHighlightBands(layout.selections, width) }
         val highlight = rememberAyahHighlight(bands, selectedAyah)
         val surahTitles = page.lines.filterIsInstance<MadaniLine.Heading>().associate { heading ->
-            heading.surah to stringResource(R.string.surah_title, quran.surahs[heading.surah - 1].arabic)
+            heading.surah to stringResource(Res.string.surah_title, quran.surahs[heading.surah - 1].arabic)
         }
         // Keep the whole selected or reciting ayah in view, every line of it, with a line of room around it.
         LaunchedEffect(selectedAyah, layout) {

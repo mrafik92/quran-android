@@ -1,6 +1,6 @@
 package io.github.mrafik92.quran
 
-import androidx.annotation.StringRes
+import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,7 +45,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -81,18 +81,18 @@ internal fun StudyZoomButtons(options: StudyOptions, onOptions: (StudyOptions) -
         onClick = { onOptions(options.zoomed(1 / StudyZoomStep)) },
         enabled = options.textScale > MinStudyTextScale + 0.001f
     ) {
-        Icon(PlayerIcons.ZoomOut, contentDescription = stringResource(R.string.study_zoom_out), tint = color)
+        Icon(PlayerIcons.ZoomOut, contentDescription = stringResource(Res.string.study_zoom_out), tint = color)
     }
     IconButton(
         onClick = { onOptions(options.zoomed(StudyZoomStep)) },
         enabled = options.textScale < MaxStudyTextScale - 0.001f
     ) {
-        Icon(PlayerIcons.ZoomIn, contentDescription = stringResource(R.string.study_zoom_in), tint = color)
+        Icon(PlayerIcons.ZoomIn, contentDescription = stringResource(Res.string.study_zoom_in), tint = color)
     }
 }
 
-internal enum class StudyDisplay(@StringRes val label: Int) {
-    Tafseer(R.string.display_tafseer), Translation(R.string.display_translation), Both(R.string.display_both)
+internal enum class StudyDisplay(val label: StringResource) {
+    Tafseer(Res.string.display_tafseer), Translation(Res.string.display_translation), Both(Res.string.display_both)
 }
 
 internal data class StudyOptions(
@@ -145,7 +145,7 @@ internal fun AyahSheet(
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        stringResource(R.string.surah_ayah, surah.arabic, arabicNumber(verse.key.ayah)),
+                        stringResource(Res.string.surah_ayah, surah.arabic, arabicNumber(verse.key.ayah)),
                         Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() },
                         style = MaterialTheme.typography.titleLarge
                     )
@@ -154,26 +154,26 @@ internal fun AyahSheet(
                 // Actions sit above the ayah so they stay in the half-height sheet even for long ayat.
                 FlowRow(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     SheetAction(
-                        PlayerIcons.Play, stringResource(R.string.action_play), stringResource(R.string.play),
+                        PlayerIcons.Play, stringResource(Res.string.action_play), stringResource(Res.string.play),
                         onClick = onPlay
                     )
                     SheetAction(
-                        PlayerIcons.Repeat, stringResource(R.string.action_repeat), stringResource(R.string.repeat_from_here),
+                        PlayerIcons.Repeat, stringResource(Res.string.action_repeat), stringResource(Res.string.repeat_from_here),
                         onClick = onRepeat
                     )
                     SheetAction(
                         if (bookmarked) PlayerIcons.Bookmark else PlayerIcons.BookmarkOutline,
-                        stringResource(if (bookmarked) R.string.action_bookmarked else R.string.action_bookmark),
-                        stringResource(if (bookmarked) R.string.remove_bookmark else R.string.add_bookmark),
+                        stringResource(if (bookmarked) Res.string.action_bookmarked else Res.string.action_bookmark),
+                        stringResource(if (bookmarked) Res.string.remove_bookmark else Res.string.add_bookmark),
                         onClick = onBookmark
                     )
                     SheetAction(
-                        PlayerIcons.Study, stringResource(R.string.action_study), stringResource(R.string.study_surah),
+                        PlayerIcons.Study, stringResource(Res.string.action_study), stringResource(Res.string.study_surah),
                         onClick = onStudy
                     )
                     if (onPractice != null) {
                         SheetAction(
-                            PlayerIcons.Recite, stringResource(R.string.action_practice), stringResource(R.string.practice_from_here),
+                            PlayerIcons.Recite, stringResource(Res.string.action_practice), stringResource(Res.string.practice_from_here),
                             onClick = onPractice
                         )
                     }
@@ -199,7 +199,7 @@ internal fun AyahSheet(
                     val both = options.display == StudyDisplay.Both
                     if (options.display != StudyDisplay.Translation) {
                         StudySectionHeader(
-                            stringResource(R.string.tafseer).takeIf { both }, stringResource(R.string.tafseer_edition),
+                            stringResource(Res.string.tafseer).takeIf { both }, stringResource(Res.string.tafseer_edition),
                             Edition.tafseers, options.tafseer
                         ) { onOptions(options.copy(tafseer = it)) }
                         StudyNoteContent(surah, verse.key, options.tafseer, options.textScale)
@@ -207,7 +207,7 @@ internal fun AyahSheet(
                     if (options.display != StudyDisplay.Tafseer) {
                         if (both) HorizontalDivider(Modifier.padding(top = 16.dp))
                         StudySectionHeader(
-                            stringResource(R.string.translation).takeIf { both }, stringResource(R.string.translation_edition),
+                            stringResource(Res.string.translation).takeIf { both }, stringResource(Res.string.translation_edition),
                             Edition.translations, options.translation
                         ) { onOptions(options.copy(translation = it)) }
                         StudyNoteContent(surah, verse.key, options.translation, options.textScale)
@@ -294,7 +294,7 @@ internal fun <T> ChoiceChip(
     onPick: (T) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val description = stringResource(R.string.current_choice, pickerLabel, name(selected))
+    val description = stringResource(Res.string.current_choice, pickerLabel, name(selected))
     Box {
         AssistChip(
             onClick = { expanded = true },

@@ -24,7 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -107,7 +107,7 @@ internal fun RecitationDebugPanel(log: RecitationDebugLog, listening: Boolean, o
         Row(
             Modifier.fillMaxWidth()
                 .clickable(
-                    onClickLabel = stringResource(if (expanded) R.string.recite_debug_collapse else R.string.recite_debug_expand),
+                    onClickLabel = stringResource(if (expanded) Res.string.recite_debug_collapse else Res.string.recite_debug_expand),
                     role = Role.Button
                 ) { log.expanded = !expanded }
                 .heightIn(min = ReaderControlSize),
@@ -115,7 +115,7 @@ internal fun RecitationDebugPanel(log: RecitationDebugLog, listening: Boolean, o
         ) {
             val heard = if (listening) log.live else log.pieces.firstOrNull()?.heard.orEmpty()
             Text(
-                if (heard.isEmpty()) AnnotatedString(stringResource(R.string.recite_debug_waiting)) else heardWords(heard),
+                if (heard.isEmpty()) AnnotatedString(stringResource(Res.string.recite_debug_waiting)) else heardWords(heard),
                 Modifier.weight(1f).padding(start = 12.dp),
                 color = if (heard.isEmpty() || !listening) secondary else MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
@@ -124,12 +124,12 @@ internal fun RecitationDebugPanel(log: RecitationDebugLog, listening: Boolean, o
             )
             if (expanded) {
                 IconButton(onClick = onClose) {
-                    Icon(PlayerIcons.Close, stringResource(R.string.recite_debug_close), Modifier.size(20.dp), tint = secondary)
+                    Icon(PlayerIcons.Close, stringResource(Res.string.recite_debug_close), Modifier.size(20.dp), tint = secondary)
                 }
             }
             Box(Modifier.size(ReaderControlSize), contentAlignment = Alignment.Center) {
                 Icon(
-                    PlayerIcons.ExpandLess, stringResource(R.string.recite_debug_title),
+                    PlayerIcons.ExpandLess, stringResource(Res.string.recite_debug_title),
                     Modifier.size(20.dp).rotate(if (expanded) 180f else 0f), tint = secondary
                 )
             }
@@ -137,7 +137,7 @@ internal fun RecitationDebugPanel(log: RecitationDebugLog, listening: Boolean, o
         if (expanded) {
             log.expected?.let { word ->
                 Text(
-                    stringResource(R.string.recite_debug_expected, word.text, arabicDigits(word.ref.toString())),
+                    stringResource(Res.string.recite_debug_expected, word.text, arabicDigits(word.ref.toString())),
                     Modifier.padding(horizontal = 12.dp).padding(bottom = 4.dp),
                     color = secondary,
                     style = MaterialTheme.typography.bodySmall
@@ -163,18 +163,18 @@ private fun DebugPieceRow(piece: DebugPiece) {
             if (flagged) withStyle(SpanStyle(color = mistake)) { append(text) } else append(text)
         }
         if (piece.recited == 0 && piece.missed.isEmpty() && piece.wrong.isEmpty()) {
-            part(stringResource(R.string.recite_debug_undecided), false)
+            part(stringResource(Res.string.recite_debug_undecided), false)
         }
-        if (piece.recited > 0) part(stringResource(R.string.recite_debug_recited, arabicNumber(piece.recited)), false)
-        if (piece.missed.isNotEmpty()) part(stringResource(R.string.recite_debug_missed, piece.missed.joinToString(" ")), true)
-        piece.wrong.forEach { (word, heard) -> part(stringResource(R.string.recite_debug_wrong, word, heard), true) }
+        if (piece.recited > 0) part(stringResource(Res.string.recite_debug_recited, arabicNumber(piece.recited)), false)
+        if (piece.missed.isNotEmpty()) part(stringResource(Res.string.recite_debug_missed, piece.missed.joinToString(" ")), true)
+        piece.wrong.forEach { (word, heard) -> part(stringResource(Res.string.recite_debug_wrong, word, heard), true) }
     }
     Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
         Text(heardWords(piece.heard), style = MaterialTheme.typography.bodyMedium)
         Row {
             Text(decision, Modifier.weight(1f).padding(end = 12.dp), color = secondary, style = MaterialTheme.typography.bodySmall)
             Text(
-                stringResource(R.string.recite_debug_timing, debugSeconds(piece.timing.audioSeconds), debugSeconds(piece.timing.seconds)),
+                stringResource(Res.string.recite_debug_timing, debugSeconds(piece.timing.audioSeconds), debugSeconds(piece.timing.seconds)),
                 color = secondary,
                 style = MaterialTheme.typography.labelSmall
             )

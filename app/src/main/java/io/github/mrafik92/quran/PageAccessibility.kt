@@ -18,7 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -109,11 +109,11 @@ internal fun PageReadingOverlay(
     modifier: Modifier = Modifier
 ) {
     var wordsOf by remember(page) { mutableStateOf<VerseKey?>(null) }
-    val openLabel = stringResource(R.string.open_ayah_options)
-    val wordsLabel = stringResource(R.string.ayah_word_meanings)
-    val revealNextLabel = stringResource(R.string.reveal_next_word_action)
-    val revealAyahLabel = stringResource(R.string.reveal_this_ayah)
-    val startHereLabel = stringResource(R.string.recite_from_ayah)
+    val openLabel = stringResource(Res.string.open_ayah_options)
+    val wordsLabel = stringResource(Res.string.ayah_word_meanings)
+    val revealNextLabel = stringResource(Res.string.reveal_next_word_action)
+    val revealAyahLabel = stringResource(Res.string.reveal_this_ayah)
+    val startHereLabel = stringResource(Res.string.recite_from_ayah)
     Layout(
         content = {
             nodes.forEachIndexed { index, node ->
@@ -123,12 +123,12 @@ internal fun PageReadingOverlay(
                     is PageReadingNode.Ayah -> {
                         val text = quran.verses.getValue(node.key.surah)[node.key.ayah - 1].text
                         if (hidden.isEmpty()) {
-                            stringResource(R.string.ayah_reading, arabicNumber(node.key.ayah), text)
+                            stringResource(Res.string.ayah_reading, arabicNumber(node.key.ayah), text)
                         } else {
                             recallAyahLabel(node.key, text, ayahWords, hidden)
                         }
                     }
-                    is PageReadingNode.Heading -> stringResource(R.string.surah_title, quran.surahs[node.surah - 1].arabic)
+                    is PageReadingNode.Heading -> stringResource(Res.string.surah_title, quran.surahs[node.surah - 1].arabic)
                     is PageReadingNode.Basmala -> quran.verses.getValue(1).first().text
                 }
                 Spacer(Modifier.semantics {
@@ -187,9 +187,9 @@ internal fun recallAyahLabel(key: VerseKey, text: String, words: List<WordRef>, 
         ?.joinToString(" ")
         ?.ifEmpty { null }
     return if (shown == null) {
-        stringResource(R.string.recall_ayah_hidden, arabicNumber(key.ayah), arabicNumber(hidden.size))
+        stringResource(Res.string.recall_ayah_hidden, arabicNumber(key.ayah), arabicNumber(hidden.size))
     } else {
-        stringResource(R.string.recall_ayah_partial, arabicNumber(key.ayah), shown, arabicNumber(hidden.size))
+        stringResource(Res.string.recall_ayah_partial, arabicNumber(key.ayah), shown, arabicNumber(hidden.size))
     }
 }
 
@@ -205,12 +205,12 @@ private fun AyahWordsDialog(page: MadaniPage, quran: Quran, key: VerseKey, onWor
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text(stringResource(R.string.ayah_words_title, arabicNumber(key.ayah))) },
+            title = { Text(stringResource(Res.string.ayah_words_title, arabicNumber(key.ayah))) },
             text = {
                 FlowRow(Modifier.verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     words.forEachIndexed { index, word ->
                         val spelling = spellings?.get(index)
-                        val description = spelling ?: stringResource(R.string.word_number, arabicNumber(word.position))
+                        val description = spelling ?: stringResource(Res.string.word_number, arabicNumber(word.position))
                         TextButton(
                             onClick = { onWord(word) },
                             modifier = Modifier.clearAndSetSemantics {
@@ -226,7 +226,7 @@ private fun AyahWordsDialog(page: MadaniPage, quran: Quran, key: VerseKey, onWor
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
+            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.done)) } }
         )
     }
 }

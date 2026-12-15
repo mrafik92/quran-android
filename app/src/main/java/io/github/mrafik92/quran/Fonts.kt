@@ -2,14 +2,16 @@ package io.github.mrafik92.quran
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.font.FontFamily
+import org.jetbrains.compose.resources.Font
 
 /**
  * Mushaf calligraphy for Quran text drawn without the local QPC page fonts: the fallback page, the study view,
  * the ayah sheet, search results and the word card.
  */
-internal val QuranCalligraphy = FontFamily(Font(R.font.amiri_quran))
+internal val QuranCalligraphy: FontFamily
+    @Composable get() = FontFamily(Font(Res.font.amiri_quran))
 
 /** Amiri Quran stacks marks well above and below the letters, so its lines need this much height per em. */
 internal const val QuranLineHeight = 1.9f

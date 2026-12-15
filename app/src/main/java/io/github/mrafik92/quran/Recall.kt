@@ -15,7 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
@@ -126,18 +126,18 @@ internal fun RecallBar(practice: RecallPractice, order: List<WordRef>, modifier:
             }
             Row(Modifier.weight(1f)) {
                 // While listening, the next word is a prompt for a reciter who is stuck.
-                val next = if (practice.recitation?.state == RecitationState.Listening) R.string.recite_prompt else R.string.reveal_next_word
+                val next = if (practice.recitation?.state == RecitationState.Listening) Res.string.recite_prompt else Res.string.reveal_next_word
                 RecallButton(stringResource(next), anyHidden, Modifier.weight(1f, fill = false)) { practice.revealNext(order) }
-                RecallButton(stringResource(R.string.reveal_rest_of_ayah), anyHidden, Modifier.weight(1f, fill = false)) {
+                RecallButton(stringResource(Res.string.reveal_rest_of_ayah), anyHidden, Modifier.weight(1f, fill = false)) {
                     practice.revealAyah(order)
                 }
             }
             val quiet = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant)
             IconButton(onClick = { practice.hideAgain(order) }, enabled = anyRevealed, colors = quiet) {
-                Icon(PlayerIcons.HideWording, stringResource(R.string.hide_page_again))
+                Icon(PlayerIcons.HideWording, stringResource(Res.string.hide_page_again))
             }
             IconButton(onClick = practice.onExit, colors = quiet) {
-                Icon(PlayerIcons.Close, stringResource(R.string.end_practice))
+                Icon(PlayerIcons.Close, stringResource(Res.string.end_practice))
             }
         }
     }

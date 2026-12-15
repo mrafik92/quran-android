@@ -27,7 +27,7 @@ import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -166,7 +166,7 @@ internal fun PageMarker(
     modifier: Modifier = Modifier
 ) {
     val palette = LocalMushafPalette.current
-    val goLabel = stringResource(R.string.go_to_page)
+    val goLabel = stringResource(Res.string.go_to_page)
     val measurer = rememberTextMeasurer()
     val style = TextStyle(fontSize = 13.sp)
     BoxWithConstraints(modifier, contentAlignment = Alignment.Center) {

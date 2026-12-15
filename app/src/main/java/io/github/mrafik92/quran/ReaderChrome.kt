@@ -24,7 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -43,7 +43,7 @@ internal fun ReaderBar(onBack: () -> Unit, modifier: Modifier = Modifier, conten
         verticalAlignment = Alignment.CenterVertically
     ) {
         IconButton(onClick = onBack) {
-            Icon(PlayerIcons.Back, contentDescription = stringResource(R.string.index), tint = MushafGold)
+            Icon(PlayerIcons.Back, contentDescription = stringResource(Res.string.index), tint = MushafGold)
         }
         content()
     }
@@ -53,7 +53,7 @@ internal fun ReaderBar(onBack: () -> Unit, modifier: Modifier = Modifier, conten
 @Composable
 internal fun SettingsButton(tint: Color, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
-        Icon(PlayerIcons.Tune, contentDescription = stringResource(R.string.settings), tint = tint)
+        Icon(PlayerIcons.Tune, contentDescription = stringResource(Res.string.settings), tint = tint)
     }
 }
 
@@ -84,31 +84,31 @@ internal fun SettingsSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
             Text(
-                stringResource(R.string.settings),
+                stringResource(Res.string.settings),
                 Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp).semantics { heading() },
                 style = MaterialTheme.typography.titleLarge
             )
-            SwitchRow(stringResource(R.string.dark_theme), null, dark, onDark)
-            SwitchRow(stringResource(R.string.large_text), stringResource(R.string.large_text_hint), largeText, onLargeText)
+            SwitchRow(stringResource(Res.string.dark_theme), null, dark, onDark)
+            SwitchRow(stringResource(Res.string.large_text), stringResource(Res.string.large_text_hint), largeText, onLargeText)
             if (tajweed != null) {
-                SwitchRow(stringResource(R.string.tajweed_colors), null, tajweed, onTajweed)
-                LinkRow(stringResource(R.string.tajweed_legend), onTajweedLegend)
+                SwitchRow(stringResource(Res.string.tajweed_colors), null, tajweed, onTajweed)
+                LinkRow(stringResource(Res.string.tajweed_legend), onTajweedLegend)
             }
             if (passages != null) {
-                SwitchRow(stringResource(R.string.passages), stringResource(R.string.passages_hint), passages, onPassages)
+                SwitchRow(stringResource(Res.string.passages), stringResource(Res.string.passages_hint), passages, onPassages)
             }
             if (recitationDebug != null) {
-                SwitchRow(stringResource(R.string.recite_debug), stringResource(R.string.recite_debug_hint), recitationDebug, onRecitationDebug)
+                SwitchRow(stringResource(Res.string.recite_debug), stringResource(Res.string.recite_debug_hint), recitationDebug, onRecitationDebug)
             }
             HorizontalDivider(Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             SettingsRow {
-                Text(stringResource(R.string.reciter), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                ChoiceChip(stringResource(R.string.reciter), Reciter.entries, reciter, { stringResource(it.label) }, onPick = onReciter)
+                Text(stringResource(Res.string.reciter), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                ChoiceChip(stringResource(Res.string.reciter), Reciter.entries, reciter, { stringResource(it.label) }, onPick = onReciter)
             }
-            LinkRow(stringResource(R.string.downloads), onDownloads)
-            LinkRow(stringResource(R.string.content_sources), onSources)
+            LinkRow(stringResource(Res.string.downloads), onDownloads)
+            LinkRow(stringResource(Res.string.content_sources), onSources)
             val uri = LocalUriHandler.current
-            LinkRow(stringResource(R.string.privacy_policy)) { uri.openUri(PrivacyPolicyUrl) }
+            LinkRow(stringResource(Res.string.privacy_policy)) { uri.openUri(PrivacyPolicyUrl) }
         }
     }
 }

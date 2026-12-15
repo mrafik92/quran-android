@@ -36,7 +36,12 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(compose.runtime)
+            // The app's screens. On Android these resolve to the same androidx Compose 1.8 artifacts as the app's BOM.
+            api(compose.runtime)
+            api(compose.foundation)
+            api(compose.material3)
+            api(compose.ui)
+            api(compose.components.resources)
             api("org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutines")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
             api("io.ktor:ktor-client-core:$ktor")
@@ -57,6 +62,14 @@ kotlin {
             implementation("io.ktor:ktor-client-mock:$ktor")
         }
     }
+}
+
+// Strings, the Amiri Quran font and the logo, shared by every platform. The generated Res class sits in the app's
+// package, so screens on both sides of the module boundary reach Res.string.* without an import.
+compose.resources {
+    publicResClass = true
+    packageOfResClass = "io.github.mrafik92.quran"
+    generateResClass = always
 }
 
 android {

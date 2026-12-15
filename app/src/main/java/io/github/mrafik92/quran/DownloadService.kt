@@ -247,8 +247,8 @@ class DownloadService : Service() {
 
     private fun itemLabel(item: DownloadItem) = arabic.getString(
         when (item) {
-            is DownloadItem.Recitation -> item.reciter.label
-            is DownloadItem.Text -> item.edition.label
+            is DownloadItem.Recitation -> item.reciter.androidLabel
+            is DownloadItem.Text -> item.edition.androidLabel
         }
     )
 

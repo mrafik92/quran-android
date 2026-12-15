@@ -22,7 +22,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
@@ -117,17 +117,17 @@ internal fun Reader(
         itemVerticalAlignment = Alignment.CenterVertically
     ) {
         ChoiceChip(
-            stringResource(R.string.study_beneath), Edition.tafseers + Edition.translations, edition,
+            stringResource(Res.string.study_beneath), Edition.tafseers + Edition.translations, edition,
             { stringResource(it.label) },
             icon = if (edition.isTafseer) PlayerIcons.Study else PlayerIcons.Translate,
-            section = { stringResource(if (it.isTafseer) R.string.source_group_tafseer else R.string.source_group_translations) }
+            section = { stringResource(if (it.isTafseer) Res.string.source_group_tafseer else Res.string.source_group_translations) }
         ) { onOptions(options.beneath(it)) }
         EditionSource(edition)
     }
     when (notes) {
         Notes.Loading -> LinearProgressIndicator(Modifier.fillMaxWidth())
         Notes.Unavailable -> LoadErrorRow(
-            stringResource(if (edition.isTafseer) R.string.tafseer_load_error else R.string.translation_load_error),
+            stringResource(if (edition.isTafseer) Res.string.tafseer_load_error else Res.string.translation_load_error),
             onRetry = { retry++ }, Modifier.padding(horizontal = 16.dp)
         )
         is Notes.Ready -> Unit
@@ -158,24 +158,24 @@ internal fun Reader(
             val quiet = MaterialTheme.colorScheme.onSurfaceVariant
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    stringResource(R.string.ayah_number, arabicNumber(ayah)),
+                    stringResource(Res.string.ayah_number, arabicNumber(ayah)),
                     Modifier.weight(1f), color = quiet, style = MaterialTheme.typography.labelLarge
                 )
                 IconButton(onClick = { onPlay(verse.key) }) {
-                    Icon(PlayerIcons.Play, contentDescription = stringResource(R.string.play), tint = quiet)
+                    Icon(PlayerIcons.Play, contentDescription = stringResource(Res.string.play), tint = quiet)
                 }
                 IconButton(onClick = { dialogAyah = verse.key }) {
                     Icon(
                         if (other.isTafseer) PlayerIcons.Study else PlayerIcons.Translate, tint = quiet,
                         contentDescription = stringResource(
-                            if (other.isTafseer) R.string.tafseer_ayah else R.string.translation_ayah, arabicNumber(ayah)
+                            if (other.isTafseer) Res.string.tafseer_ayah else Res.string.translation_ayah, arabicNumber(ayah)
                         )
                     )
                 }
                 IconButton(onClick = { onBookmark(verse.key) }) {
                     Icon(
                         if (bookmarked) PlayerIcons.Bookmark else PlayerIcons.BookmarkOutline,
-                        contentDescription = stringResource(if (bookmarked) R.string.remove_bookmark else R.string.add_bookmark),
+                        contentDescription = stringResource(if (bookmarked) Res.string.remove_bookmark else Res.string.add_bookmark),
                         tint = if (bookmarked) MaterialTheme.colorScheme.primary else quiet
                     )
                 }
@@ -214,7 +214,7 @@ internal fun Reader(
 @Composable
 private fun MissingNote() {
     Text(
-        stringResource(R.string.no_ayah_note),
+        stringResource(Res.string.no_ayah_note),
         Modifier.fillMaxWidth(),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodyMedium
@@ -226,7 +226,7 @@ private fun MissingNote() {
 private fun SharedNoteRange(edition: Edition, range: IntRange) {
     Text(
         stringResource(
-            if (edition.isTafseer) R.string.tafseer_shared_range else R.string.translation_shared_range,
+            if (edition.isTafseer) Res.string.tafseer_shared_range else Res.string.translation_shared_range,
             ayahRangeLabel(range.first, range.last)
         ),
         Modifier.fillMaxWidth().padding(bottom = 4.dp),
@@ -240,7 +240,7 @@ private fun SharedNoteRange(edition: Edition, range: IntRange) {
 private fun SharedNoteReference(edition: Edition, first: Int, onClick: () -> Unit) {
     Surface(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
-            .clickable(onClickLabel = stringResource(R.string.go_to_ayah, arabicNumber(first)), onClick = onClick),
+            .clickable(onClickLabel = stringResource(Res.string.go_to_ayah, arabicNumber(first)), onClick = onClick),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
@@ -248,7 +248,7 @@ private fun SharedNoteReference(edition: Edition, first: Int, onClick: () -> Uni
             Icon(PlayerIcons.ArrowUpward, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(
                 stringResource(
-                    if (edition.isTafseer) R.string.tafseer_shared_above else R.string.translation_shared_above,
+                    if (edition.isTafseer) Res.string.tafseer_shared_above else Res.string.translation_shared_above,
                     arabicNumber(first)
                 ),
                 Modifier.padding(start = 8.dp),
@@ -270,23 +270,23 @@ private fun StudyNoteDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text(stringResource(if (edition.isTafseer) R.string.tafseer_ayah else R.string.translation_ayah, arabicNumber(key.ayah)))
+            Text(stringResource(if (edition.isTafseer) Res.string.tafseer_ayah else Res.string.translation_ayah, arabicNumber(key.ayah)))
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 if (edition.isTafseer) {
-                    ChoiceChip(stringResource(R.string.tafseer_edition), Edition.tafseers, edition, { stringResource(it.label) }) {
+                    ChoiceChip(stringResource(Res.string.tafseer_edition), Edition.tafseers, edition, { stringResource(it.label) }) {
                         onOptions(options.copy(tafseer = it))
                     }
                 } else {
-                    ChoiceChip(stringResource(R.string.translation_edition), Edition.translations, edition, { stringResource(it.label) }) {
+                    ChoiceChip(stringResource(Res.string.translation_edition), Edition.translations, edition, { stringResource(it.label) }) {
                         onOptions(options.copy(translation = it))
                     }
                 }
                 StudyNoteContent(surah, key, edition, options.textScale)
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.done)) } }
     )
 }
 
@@ -297,7 +297,7 @@ internal fun StudyNoteContent(surah: Surah, key: VerseKey, edition: Edition, tex
     when (notes) {
         Notes.Loading -> CircularProgressIndicator()
         Notes.Unavailable -> LoadErrorRow(
-            stringResource(if (edition.isTafseer) R.string.tafseer_load_error else R.string.translation_load_error),
+            stringResource(if (edition.isTafseer) Res.string.tafseer_load_error else Res.string.translation_load_error),
             onRetry = { retry++ }
         )
         is Notes.Ready -> {
@@ -322,11 +322,11 @@ internal fun editionAttribution(edition: Edition): String {
     val englishCredit = edition.englishCredit
     return when {
         englishCredit != null ->
-            stringResource(R.string.translation_attribution, stringResource(englishCredit), edition.version)
+            stringResource(Res.string.translation_attribution, stringResource(englishCredit), edition.version)
         edition.provider == EditionProvider.QuranCom ->
-            stringResource(R.string.tafseer_quran_com_attribution, stringResource(edition.label))
+            stringResource(Res.string.tafseer_quran_com_attribution, stringResource(edition.label))
         else -> stringResource(
-            R.string.tafseer_attribution, stringResource(edition.label),
+            Res.string.tafseer_attribution, stringResource(edition.label),
             arabicDigits(edition.version.replace('.', '٫'))
         )
     }
@@ -383,7 +383,7 @@ private fun FoldableNote(note: StudyNote, edition: Edition, folded: Boolean, onF
     StudyNoteParagraphs(note, edition, folded = folded) { if (it) long = true }
     if (long) {
         TextButton(onClick = { onFold(!folded) }, contentPadding = PaddingValues(horizontal = 4.dp)) {
-            Text(stringResource(if (folded) R.string.note_show_more else R.string.note_show_less))
+            Text(stringResource(if (folded) Res.string.note_show_more else Res.string.note_show_less))
             Icon(
                 if (folded) PlayerIcons.ExpandMore else PlayerIcons.ExpandLess, contentDescription = null,
                 Modifier.padding(start = 4.dp).size(18.dp)

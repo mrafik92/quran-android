@@ -188,7 +188,7 @@ class CarLibrary(private val context: Context, private val surahs: List<Surah>, 
             subtitle = context.getString(
                 R.string.car_continue_detail,
                 context.getString(R.string.surah_ayah, surahs[key.surah - 1].arabic, arabicNumber(key.ayah)),
-                context.getString(last.reciter().label)
+                context.getString(last.reciter().androidLabel)
             ),
             playable = true
         )
@@ -210,7 +210,7 @@ class CarLibrary(private val context: Context, private val surahs: List<Surah>, 
 
     private fun playItem(play: CarNode.Play) = item(
         play,
-        context.getString(play.reciter.label),
+        context.getString(play.reciter.androidLabel),
         subtitle = context.getString(R.string.surah_ayah, surahs[play.key.surah - 1].arabic, arabicNumber(play.key.ayah)),
         playable = true
     )

@@ -21,7 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -61,7 +61,7 @@ internal fun RowScope.AudioErrorControls(message: String, onRetry: (() -> Unit)?
     ErrorMessage(message, Modifier.weight(1f).padding(start = 16.dp), maxLines = 2)
     if (onRetry != null) RetryButton(onRetry, Modifier.padding(start = 8.dp))
     IconButton(onClick = onDismiss) {
-        Icon(PlayerIcons.Close, contentDescription = stringResource(R.string.dismiss), tint = MaterialTheme.colorScheme.primary)
+        Icon(PlayerIcons.Close, contentDescription = stringResource(Res.string.dismiss), tint = MaterialTheme.colorScheme.primary)
     }
 }
 
@@ -94,6 +94,6 @@ private fun RetryButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
         border = BorderStroke(1.dp, color),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        Text(stringResource(R.string.retry))
+        Text(stringResource(Res.string.retry))
     }
 }

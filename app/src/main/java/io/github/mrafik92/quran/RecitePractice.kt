@@ -6,7 +6,7 @@ import android.content.pm.PackageManager
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.StringRes
+import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -31,7 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
@@ -83,7 +83,7 @@ internal class RecitationController(private val context: Context, private val sc
     private var expected = emptyList<ExpectedWord>()
     private var revealed: () -> Set<WordRef> = { emptySet() }
     private var apply: (Set<WordRef>, Map<WordRef, WordMark>) -> Unit = { _, _ -> }
-    private var onMessage: (Int) -> Unit = {}
+    private var onMessage: (StringResource) -> Unit = {}
     private var recited = 0
     private var prompted = 0
     private val mistakes = mutableListOf<RecitationMistake>()
@@ -109,7 +109,7 @@ internal class RecitationController(private val context: Context, private val sc
         from: WordRef,
         revealed: () -> Set<WordRef>,
         apply: (Set<WordRef>, Map<WordRef, WordMark>) -> Unit,
-        onMessage: (Int) -> Unit
+        onMessage: (StringResource) -> Unit
     ) {
         if (state != RecitationState.Idle) return
         expected = recitationWords(quran, from)
@@ -134,13 +134,13 @@ internal class RecitationController(private val context: Context, private val sc
             if (state != RecitationState.Preparing) return@launch
             if (loaded == null) {
                 state = RecitationState.Idle
-                onMessage(R.string.recite_unavailable)
+                onMessage(Res.string.recite_unavailable)
                 return@launch
             }
             listener = RecitationListener(
                 loaded, detector, scope, { guide }, ::preview, ::piece,
-                onSilence = { finish(R.string.recite_stopped_silence) },
-                onError = { finish(R.string.recite_error) }
+                onSilence = { finish(Res.string.recite_stopped_silence) },
+                onError = { finish(Res.string.recite_error) }
             ).also { it.start() }
             state = RecitationState.Listening
             follow()
@@ -176,7 +176,7 @@ internal class RecitationController(private val context: Context, private val sc
         detector = null
     }
 
-    private fun finish(@StringRes message: Int?) {
+    private fun finish(message: StringResource?) {
         if (state == RecitationState.Idle) return
         listener?.stop()
         listener = null
@@ -292,21 +292,21 @@ internal fun ReciteButton(state: RecitationState, onStart: () -> Unit, onStop: (
     ) {
         Box(contentAlignment = Alignment.Center) {
             if (state == RecitationState.Preparing) CircularProgressIndicator(Modifier.size(24.dp), color = MushafGold, strokeWidth = 2.dp)
-            else Icon(PlayerIcons.Mic, stringResource(if (listening) R.string.recite_stop else R.string.recite))
+            else Icon(PlayerIcons.Mic, stringResource(if (listening) Res.string.recite_stop else Res.string.recite))
         }
     }
     if (explaining) {
         AlertDialog(
             onDismissRequest = { explaining = false },
-            title = { Text(stringResource(R.string.mic_rationale_title)) },
-            text = { Text(stringResource(R.string.mic_rationale)) },
+            title = { Text(stringResource(Res.string.mic_rationale_title)) },
+            text = { Text(stringResource(Res.string.mic_rationale)) },
             confirmButton = {
                 TextButton(onClick = {
                     explaining = false
                     request.launch(Manifest.permission.RECORD_AUDIO)
-                }) { Text(stringResource(R.string.continue_action)) }
+                }) { Text(stringResource(Res.string.continue_action)) }
             },
-            dismissButton = { TextButton(onClick = { explaining = false }) { Text(stringResource(R.string.cancel)) } }
+            dismissButton = { TextButton(onClick = { explaining = false }) { Text(stringResource(Res.string.cancel)) } }
         )
     }
 }
@@ -316,21 +316,21 @@ internal fun ReciteButton(state: RecitationState, onStart: () -> Unit, onStop: (
 internal fun RecitationSummaryDialog(summary: RecitationSummary, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.recite_summary_title)) },
+        title = { Text(stringResource(Res.string.recite_summary_title)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(stringResource(
-                    R.string.recite_summary_counts, arabicNumber(summary.recited),
+                    Res.string.recite_summary_counts, arabicNumber(summary.recited),
                     arabicNumber(summary.mistakes.size), arabicNumber(summary.prompted)
                 ))
                 if (summary.mistakes.isEmpty()) {
-                    Text(stringResource(R.string.recite_summary_clean), Modifier.padding(top = 8.dp))
+                    Text(stringResource(Res.string.recite_summary_clean), Modifier.padding(top = 8.dp))
                 }
                 summary.mistakes.forEach { mistake ->
                     val ayah = arabicNumber(mistake.word.ref.key.ayah)
                     val line = when (mistake.mark) {
-                        WordMark.Wrong -> stringResource(R.string.recite_mistake_wrong, ayah, mistake.word.text, mistake.heard.orEmpty())
-                        else -> stringResource(R.string.recite_mistake_missed, ayah, mistake.word.text)
+                        WordMark.Wrong -> stringResource(Res.string.recite_mistake_wrong, ayah, mistake.word.text, mistake.heard.orEmpty())
+                        else -> stringResource(Res.string.recite_mistake_missed, ayah, mistake.word.text)
                     }
                     Text(arabicSpeech(line), Modifier.padding(top = 8.dp))
                 }
@@ -339,7 +339,7 @@ internal fun RecitationSummaryDialog(summary: RecitationSummary, onDismiss: () -
                 if (summary.timings.isNotEmpty()) {
                     Text(
                         stringResource(
-                            R.string.recite_summary_timing, arabicDigits("%.1f".format(java.util.Locale.ROOT, spent / summary.timings.size)).replace('.', '٫'),
+                            Res.string.recite_summary_timing, arabicDigits("%.1f".format(java.util.Locale.ROOT, spent / summary.timings.size)).replace('.', '٫'),
                             arabicDigits("%.1f".format(java.util.Locale.ROOT, audio / summary.timings.size)).replace('.', '٫')
                         ),
                         Modifier.padding(top = 12.dp),
@@ -348,6 +348,6 @@ internal fun RecitationSummaryDialog(summary: RecitationSummary, onDismiss: () -
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.done)) } }
     )
 }

@@ -14,7 +14,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -88,17 +88,17 @@ internal fun DownloadsScreen(surahs: List<Surah>, onDismiss: () -> Unit) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column {
                 TopAppBar(
-                    title = { Text(stringResource(R.string.downloads)) },
+                    title = { Text(stringResource(Res.string.downloads)) },
                     navigationIcon = {
                         IconButton(onClick = onDismiss) {
-                            Icon(PlayerIcons.Close, contentDescription = stringResource(R.string.dismiss))
+                            Icon(PlayerIcons.Close, contentDescription = stringResource(Res.string.dismiss))
                         }
                     }
                 )
                 LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
                     item { StorageSummary(storage, state, onClear = { confirmClear = true }) }
                     if (state.queue.isNotEmpty()) item { QueueControls(state) }
-                    item { SectionHeading(stringResource(R.string.downloads_reciters)) }
+                    item { SectionHeading(stringResource(Res.string.downloads_reciters)) }
                     items(items.filterIsInstance<DownloadItem.Recitation>(), key = { it.id }) { item ->
                         DownloadRow(item, storage?.usage?.get(item), state, { request(listOf(item)) }) { confirmDelete = item }
                     }
@@ -110,13 +110,13 @@ internal fun DownloadsScreen(surahs: List<Surah>, onDismiss: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                stringResource(R.string.downloads_text),
+                                stringResource(Res.string.downloads_text),
                                 Modifier.weight(1f).semantics { heading() },
                                 color = MaterialTheme.colorScheme.secondary,
                                 style = MaterialTheme.typography.titleSmall
                             )
                             TextButton(onClick = { request(missing) }, enabled = storage != null && missing.isNotEmpty()) {
-                                Text(stringResource(if (storage != null && missing.isEmpty()) R.string.downloads_all_text_done else R.string.downloads_all_text))
+                                Text(stringResource(if (storage != null && missing.isEmpty()) Res.string.downloads_all_text_done else Res.string.downloads_all_text))
                             }
                         }
                     }
@@ -136,8 +136,8 @@ internal fun DownloadsScreen(surahs: List<Surah>, onDismiss: () -> Unit) {
             val bytes = storage?.usage?.get(item)?.bytes ?: 0L
             AlertDialog(
                 onDismissRequest = { confirmDelete = null },
-                title = { Text(stringResource(R.string.download_delete_title, itemLabel(item))) },
-                text = { Text(stringResource(R.string.download_delete_body, formatBytes(context, bytes))) },
+                title = { Text(stringResource(Res.string.download_delete_title, itemLabel(item))) },
+                text = { Text(stringResource(Res.string.download_delete_body, formatBytes(context, bytes))) },
                 confirmButton = {
                     TextButton(onClick = {
                         confirmDelete = null
@@ -148,16 +148,16 @@ internal fun DownloadsScreen(surahs: List<Surah>, onDismiss: () -> Unit) {
                             withContext(Dispatchers.IO) { item.delete(Offline.store(context)) }
                             DownloadQueue.filesChanged()
                         }
-                    }) { Text(stringResource(R.string.delete)) }
+                    }) { Text(stringResource(Res.string.delete)) }
                 },
-                dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(stringResource(R.string.cancel)) } }
+                dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(stringResource(Res.string.cancel)) } }
             )
         }
         if (confirmClear) {
             AlertDialog(
                 onDismissRequest = { confirmClear = false },
-                title = { Text(stringResource(R.string.downloads_clear_cache_title)) },
-                text = { Text(stringResource(R.string.downloads_clear_cache_body, formatBytes(context, storage?.cacheBytes ?: 0L))) },
+                title = { Text(stringResource(Res.string.downloads_clear_cache_title)) },
+                text = { Text(stringResource(Res.string.downloads_clear_cache_body, formatBytes(context, storage?.cacheBytes ?: 0L))) },
                 confirmButton = {
                     TextButton(onClick = {
                         confirmClear = false
@@ -165,9 +165,9 @@ internal fun DownloadsScreen(surahs: List<Surah>, onDismiss: () -> Unit) {
                             withContext(Dispatchers.IO) { Offline.clearCache(context) }
                             measured++
                         }
-                    }) { Text(stringResource(R.string.downloads_clear_cache)) }
+                    }) { Text(stringResource(Res.string.downloads_clear_cache)) }
                 },
-                dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(R.string.cancel)) } }
+                dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(stringResource(Res.string.cancel)) } }
             )
         }
     }
@@ -196,7 +196,7 @@ private fun StorageSummary(storage: DeviceStorage?, state: DownloadsState, onCle
     val context = LocalContext.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
         Text(
-            stringResource(R.string.downloads_hint),
+            stringResource(Res.string.downloads_hint),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium
         )
@@ -206,12 +206,12 @@ private fun StorageSummary(storage: DeviceStorage?, state: DownloadsState, onCle
             if (item == state.active) maxOf(usage.bytes, state.progress?.bytes ?: 0L) else usage.bytes
         }
         Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.downloads_storage), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(Res.string.downloads_storage), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Text(downloaded?.let { formatBytes(context, it) } ?: "…", style = MaterialTheme.typography.bodyLarge)
         }
         storage?.let {
             Text(
-                stringResource(R.string.downloads_free, formatBytes(context, it.freeBytes)),
+                stringResource(Res.string.downloads_free, formatBytes(context, it.freeBytes)),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium
             )
@@ -220,17 +220,17 @@ private fun StorageSummary(storage: DeviceStorage?, state: DownloadsState, onCle
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
                 Row {
-                    Text(stringResource(R.string.downloads_cache), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(Res.string.downloads_cache), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Text(storage?.let { formatBytes(context, it.cacheBytes) } ?: "…", style = MaterialTheme.typography.bodyLarge)
                 }
                 Text(
-                    stringResource(R.string.downloads_cache_hint, formatBytes(context, Offline.PlayedAudioLimit)),
+                    stringResource(Res.string.downloads_cache_hint, formatBytes(context, Offline.PlayedAudioLimit)),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
             TextButton(onClick = onClear, enabled = (storage?.cacheBytes ?: 0L) > 0L, modifier = Modifier.padding(start = 8.dp)) {
-                Text(stringResource(R.string.downloads_clear_cache))
+                Text(stringResource(Res.string.downloads_clear_cache))
             }
         }
     }
@@ -246,20 +246,20 @@ private fun QueueControls(state: DownloadsState) {
         Text(
             stringResource(
                 when {
-                    state.paused -> R.string.downloads_paused
-                    state.waitingForNetwork -> R.string.download_waiting_network
-                    else -> R.string.downloads_running
+                    state.paused -> Res.string.downloads_paused
+                    state.waitingForNetwork -> Res.string.download_waiting_network
+                    else -> Res.string.downloads_running
                 }
             ),
             Modifier.weight(1f),
             style = MaterialTheme.typography.bodyLarge
         )
         if (state.paused) {
-            TextButton(onClick = { DownloadQueue.resume(context) }) { Text(stringResource(R.string.download_resume)) }
+            TextButton(onClick = { DownloadQueue.resume(context) }) { Text(stringResource(Res.string.download_resume)) }
         } else {
-            TextButton(onClick = { DownloadQueue.pause(context) }) { Text(stringResource(R.string.download_pause)) }
+            TextButton(onClick = { DownloadQueue.pause(context) }) { Text(stringResource(Res.string.download_pause)) }
         }
-        TextButton(onClick = { DownloadQueue.cancelAll(context) }) { Text(stringResource(R.string.download_cancel_all)) }
+        TextButton(onClick = { DownloadQueue.cancelAll(context) }) { Text(stringResource(Res.string.download_cancel_all)) }
     }
 }
 
@@ -280,15 +280,15 @@ private fun DownloadRow(
     val estimate = DownloadEstimates.of(item)
     val status = when {
         usage == null -> "…"
-        queued && state.paused -> stringResource(R.string.download_state_paused, percent(fraction ?: 0f))
-        queued && item == state.active && state.waitingForNetwork -> stringResource(R.string.download_waiting_network)
-        queued && item == state.active -> stringResource(R.string.download_state_running, percent(fraction ?: 0f), formatBytes(context, bytes))
-        queued -> stringResource(R.string.download_state_queued)
-        usage.state == OfflineState.Complete -> stringResource(R.string.download_state_complete, formatBytes(context, bytes))
+        queued && state.paused -> stringResource(Res.string.download_state_paused, percent(fraction ?: 0f))
+        queued && item == state.active && state.waitingForNetwork -> stringResource(Res.string.download_waiting_network)
+        queued && item == state.active -> stringResource(Res.string.download_state_running, percent(fraction ?: 0f), formatBytes(context, bytes))
+        queued -> stringResource(Res.string.download_state_queued)
+        usage.state == OfflineState.Complete -> stringResource(Res.string.download_state_complete, formatBytes(context, bytes))
         usage.state == OfflineState.Partial ->
-            stringResource(R.string.download_state_partial, percent(fraction ?: 0f), formatBytes(context, bytes))
-        estimate != null -> stringResource(R.string.download_state_none, formatBytes(context, estimate))
-        else -> stringResource(R.string.download_state_none_unknown)
+            stringResource(Res.string.download_state_partial, percent(fraction ?: 0f), formatBytes(context, bytes))
+        estimate != null -> stringResource(Res.string.download_state_none, formatBytes(context, estimate))
+        else -> stringResource(Res.string.download_state_none_unknown)
     }
     val failure = state.failures[item]
     Row(
@@ -306,7 +306,7 @@ private fun DownloadRow(
             }
             if (failure != null && !queued) {
                 Text(
-                    stringResource(if (failure) R.string.download_no_space else R.string.download_failed_detail),
+                    stringResource(if (failure) Res.string.download_no_space else Res.string.download_failed_detail),
                     Modifier.padding(top = 4.dp),
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodyMedium
@@ -315,14 +315,14 @@ private fun DownloadRow(
         }
         if (queued) {
             IconButton(onClick = { DownloadQueue.cancel(context, item) }) {
-                Icon(PlayerIcons.Close, contentDescription = stringResource(R.string.download_item_cancel, label))
+                Icon(PlayerIcons.Close, contentDescription = stringResource(Res.string.download_item_cancel, label))
             }
         } else if (usage != null && usage.state != OfflineState.Complete) {
             IconButton(onClick = onDownload) {
                 Icon(
                     PlayerIcons.Download,
                     contentDescription = stringResource(
-                        if (usage.state == OfflineState.Partial) R.string.download_item_resume else R.string.download_item,
+                        if (usage.state == OfflineState.Partial) Res.string.download_item_resume else Res.string.download_item,
                         label
                     ),
                     tint = MaterialTheme.colorScheme.primary
@@ -331,7 +331,7 @@ private fun DownloadRow(
         }
         if (!queued && usage != null && usage.state != OfflineState.None) {
             IconButton(onClick = onDelete) {
-                Icon(PlayerIcons.Delete, contentDescription = stringResource(R.string.download_item_delete, label))
+                Icon(PlayerIcons.Delete, contentDescription = stringResource(Res.string.download_item_delete, label))
             }
         }
     }
@@ -343,24 +343,24 @@ private fun DownloadWarningDialog(context: Context, remaining: Long?, onConfirm:
     val warnings = remember { downloadWarnings(remaining, free, Offline.onMeteredNetwork(context)) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.download_warning_title)) },
+        title = { Text(stringResource(Res.string.download_warning_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 warnings.forEach { warning ->
                     Text(
                         when (warning) {
                             DownloadWarning.MobileData -> remaining?.let {
-                                stringResource(R.string.download_warning_mobile, formatBytes(context, it))
-                            } ?: stringResource(R.string.download_warning_mobile_unknown)
+                                stringResource(Res.string.download_warning_mobile, formatBytes(context, it))
+                            } ?: stringResource(Res.string.download_warning_mobile_unknown)
                             DownloadWarning.LowSpace -> stringResource(
-                                R.string.download_warning_space, formatBytes(context, free), formatBytes(context, remaining ?: 0L)
+                                Res.string.download_warning_space, formatBytes(context, free), formatBytes(context, remaining ?: 0L)
                             )
                         }
                     )
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(R.string.download_anyway)) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } }
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(Res.string.download_anyway)) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.cancel)) } }
     )
 }

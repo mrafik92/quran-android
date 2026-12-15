@@ -56,7 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
@@ -192,12 +192,12 @@ private fun AyahPage(
     val tap by rememberUpdatedState(onTap)
     val selectAyah by rememberUpdatedState(onAyah)
     val tapLabel = when {
-        choosingRange -> stringResource(R.string.select_ayah, arabicNumber(key.ayah), surahName)
-        controlsVisible -> stringResource(R.string.hide_reader_controls)
-        else -> stringResource(R.string.show_reader_controls)
+        choosingRange -> stringResource(Res.string.select_ayah, arabicNumber(key.ayah), surahName)
+        controlsVisible -> stringResource(Res.string.hide_reader_controls)
+        else -> stringResource(Res.string.show_reader_controls)
     }
-    val optionsLabel = stringResource(R.string.open_ayah_options)
-    val recitingLabel = stringResource(R.string.ayah_reciting)
+    val optionsLabel = stringResource(Res.string.open_ayah_options)
+    val recitingLabel = stringResource(Res.string.ayah_reciting)
     val palette = LocalMushafPalette.current
     val mark by animateFloatAsState(if (reciting) 1f else 0f, label = "reciting")
     Column(
@@ -211,8 +211,8 @@ private fun AyahPage(
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(
-                stringResource(R.string.surah_ayah, surahName, arabicNumber(key.ayah)),
-                Modifier.clickable(onClickLabel = stringResource(R.string.open_surah_list)) { onSurahIndex(key.surah) },
+                stringResource(Res.string.surah_ayah, surahName, arabicNumber(key.ayah)),
+                Modifier.clickable(onClickLabel = stringResource(Res.string.open_surah_list)) { onSurahIndex(key.surah) },
                 color = MushafGold,
                 fontSize = 15.sp
             )

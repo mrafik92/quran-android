@@ -15,7 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -52,8 +52,8 @@ internal fun QuranIndex(
     }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val undo = stringResource(R.string.undo)
-    val removedMessage = stringResource(R.string.bookmark_removed)
+    val undo = stringResource(Res.string.undo)
+    val removedMessage = stringResource(Res.string.bookmark_removed)
     fun removeBookmark(key: VerseKey, label: String) {
         onToggleBookmark(key)
         snackbar.currentSnackbarData?.dismiss()
@@ -83,13 +83,13 @@ internal fun QuranIndex(
                     val key = entry.key
                     val surah = quran.surahs[key.surah - 1]
                     val juz = entry.juz
-                    val juzLabel = juz?.map { stringResource(R.string.juz_number, arabicNumber(it)) }?.joinToString(ArabicSeparator)
+                    val juzLabel = juz?.map { stringResource(Res.string.juz_number, arabicNumber(it)) }?.joinToString(ArabicSeparator)
                     val page = arabicNumber(quran.pageIndex(key) + 1)
-                    val pageLabel = stringResource(R.string.page_number, page)
-                    val ayahLabel = stringResource(R.string.ayah_number, arabicNumber(key.ayah))
+                    val pageLabel = stringResource(Res.string.page_number, page)
+                    val ayahLabel = stringResource(Res.string.ayah_number, arabicNumber(key.ayah))
                     // The page number has its own column, so the line under the name stays to a few words.
                     val detail = if (tab == 1) arabicList(surah.arabic, ayahLabel) else arabicList(ayahLabel, pageLabel)
-                    val ayahTitle = stringResource(R.string.surah_ayah, surah.arabic, arabicNumber(key.ayah))
+                    val ayahTitle = stringResource(Res.string.surah_ayah, surah.arabic, arabicNumber(key.ayah))
                     IndexEntryRow(
                         title = juzLabel ?: surah.arabic,
                         detail = detail,
@@ -99,7 +99,7 @@ internal fun QuranIndex(
                         // A bookmark shows the start of its ayah in place of a repeated ayah number.
                         preview = if (tab == 2) quran.verses.getValue(key.surah)[key.ayah - 1].text else null,
                         onRemove = if (tab == 2) ({ removeBookmark(key, ayahTitle) }) else null,
-                        removeLabel = stringResource(R.string.remove_bookmark_of, ayahTitle)
+                        removeLabel = stringResource(Res.string.remove_bookmark_of, ayahTitle)
                     )
                 }
             }
@@ -118,11 +118,11 @@ private fun BookmarksEmpty() {
     ) {
         Icon(PlayerIcons.BookmarkOutline, contentDescription = null, Modifier.size(40.dp), tint = MushafGold)
         Text(
-            stringResource(R.string.bookmarks_empty), color = MushafInk, textAlign = TextAlign.Center,
+            stringResource(Res.string.bookmarks_empty), color = MushafInk, textAlign = TextAlign.Center,
             style = MaterialTheme.typography.titleMedium
         )
         Text(
-            stringResource(R.string.bookmarks_empty_hint), color = MushafGold, textAlign = TextAlign.Center,
+            stringResource(Res.string.bookmarks_empty_hint), color = MushafGold, textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyLarge
         )
     }
@@ -131,7 +131,7 @@ private fun BookmarksEmpty() {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IndexTabs(tab: Int, onTab: (Int) -> Unit) {
-    val labels = listOf(R.string.surahs, R.string.juz_tab, R.string.bookmarks)
+    val labels = listOf(Res.string.surahs, Res.string.juz_tab, Res.string.bookmarks)
     val colors = SegmentedButtonDefaults.colors()
     BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
         // Preserve the full labels if the row becomes wider than the viewport.

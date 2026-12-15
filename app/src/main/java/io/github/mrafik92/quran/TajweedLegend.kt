@@ -1,6 +1,6 @@
 package io.github.mrafik92.quran
 
-import androidx.annotation.StringRes
+import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
@@ -29,8 +29,8 @@ import kotlinx.coroutines.withContext
 private data class TajweedRule(
     val light: Color,
     val dark: Color,
-    @StringRes val name: Int,
-    @StringRes val hint: Int,
+    val name: StringResource,
+    val hint: StringResource,
     /** A word on [TajweedExamplePage] (surah:ayah:word) whose only tajweed color is this rule's, and its text. */
     val example: String,
     val exampleText: String,
@@ -43,14 +43,14 @@ private const val TajweedExamplePage = 50
 // QCF V4 CPAL light and dark swatches, with rule labels verified against the published V4 key. Each example word
 // was checked against the page font's COLR layers to use no other rule color.
 private val TajweedRules = listOf(
-    TajweedRule(Color(0xFFB50000), Color(0xFFE30000), R.string.tajweed_madd_lazim, R.string.tajweed_madd_lazim_hint, "3:1:1", "الٓمٓ", listOf(6)),
-    TajweedRule(Color(0xFFF40000), Color(0xFFFF5E8E), R.string.tajweed_madd_muttasil, R.string.tajweed_madd_muttasil_hint, "3:2:2", "لَآ", listOf(4, 5)),
-    TajweedRule(Color(0xFFFF7B00), Color(0xFFFF8E3B), R.string.tajweed_madd_arid, R.string.tajweed_madd_arid_hint, "3:9:8", "فِيهِ", listOf(2, 4, 6)),
-    TajweedRule(Color(0xFFCE9E00), Color(0xFFFFC1E0), R.string.tajweed_madd_short, R.string.tajweed_madd_short_hint, "3:7:37", "بِهِۦ", listOf(2)),
-    TajweedRule(Color(0xFF09B000), Color(0xFF26B55D), R.string.tajweed_ghunnah, R.string.tajweed_ghunnah_hint, "3:5:1", "إِنَّ"),
-    TajweedRule(Color(0xFFA3A5A5), Color(0xFF999999), R.string.tajweed_silent, R.string.tajweed_silent_hint, "3:6:2", "ٱلَّذِى"),
-    TajweedRule(Color(0xFF3F48E6), Color(0xFF3C84D5), R.string.tajweed_tafkhim, R.string.tajweed_tafkhim_hint, "3:2:1", "ٱللَّهُ"),
-    TajweedRule(Color(0xFF2FADFF), Color(0xFF00DEFF), R.string.tajweed_qalqalah, R.string.tajweed_qalqalah_hint, "3:8:8", "وَهَبْ")
+    TajweedRule(Color(0xFFB50000), Color(0xFFE30000), Res.string.tajweed_madd_lazim, Res.string.tajweed_madd_lazim_hint, "3:1:1", "الٓمٓ", listOf(6)),
+    TajweedRule(Color(0xFFF40000), Color(0xFFFF5E8E), Res.string.tajweed_madd_muttasil, Res.string.tajweed_madd_muttasil_hint, "3:2:2", "لَآ", listOf(4, 5)),
+    TajweedRule(Color(0xFFFF7B00), Color(0xFFFF8E3B), Res.string.tajweed_madd_arid, Res.string.tajweed_madd_arid_hint, "3:9:8", "فِيهِ", listOf(2, 4, 6)),
+    TajweedRule(Color(0xFFCE9E00), Color(0xFFFFC1E0), Res.string.tajweed_madd_short, Res.string.tajweed_madd_short_hint, "3:7:37", "بِهِۦ", listOf(2)),
+    TajweedRule(Color(0xFF09B000), Color(0xFF26B55D), Res.string.tajweed_ghunnah, Res.string.tajweed_ghunnah_hint, "3:5:1", "إِنَّ"),
+    TajweedRule(Color(0xFFA3A5A5), Color(0xFF999999), Res.string.tajweed_silent, Res.string.tajweed_silent_hint, "3:6:2", "ٱلَّذِى"),
+    TajweedRule(Color(0xFF3F48E6), Color(0xFF3C84D5), Res.string.tajweed_tafkhim, Res.string.tajweed_tafkhim_hint, "3:2:1", "ٱللَّهُ"),
+    TajweedRule(Color(0xFF2FADFF), Color(0xFF00DEFF), Res.string.tajweed_qalqalah, Res.string.tajweed_qalqalah_hint, "3:8:8", "وَهَبْ")
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -73,11 +73,11 @@ internal fun TajweedLegendDialog(onDismiss: () -> Unit) {
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         AlertDialog(
             onDismissRequest = onDismiss,
-            title = { Text(stringResource(R.string.tajweed_legend)) },
+            title = { Text(stringResource(Res.string.tajweed_legend)) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                     Text(
-                        stringResource(R.string.tajweed_legend_intro),
+                        stringResource(Res.string.tajweed_legend_intro),
                         style = MaterialTheme.typography.bodySmall
                     )
                     TajweedRules.forEach { rule ->
@@ -108,7 +108,7 @@ internal fun TajweedLegendDialog(onDismiss: () -> Unit) {
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
+            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.done)) } }
         )
     }
 }
@@ -130,7 +130,7 @@ private fun TajweedExample(rule: TajweedRule, examples: TajweedExamples?, color:
     val ink = MushafInk
     val glyphs = examples?.glyphs?.get(rule.example)?.takeIf { examples.font != null }
     val text = rememberGlyphText(examples?.font?.takeIf { glyphs != null } ?: QuranCalligraphy)
-    val label = stringResource(R.string.tajweed_example, rule.exampleText)
+    val label = stringResource(Res.string.tajweed_example, rule.exampleText)
     // The space is kept while the page loads, so the rows do not shift when the words appear.
     Canvas(Modifier.size(width = 80.dp, height = 48.dp).semantics { contentDescription = label }) {
         if (examples == null) return@Canvas

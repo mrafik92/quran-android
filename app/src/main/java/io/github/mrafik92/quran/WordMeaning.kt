@@ -36,7 +36,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Dp
@@ -149,7 +149,7 @@ internal fun WordMeaningDialog(pressed: PressedWord, surah: Surah, onDismiss: ()
             modifier = Modifier.heightIn(max = placement.maxHeight),
             title = {
                 MoveDialog(placement.side)
-                Text(stringResource(R.string.word_meaning))
+                Text(stringResource(Res.string.word_meaning))
             },
             text = {
                 Column(
@@ -157,7 +157,7 @@ internal fun WordMeaningDialog(pressed: PressedWord, surah: Surah, onDismiss: ()
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        stringResource(R.string.word_reference, surah.arabic, arabicNumber(word.key.ayah), arabicNumber(word.position)),
+                        stringResource(Res.string.word_reference, surah.arabic, arabicNumber(word.key.ayah), arabicNumber(word.position)),
                         style = MaterialTheme.typography.labelMedium
                     )
                     val meaning = result?.getOrNull()
@@ -166,28 +166,28 @@ internal fun WordMeaningDialog(pressed: PressedWord, surah: Surah, onDismiss: ()
                         meaning != null -> {
                             val gloss = meaning.gloss
                             if (gloss == null) {
-                                Text(stringResource(R.string.word_no_gloss))
+                                Text(stringResource(Res.string.word_no_gloss))
                                 if (showTafseer) {
                                     WordContextTafseer(surah, word.key)
                                 } else {
-                                    TextButton(onClick = { showTafseer = true }) { Text(stringResource(R.string.word_show_tafseer)) }
+                                    TextButton(onClick = { showTafseer = true }) { Text(stringResource(Res.string.word_show_tafseer)) }
                                 }
                             } else {
-                                gloss.phrase?.let { Text(stringResource(R.string.word_phrase, it), style = MaterialTheme.typography.titleSmall) }
+                                gloss.phrase?.let { Text(stringResource(Res.string.word_phrase, it), style = MaterialTheme.typography.titleSmall) }
                                 Text(gloss.text, style = MaterialTheme.typography.bodyLarge)
                                 Text(gloss.book, style = MaterialTheme.typography.bodySmall)
                             }
                             ExternalLinkButton(
-                                stringResource(R.string.quranpedia),
+                                stringResource(Res.string.quranpedia),
                                 "https://api.quranpedia.net/embed?surah=${word.key.surah}&ayah=${word.key.ayah}&type=meanings"
                             )
                         }
                         result == null -> CircularProgressIndicator()
-                        else -> LoadErrorRow(stringResource(R.string.word_load_error), onRetry = { retry++ })
+                        else -> LoadErrorRow(stringResource(Res.string.word_load_error), onRetry = { retry++ })
                     }
                 }
             },
-            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
+            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.done)) } }
         )
     }
 }
@@ -279,7 +279,7 @@ private fun ExternalLinkButton(label: String, url: String) {
     TextButton(onClick = { uri.openUri(url) }) {
         Text(label)
         Spacer(Modifier.width(8.dp))
-        Icon(OpenInNew, contentDescription = stringResource(R.string.open_website), Modifier.size(18.dp))
+        Icon(OpenInNew, contentDescription = stringResource(Res.string.open_website), Modifier.size(18.dp))
     }
 }
 
@@ -287,16 +287,16 @@ private fun ExternalLinkButton(label: String, url: String) {
 private fun WordContextTafseer(surah: Surah, key: VerseKey) {
     var retry by remember(key) { mutableIntStateOf(0) }
     val notes = notesFor(Edition.MUYASSAR, surah, retry)
-    Text(stringResource(R.string.tafseer_ayah, arabicNumber(key.ayah)), style = MaterialTheme.typography.titleSmall)
+    Text(stringResource(Res.string.tafseer_ayah, arabicNumber(key.ayah)), style = MaterialTheme.typography.titleSmall)
     when (notes) {
         Notes.Loading -> CircularProgressIndicator()
-        Notes.Unavailable -> LoadErrorRow(stringResource(R.string.tafseer_load_error), onRetry = { retry++ })
+        Notes.Unavailable -> LoadErrorRow(stringResource(Res.string.tafseer_load_error), onRetry = { retry++ })
         is Notes.Ready -> {
             val note = notes.values.getValue(key.ayah)
             Text(note.text, style = MaterialTheme.typography.bodyMedium)
             if (note.footnotes.isNotBlank()) Text(note.footnotes, style = MaterialTheme.typography.bodySmall)
             ExternalLinkButton(
-                stringResource(R.string.word_tafseer_source),
+                stringResource(Res.string.word_tafseer_source),
                 "https://quranenc.com/ar/browse/arabic_moyassar/${key.surah}/${key.ayah}"
             )
         }

@@ -1,6 +1,6 @@
 package io.github.mrafik92.quran
 
-import androidx.annotation.StringRes
+import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -26,46 +26,46 @@ import androidx.compose.ui.unit.dp
 internal fun SourcesDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.content_sources)) },
+        title = { Text(stringResource(Res.string.content_sources)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                SourceGroup(R.string.source_group_text, first = true) {
+                SourceGroup(Res.string.source_group_text, first = true) {
                     Text(
-                        stringResource(R.string.source_tanzil_text),
+                        stringResource(Res.string.source_tanzil_text),
                         Modifier.fillMaxWidth().padding(vertical = 4.dp),
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    SourceLink(stringResource(R.string.source_tanzil_link), "https://tanzil.net/")
+                    SourceLink(stringResource(Res.string.source_tanzil_link), "https://tanzil.net/")
                     SourceLink(
-                        stringResource(R.string.source_passages),
+                        stringResource(Res.string.source_passages),
                         "https://sites.google.com/view/quran-qa-2023/task-a/task-a-dataset"
                     )
                 }
-                SourceGroup(R.string.source_group_translations) {
+                SourceGroup(Res.string.source_group_translations) {
                     Edition.translations.forEach { SourceLink(editionAttribution(it), it.source) }
                 }
-                SourceGroup(R.string.source_group_tafseer) {
+                SourceGroup(Res.string.source_group_tafseer) {
                     Edition.tafseers.forEach { SourceLink(editionAttribution(it), it.source) }
                 }
-                SourceGroup(R.string.source_group_fonts) {
-                    SourceLink(stringResource(R.string.source_madani), "https://qul.tarteel.ai/resources/mushaf-layout/10")
-                    SourceLink(stringResource(R.string.source_madani_font), QuranFoundationFonts)
-                    SourceLink(stringResource(R.string.source_tajweed), QuranFoundationFonts)
-                    SourceLink(stringResource(R.string.source_amiri), "https://aliftype.com/amiri/english.html")
+                SourceGroup(Res.string.source_group_fonts) {
+                    SourceLink(stringResource(Res.string.source_madani), "https://qul.tarteel.ai/resources/mushaf-layout/10")
+                    SourceLink(stringResource(Res.string.source_madani_font), QuranFoundationFonts)
+                    SourceLink(stringResource(Res.string.source_tajweed), QuranFoundationFonts)
+                    SourceLink(stringResource(Res.string.source_amiri), "https://aliftype.com/amiri/english.html")
                 }
-                SourceGroup(R.string.source_group_audio) {
+                SourceGroup(Res.string.source_group_audio) {
                     // Each host is credited with the reciters it serves.
                     AudioHost.entries.forEach { host ->
                         val reciters = Reciter.entries.filter { it.host == host }.map { stringResource(it.shortLabel) }
                         if (reciters.isNotEmpty()) SourceLink(
-                            stringResource(R.string.source_recitations, reciters.joinToString("، "), stringResource(host.label)),
+                            stringResource(Res.string.source_recitations, reciters.joinToString("، "), stringResource(host.label)),
                             host.site
                         )
                     }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.done)) } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.done)) } }
     )
 }
 
@@ -73,7 +73,7 @@ internal fun SourcesDialog(onDismiss: () -> Unit) {
 private const val QuranFoundationFonts = "https://api-docs.quran.foundation/docs/tutorials/fonts/font-rendering/"
 
 @Composable
-private fun SourceGroup(@StringRes heading: Int, first: Boolean = false, content: @Composable () -> Unit) {
+private fun SourceGroup(heading: StringResource, first: Boolean = false, content: @Composable () -> Unit) {
     Text(
         stringResource(heading),
         Modifier.fillMaxWidth().padding(top = if (first) 0.dp else 16.dp, bottom = 4.dp).semantics { heading() },
@@ -94,7 +94,7 @@ private fun SourceLink(label: String, url: String) {
         Modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .clickable(onClickLabel = stringResource(R.string.open_website), role = Role.Button) { uri.openUri(url) }
+            .clickable(onClickLabel = stringResource(Res.string.open_website), role = Role.Button) { uri.openUri(url) }
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)

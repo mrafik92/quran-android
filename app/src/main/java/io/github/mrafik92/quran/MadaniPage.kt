@@ -22,7 +22,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFontFamilyResolver
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.IntSize
@@ -199,7 +199,7 @@ internal fun MadaniPageBody(
         }
         val highlight = rememberAyahHighlight(bands, selectedAyah)
         val surahTitles = page.lines.filterIsInstance<MadaniLine.Heading>().associate { heading ->
-            heading.surah to stringResource(R.string.surah_title, quran.surahs[heading.surah - 1].arabic)
+            heading.surah to stringResource(Res.string.surah_title, quran.surahs[heading.surah - 1].arabic)
         }
         val readingNodes = remember(layout, bands) {
             pageReadingNodes(bands, layout.lines.mapNotNull { row ->

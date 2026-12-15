@@ -23,9 +23,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,6 +36,9 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 
 private const val LogoMotionMillis = 700
+
+/** The launcher icon's green, behind the logo. */
+private val LogoBackground = Color(0xFF285941)
 
 @Composable
 internal fun QuranOpening(animate: Boolean, onFinished: () -> Unit) {
@@ -50,11 +52,10 @@ internal fun QuranOpening(animate: Boolean, onFinished: () -> Unit) {
         }
     }
     val backdrop = if (LocalMushafPalette.current.dark) Color(0x6B4B3D24) else Color(0x6BE4D0A9)
-    val logoBackground = colorResource(R.color.ic_launcher_background)
     val skip = if (animate) Modifier.clickable(
         interactionSource = null,
         indication = null,
-        onClickLabel = stringResource(R.string.skip_opening_animation),
+        onClickLabel = stringResource(Res.string.skip_opening_animation),
         onClick = onFinished
     ) else Modifier
 
@@ -70,8 +71,8 @@ internal fun QuranOpening(animate: Boolean, onFinished: () -> Unit) {
                         .background(backdrop, CircleShape)
                 )
                 Image(
-                    painter = painterResource(R.drawable.ic_launcher_foreground),
-                    contentDescription = stringResource(R.string.app_name),
+                    painter = painterResource(Res.drawable.logo),
+                    contentDescription = stringResource(Res.string.app_name),
                     modifier = Modifier.size(112.dp)
                         .graphicsLayer {
                             val remaining = 1f - progress.value
@@ -79,11 +80,11 @@ internal fun QuranOpening(animate: Boolean, onFinished: () -> Unit) {
                             scaleY = scaleX
                             rotationZ = -55f * remaining
                         }
-                        .background(logoBackground, CircleShape)
+                        .background(LogoBackground, CircleShape)
                 )
             }
             Text(
-                stringResource(R.string.opening_title),
+                stringResource(Res.string.opening_title),
                 color = MushafInk,
                 fontSize = 27.sp,
                 textAlign = TextAlign.Center

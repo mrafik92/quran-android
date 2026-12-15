@@ -35,7 +35,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -57,7 +56,12 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.getString as resourceString
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -120,7 +124,7 @@ class MainActivity : ComponentActivity() {
                     })
                 }
             } catch (_: Exception) {
-                audioError = AudioError(getString(R.string.audio_connect_failed))
+                audioError = AudioError(Res.string.audio_connect_failed)
             }
         }, ContextCompat.getMainExecutor(this))
         setContent {
@@ -157,7 +161,7 @@ class MainActivity : ComponentActivity() {
         audioTitle = player.mediaMetadata.title?.toString()
         // The queue's artist names the reciter actually playing, which can differ from the one now selected.
         val artist = player.mediaMetadata.artist?.toString()
-        audioReciter = Reciter.entries.firstOrNull { getString(it.label) == artist }
+        audioReciter = Reciter.entries.firstOrNull { getString(it.androidLabel) == artist }
         val count = player.mediaItemCount
         val first = if (count > 0) VerseKey.parse(player.getMediaItemAt(0).mediaId) else null
         val last = if (count > 0) VerseKey.parse(player.getMediaItemAt(count - 1).mediaId) else null
@@ -187,7 +191,7 @@ class MainActivity : ComponentActivity() {
     private fun play(reciter: Reciter, surah: Surah, range: IntRange, repeat: Boolean) {
         val player = controller
         if (player == null) {
-            audioError = AudioError(getString(R.string.audio_player_unavailable))
+            audioError = AudioError(Res.string.audio_player_unavailable)
             return
         }
         audioError = null
@@ -226,7 +230,7 @@ class MainActivity : ComponentActivity() {
 
     // The player keeps the failed queue and position, so Retry can prepare it again.
     private fun showRecitationError() {
-        audioError = AudioError(getString(R.string.audio_unavailable), retryable = true)
+        audioError = AudioError(Res.string.audio_unavailable, retryable = true)
     }
 
     private fun retryPlayback() {
@@ -377,7 +381,9 @@ class MainActivity : ComponentActivity() {
             settings.saveReciter(value.name)
         }
         // Recitation's few messages, such as a failed microphone, show as a toast since the reader has no snackbar.
-        fun tell(message: Int, vararg args: Any) = Toast.makeText(this@MainActivity, getString(message, *args), Toast.LENGTH_SHORT).show()
+        fun tell(message: StringResource, vararg args: Any) {
+            lifecycleScope.launch { Toast.makeText(this@MainActivity, resourceString(message, *args), Toast.LENGTH_SHORT).show() }
+        }
         fun startReciting(content: Quran, from: WordRef) {
             recitation.start(
                 content, from,
@@ -389,9 +395,11 @@ class MainActivity : ComponentActivity() {
                         // Spoken only with a screen reader on, so it doesn't talk over the reciter.
                         marks.forEach { (word, mark) ->
                             val spelling = recitationWords(content, word).firstOrNull()?.text.orEmpty()
-                            val label = if (mark == WordMark.Wrong) R.string.recite_word_wrong else R.string.recite_word_missed
-                            @Suppress("DEPRECATION")
-                            view.announceForAccessibility(getString(label, spelling))
+                            val label = if (mark == WordMark.Wrong) Res.string.recite_word_wrong else Res.string.recite_word_missed
+                            lifecycleScope.launch {
+                                @Suppress("DEPRECATION")
+                                view.announceForAccessibility(resourceString(label, spelling))
+                            }
                         }
                     }
                 },
@@ -498,9 +506,9 @@ class MainActivity : ComponentActivity() {
         val repeatChapter = content?.surahs?.getOrNull(repeatSurah - 1)
         val repeatMessage = repeatChapter?.let {
             if (repeatError) {
-                stringResource(R.string.repeat_invalid, arabicNumber(repeatAyah))
+                stringResource(Res.string.repeat_invalid, arabicNumber(repeatAyah))
             } else {
-                stringResource(R.string.repeat_range, arabicNumber(repeatAyah), it.arabic)
+                stringResource(Res.string.repeat_range, arabicNumber(repeatAyah), it.arabic)
             }
         }
         val cancelRepeat = { repeatSurah = 0 }
@@ -514,7 +522,7 @@ class MainActivity : ComponentActivity() {
                 repeatSurah = 0
                 chapter = 0
             }) {
-                Icon(PlayerIcons.Search, contentDescription = stringResource(R.string.search), tint = MushafGold)
+                Icon(PlayerIcons.Search, contentDescription = stringResource(Res.string.search), tint = MushafGold)
             }
             SettingsButton(MushafGold) { showSettings = true }
         }
@@ -540,11 +548,11 @@ class MainActivity : ComponentActivity() {
                     // The mushaf and ayah readers draw their own single row, so only the index and study get an app bar.
                     if (chapter == 0 || study) {
                         TopAppBar(
-                            title = { Text(surah?.arabic ?: stringResource(R.string.app_name)) },
+                            title = { Text(surah?.arabic ?: stringResource(Res.string.app_name)) },
                             navigationIcon = {
                                 if (study) {
                                     IconButton(onClick = { leaveReader() }) {
-                                        Icon(PlayerIcons.Back, contentDescription = stringResource(R.string.back_to_page))
+                                        Icon(PlayerIcons.Back, contentDescription = stringResource(Res.string.back_to_page))
                                     }
                                 }
                             },
@@ -553,7 +561,7 @@ class MainActivity : ComponentActivity() {
                                     IconButton(onClick = { if (searching) closeSearch() else searching = true }) {
                                         Icon(
                                             if (searching) PlayerIcons.Close else PlayerIcons.Search,
-                                            contentDescription = if (searching) stringResource(R.string.close_search) else stringResource(R.string.search)
+                                            contentDescription = if (searching) stringResource(Res.string.close_search) else stringResource(Res.string.search)
                                         )
                                     }
                                 }
@@ -570,7 +578,7 @@ class MainActivity : ComponentActivity() {
                     val playerControls: @Composable RowScope.() -> Unit = {
                         if (error != null) {
                             // Dismiss stops and clears the failed queue, so no stale title or Play stays behind.
-                            AudioErrorControls(error.message, if (error.retryable) ::retryPlayback else null, ::stopPlayback)
+                            AudioErrorControls(stringResource(error.message), if (error.retryable) ::retryPlayback else null, ::stopPlayback)
                         } else {
                             PlayerTitle(
                                 title.orEmpty(), audioReciter, audioRange.takeIf { isRepeating },
@@ -580,12 +588,12 @@ class MainActivity : ComponentActivity() {
                                 },
                                 Modifier.weight(1f).clickable(
                                     enabled = recitingAyah != null,
-                                    onClickLabel = stringResource(R.string.jump_to_recitation)
+                                    onClickLabel = stringResource(Res.string.jump_to_recitation)
                                 ) { jumpToReciter() }
                             )
                             Box {
                                 var choosingSpeed by remember { mutableStateOf(false) }
-                                val speedDescription = stringResource(R.string.playback_speed, speedLabel(speed))
+                                val speedDescription = stringResource(Res.string.playback_speed, speedLabel(speed))
                                 TextButton(
                                     onClick = { choosingSpeed = true },
                                     modifier = Modifier.semantics { contentDescription = speedDescription }
@@ -605,7 +613,7 @@ class MainActivity : ComponentActivity() {
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 Row {
                                     IconButton(onClick = ::previousAyah, enabled = hasPreviousAyah, colors = transport) {
-                                        Icon(PlayerIcons.SkipPrevious, contentDescription = stringResource(R.string.previous_ayah))
+                                        Icon(PlayerIcons.SkipPrevious, contentDescription = stringResource(Res.string.previous_ayah))
                                     }
                                     IconButton(
                                         onClick = { if (isPlaying) controller?.pause() else controller?.play() },
@@ -613,7 +621,7 @@ class MainActivity : ComponentActivity() {
                                     ) {
                                         Icon(
                                             if (isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
-                                            contentDescription = if (isPlaying) stringResource(R.string.pause) else stringResource(R.string.resume)
+                                            contentDescription = if (isPlaying) stringResource(Res.string.pause) else stringResource(Res.string.resume)
                                         )
                                     }
                                     IconButton(
@@ -621,14 +629,14 @@ class MainActivity : ComponentActivity() {
                                         enabled = hasNextAyah,
                                         colors = transport
                                     ) {
-                                        Icon(PlayerIcons.SkipNext, contentDescription = stringResource(R.string.next_ayah))
+                                        Icon(PlayerIcons.SkipNext, contentDescription = stringResource(Res.string.next_ayah))
                                     }
                                 }
                             }
                             IconButton(onClick = ::stopPlayback) {
                                 Icon(
                                     PlayerIcons.Stop,
-                                    contentDescription = if (isRepeating) stringResource(R.string.stop_repeat) else stringResource(R.string.stop),
+                                    contentDescription = if (isRepeating) stringResource(Res.string.stop_repeat) else stringResource(Res.string.stop),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -637,7 +645,7 @@ class MainActivity : ComponentActivity() {
                     when {
                         fixedReader -> ReaderFooter(
                             repeatMessage, cancelRepeat, playerControls.takeIf { showPlayer },
-                            hint = stringResource(R.string.hint_word_meaning).takeIf { hasWords && !hints.wordMeaningSeen },
+                            hint = stringResource(Res.string.hint_word_meaning).takeIf { hasWords && !hints.wordMeaningSeen },
                             onHintDismissed = hints::learnedWordMeaning,
                             // The practice controls are as tall as this slot and take its place.
                             practicing = hideWording
@@ -659,7 +667,7 @@ class MainActivity : ComponentActivity() {
                         RepeatPrompt(repeatMessage, cancelRepeat)
                     }
                     when {
-                        loadError -> Text(stringResource(R.string.quran_load_error), Modifier.padding(24.dp))
+                        loadError -> Text(stringResource(Res.string.quran_load_error), Modifier.padding(24.dp))
                         content == null -> CircularProgressIndicator(Modifier.align(Alignment.CenterHorizontally))
                         surah == null && searching -> SearchScreen(
                             content,
@@ -720,7 +728,7 @@ class MainActivity : ComponentActivity() {
                                 ReaderBar(onBack = { leaveReader() }) {
                                     Spacer(Modifier.weight(1f))
                                     IconButton(onClick = { selectAyah(VerseKey(chapter, startAyah)) }) {
-                                        Icon(PlayerIcons.More, stringResource(R.string.open_ayah_options), tint = MushafGold)
+                                        Icon(PlayerIcons.More, stringResource(Res.string.open_ayah_options), tint = MushafGold)
                                     }
                                     readerActions()
                                 }
@@ -769,14 +777,14 @@ class MainActivity : ComponentActivity() {
                                             from == null -> Unit
                                             recitation.state != RecitationState.Idle -> recitation.retarget(content, from)
                                             recitation.available && micAllowed -> startReciting(content, from)
-                                            else -> tell(R.string.recite_start_here, arabicNumber(key.ayah))
+                                            else -> tell(Res.string.recite_start_here, arabicNumber(key.ayah))
                                         }
                                     },
                                     recitation = if (recitation.available) RecitationControls(
                                         recitation.state,
                                         onStart = { from -> startReciting(content, from) },
                                         onStop = recitation::stop,
-                                        onDenied = { tell(R.string.mic_denied) },
+                                        onDenied = { tell(Res.string.mic_denied) },
                                         debug = recitation.debugLog.takeIf { showRecitationDebug },
                                         onCloseDebug = { changeRecitationDebug(false) }
                                     ) else null,
@@ -882,7 +890,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private class AudioError(val message: String, val retryable: Boolean = false)
+private class AudioError(val message: StringResource, val retryable: Boolean = false)
 
 /**
  * The mushaf reader's bottom slot. It keeps one height whether it is idle, shows the player, or asks for the
@@ -924,7 +932,7 @@ private fun ReaderFooter(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium
                 )
-                TextButton(onClick = onHintDismissed) { Text(stringResource(R.string.hint_got_it)) }
+                TextButton(onClick = onHintDismissed) { Text(stringResource(Res.string.hint_got_it)) }
             }
         }
     }
@@ -959,8 +967,8 @@ private fun PlayerTitle(
             if (reciter != null) {
                 // The reciter's name opens the list of reciters, with a chevron to show it can be changed.
                 var choosing by remember { mutableStateOf(false) }
-                val description = stringResource(R.string.current_choice, stringResource(R.string.reciter), stringResource(reciter.label))
-                val changeLabel = stringResource(R.string.change_reciter)
+                val description = stringResource(Res.string.current_choice, stringResource(Res.string.reciter), stringResource(reciter.label))
+                val changeLabel = stringResource(Res.string.change_reciter)
                 Box(Modifier.weight(1f, fill = false)) {
                     Row(
                         Modifier.clip(MaterialTheme.shapes.small)
@@ -995,8 +1003,8 @@ private fun PlayerTitle(
             }
             if (repeatRange != null) {
                 val range = ayahRangeLabel(repeatRange.first, repeatRange.last)
-                val description = if (repeatRange.first == repeatRange.last) stringResource(R.string.repeat_active_ayah, range)
-                    else stringResource(R.string.repeat_active, range)
+                val description = if (repeatRange.first == repeatRange.last) stringResource(Res.string.repeat_active_ayah, range)
+                    else stringResource(Res.string.repeat_active, range)
                 Row(
                     Modifier.padding(start = if (reciter != null) 8.dp else 0.dp)
                         .clearAndSetSemantics { contentDescription = description },
@@ -1026,7 +1034,7 @@ private fun RepeatPrompt(message: String, onCancel: () -> Unit, modifier: Modifi
         key(message) {
             Text(message, Modifier.weight(1f).verticalScroll(rememberScrollState()))
         }
-        TextButton(onClick = onCancel) { Text(stringResource(R.string.cancel)) }
+        TextButton(onClick = onCancel) { Text(stringResource(Res.string.cancel)) }
     }
 }
 

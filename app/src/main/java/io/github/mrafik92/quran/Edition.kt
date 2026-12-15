@@ -1,25 +1,25 @@
 package io.github.mrafik92.quran
 
-import androidx.annotation.StringRes
+import org.jetbrains.compose.resources.StringResource
 
 enum class Edition(
-    @StringRes val label: Int,
+    val label: StringResource,
     val key: String,
     val version: String,
-    @StringRes val englishCredit: Int? = null,
+    val englishCredit: StringResource? = null,
     val isTafseer: Boolean = false,
     val provider: EditionProvider = EditionProvider.QuranEnc,
     /** The Quran.com tafsir resource, for [EditionProvider.QuranCom] editions. */
     private val quranComId: Int = 0
 ) {
-    ROWWAD(R.string.edition_rowwad, "english_rwwad", "1.0.21", R.string.translation_rowwad_attribution),
-    NOOR(R.string.edition_noor, "english_saheeh", "1.1.2", R.string.translation_noor_attribution),
-    MUYASSAR(R.string.edition_muyassar, "arabic_moyassar", "1.0.1", isTafseer = true),
-    MUKHTASAR(R.string.edition_mukhtasar, "arabic_mokhtasar", "1.0.0", isTafseer = true),
-    YASEER(R.string.edition_yaseer, "arabic_yaseer", "1.0.22", isTafseer = true),
-    NAFAHAT(R.string.edition_nafahat, "arabic_nafahat", "1.0.0", isTafseer = true),
+    ROWWAD(Res.string.edition_rowwad, "english_rwwad", "1.0.21", Res.string.translation_rowwad_attribution),
+    NOOR(Res.string.edition_noor, "english_saheeh", "1.1.2", Res.string.translation_noor_attribution),
+    MUYASSAR(Res.string.edition_muyassar, "arabic_moyassar", "1.0.1", isTafseer = true),
+    MUKHTASAR(Res.string.edition_mukhtasar, "arabic_mokhtasar", "1.0.0", isTafseer = true),
+    YASEER(Res.string.edition_yaseer, "arabic_yaseer", "1.0.22", isTafseer = true),
+    NAFAHAT(Res.string.edition_nafahat, "arabic_nafahat", "1.0.0", isTafseer = true),
     IBN_KATHIR(
-        R.string.edition_ibn_kathir, "ar-tafsir-ibn-kathir", "", isTafseer = true,
+        Res.string.edition_ibn_kathir, "ar-tafsir-ibn-kathir", "", isTafseer = true,
         provider = EditionProvider.QuranCom, quranComId = 14
     );
 
