@@ -10,21 +10,21 @@ import org.jetbrains.compose.resources.Font
  * Mushaf calligraphy for Quran text drawn without the local QPC page fonts: the fallback page, the study view,
  * the ayah sheet, search results and the word card.
  */
-internal val QuranCalligraphy: FontFamily
+val QuranCalligraphy: FontFamily
     @Composable get() = FontFamily(Font(Res.font.amiri_quran))
 
 /** Amiri Quran stacks marks well above and below the letters, so its lines need this much height per em. */
-internal const val QuranLineHeight = 1.9f
+const val QuranLineHeight = 1.9f
 
 /**
  * The one face for interface Arabic: headings, the index, the opening title, dialogs, sheets and the player.
  * It is the system's Arabic UI family, so the app matches the rest of the device and Latin text is unchanged.
  */
-internal val InterfaceFont = FontFamily.SansSerif
+val InterfaceFont = FontFamily.SansSerif
 
 private fun TextStyle.inInterfaceFont() = copy(fontFamily = InterfaceFont)
 
-internal val AppTypography: Typography = Typography().run {
+val AppTypography: Typography = Typography().run {
     Typography(
         displayLarge = displayLarge.inInterfaceFont(),
         displayMedium = displayMedium.inInterfaceFont(),

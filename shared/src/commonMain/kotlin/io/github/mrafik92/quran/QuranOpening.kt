@@ -1,6 +1,5 @@
 package io.github.mrafik92.quran
 
-import android.app.Application
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -15,10 +14,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -28,12 +24,6 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.AndroidViewModel
-import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import java.io.IOException
 
 private const val LogoMotionMillis = 700
 
@@ -41,7 +31,7 @@ private const val LogoMotionMillis = 700
 private val LogoBackground = Color(0xFF285941)
 
 @Composable
-internal fun QuranOpening(animate: Boolean, onFinished: () -> Unit) {
+fun QuranOpening(animate: Boolean, onFinished: () -> Unit) {
     val progress = remember { Animatable(if (animate) 0f else 1f) }
     LaunchedEffect(animate) {
         if (animate) {
@@ -89,25 +79,6 @@ internal fun QuranOpening(animate: Boolean, onFinished: () -> Unit) {
                 fontSize = 27.sp,
                 textAlign = TextAlign.Center
             )
-        }
-    }
-}
-
-internal class QuranLoader(application: Application) : AndroidViewModel(application) {
-    var quran by mutableStateOf<Quran?>(null)
-        private set
-    var loadError by mutableStateOf(false)
-        private set
-
-    init {
-        viewModelScope.launch {
-            try {
-                quran = withContext(Dispatchers.IO) { Quran.load(application.assets) }
-            } catch (_: IOException) {
-                loadError = true
-            } catch (_: IllegalStateException) {
-                loadError = true
-            }
         }
     }
 }

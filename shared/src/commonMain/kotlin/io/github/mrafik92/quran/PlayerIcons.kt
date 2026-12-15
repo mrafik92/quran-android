@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
 // Small Material-style 24dp icons, drawn here instead of pulling in the full extended icon set.
-internal object PlayerIcons {
+object PlayerIcons {
     // Rounded path data from the Material icons set (Apache 2.0): play_arrow, pause and stop.
     val Play: ImageVector = material(
         "Play",

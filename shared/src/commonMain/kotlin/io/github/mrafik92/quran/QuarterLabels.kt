@@ -5,7 +5,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /** Names the hizb division that starts at [key], as printed in the Madani mushaf margin. */
 @Composable
-internal fun Quran.quarterLabel(key: VerseKey): String? {
+fun Quran.quarterLabel(key: VerseKey): String? {
     val index = quarterIndex(key) ?: return null
     val label = when (index % 4) {
         0 -> Res.string.hizb
@@ -18,7 +18,7 @@ internal fun Quran.quarterLabel(key: VerseKey): String? {
 
 /** [quarterLabel] written with a fraction, such as "١/٢ الحزب ٣٠", for the page marker. Speech keeps the words. */
 @Composable
-internal fun Quran.quarterShortLabel(key: VerseKey): String? {
+fun Quran.quarterShortLabel(key: VerseKey): String? {
     val index = quarterIndex(key) ?: return null
     val label = when (index % 4) {
         0 -> Res.string.hizb

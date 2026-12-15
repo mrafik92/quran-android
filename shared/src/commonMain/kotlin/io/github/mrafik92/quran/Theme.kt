@@ -9,7 +9,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /** Colors for the mushaf page itself. The app's Material scheme is built from the same values. */
-internal data class MushafPalette(
+data class MushafPalette(
     val paper: Color,
     val ink: Color,
     val gold: Color,
@@ -19,7 +19,7 @@ internal data class MushafPalette(
     val dark: Boolean
 )
 
-internal val LightMushaf = MushafPalette(
+val LightMushaf = MushafPalette(
     paper = Color(0xFFFBF6ED),
     ink = Color(0xFF211A13),
     gold = Color(0xFF795D34),
@@ -30,7 +30,7 @@ internal val LightMushaf = MushafPalette(
 )
 
 // Brown-black paper, parchment ink, and a low-luminance selection fill for the tajweed colors.
-internal val DarkMushaf = MushafPalette(
+val DarkMushaf = MushafPalette(
     paper = Color(0xFF15130F),
     ink = Color(0xFFE6DDCB),
     gold = Color(0xFFCFAE6E),
@@ -40,15 +40,15 @@ internal val DarkMushaf = MushafPalette(
     dark = true
 )
 
-internal val LocalMushafPalette = staticCompositionLocalOf { LightMushaf }
+val LocalMushafPalette = staticCompositionLocalOf { LightMushaf }
 
-internal val MushafPaper: Color @Composable @ReadOnlyComposable get() = LocalMushafPalette.current.paper
-internal val MushafInk: Color @Composable @ReadOnlyComposable get() = LocalMushafPalette.current.ink
-internal val MushafGold: Color @Composable @ReadOnlyComposable get() = LocalMushafPalette.current.gold
-internal val MushafPassage: Color @Composable @ReadOnlyComposable get() = LocalMushafPalette.current.passage
+val MushafPaper: Color @Composable @ReadOnlyComposable get() = LocalMushafPalette.current.paper
+val MushafInk: Color @Composable @ReadOnlyComposable get() = LocalMushafPalette.current.ink
+val MushafGold: Color @Composable @ReadOnlyComposable get() = LocalMushafPalette.current.gold
+val MushafPassage: Color @Composable @ReadOnlyComposable get() = LocalMushafPalette.current.passage
 
 // Every role is set from the paper palette so no Material baseline lavender or gray-purple shows through.
-internal fun appColorScheme(palette: MushafPalette): ColorScheme = if (palette.dark) {
+fun appColorScheme(palette: MushafPalette): ColorScheme = if (palette.dark) {
     darkColorScheme(
         primary = Color(0xFF9ED0AE),
         onPrimary = Color(0xFF0E2A1B),

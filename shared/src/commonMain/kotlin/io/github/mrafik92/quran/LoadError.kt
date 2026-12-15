@@ -44,7 +44,7 @@ private val ErrorIcon: ImageVector = ImageVector.Builder("Error", 24.dp, 24.dp, 
  * button, so it never reads as the green attribution and source links around it.
  */
 @Composable
-internal fun LoadErrorRow(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
+fun LoadErrorRow(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier.fillMaxWidth().padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -57,7 +57,7 @@ internal fun LoadErrorRow(message: String, onRetry: () -> Unit, modifier: Modifi
 
 /** The player bar while recitation has failed: the full message, Retry when the queue can be replayed, and Dismiss. */
 @Composable
-internal fun RowScope.AudioErrorControls(message: String, onRetry: (() -> Unit)?, onDismiss: () -> Unit) {
+fun RowScope.AudioErrorControls(message: String, onRetry: (() -> Unit)?, onDismiss: () -> Unit) {
     ErrorMessage(message, Modifier.weight(1f).padding(start = 16.dp), maxLines = 2)
     if (onRetry != null) RetryButton(onRetry, Modifier.padding(start = 8.dp))
     IconButton(onClick = onDismiss) {
