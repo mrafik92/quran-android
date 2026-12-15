@@ -40,11 +40,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** How a word was revealed during recitation, when not simply recited. */
-internal enum class WordMark { Missed, Wrong, Prompted }
-
-internal enum class RecitationState { Idle, Preparing, Listening }
-
 /** One mistake from a recitation, with the word's Tanzil spelling. */
 internal data class RecitationMistake(val word: ExpectedWord, val mark: WordMark, val heard: String?)
 

@@ -785,8 +785,13 @@ class MainActivity : ComponentActivity() {
                                         onStart = { from -> startReciting(content, from) },
                                         onStop = recitation::stop,
                                         onDenied = { tell(Res.string.mic_denied) },
-                                        debug = recitation.debugLog.takeIf { showRecitationDebug },
-                                        onCloseDebug = { changeRecitationDebug(false) }
+                                        debugPanel = if (showRecitationDebug) {
+                                            {
+                                                RecitationDebugPanel(recitation.debugLog, recitation.state != RecitationState.Idle) {
+                                                    changeRecitationDebug(false)
+                                                }
+                                            }
+                                        } else null
                                     ) else null,
                                     onPrompt = { words ->
                                         wordMarks = wordMarks + words.associateWith { WordMark.Prompted }
