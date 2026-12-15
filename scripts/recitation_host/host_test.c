@@ -170,8 +170,14 @@ int main(int argc, char **argv) {
         recitation_text_free(unguided);
         recitation_recognizer_free(recognizer);
     }
+    float frame[FRAME] = {0};
+    check(recitation_recognizer_transcribe(NULL, frame, FRAME, 1, skeletons, -1, 0, true, NULL) == NULL,
+          "transcribing with no recognizer fails");
+    check(recitation_speech_detector_probability(NULL, frame, FRAME) < 0.0f, "detecting with no detector fails");
+    recitation_speech_detector_reset(NULL);
     recitation_recognizer_free(NULL);
     recitation_speech_detector_free(NULL);
+    recitation_text_free(NULL);
     free(audio);
 
     printf(failures ? "%d checks failed\n" : "all checks passed\n", failures);

@@ -1,6 +1,8 @@
 /* A plain C interface to the recitation recognizer in recitation.h and to Silero speech detection, both on
  * whisper.cpp. recitation_jni.cpp calls it on Android and Kotlin/Native cinterop calls it on iOS, so both run one
- * implementation. Handles must be used from one thread at a time. */
+ * implementation. Handles must be used from one thread at a time, and different handles may run at once. A NULL
+ * handle is safe everywhere: freeing it does nothing, and the other calls fail as described. No C++ exception leaves
+ * these functions. */
 #ifndef QURAN_RECITATION_C_H
 #define QURAN_RECITATION_C_H
 
@@ -22,7 +24,8 @@ extern "C" {
 /* Receives whisper.cpp's log lines, with one of the levels above. */
 typedef void (*recitation_log_callback)(int32_t level, const char *text, void *user_data);
 
-/* Sends whisper.cpp's log to [callback], or drops it when [callback] is NULL. Applies to every handle. */
+/* Sends whisper.cpp's log to [callback], or drops it when [callback] is NULL. Applies to every handle. The callback
+ * may be called on any thread that loads or runs a model. */
 void recitation_log_set(recitation_log_callback callback, void *user_data);
 
 typedef struct recitation_recognizer recitation_recognizer;
@@ -38,12 +41,13 @@ void recitation_recognizer_free(recitation_recognizer *recognizer);
  * speech has ended, rather than being a preview.
  *
  * Returns the heard words as UTF-8, one a line as "word<TAB>probability", with a NUL after them, and stores their
- * length in bytes without the NUL in [length] when it isn't NULL. Returns NULL when recognition fails. Free the
- * text with recitation_text_free. */
+ * length in bytes without the NUL in [length] when it isn't NULL. Returns NULL, leaving [length] alone, when
+ * recognition fails. The caller owns the text and frees it with recitation_text_free. */
 char *recitation_recognizer_transcribe(
     recitation_recognizer *recognizer, const float *samples, int32_t count, int32_t threads,
     const char *expected, int32_t expected_length, int32_t start, bool finished, size_t *length);
 
+/* Frees text from recitation_recognizer_transcribe. NULL does nothing. */
 void recitation_text_free(char *text);
 
 typedef struct recitation_speech_detector recitation_speech_detector;
