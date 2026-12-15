@@ -19,34 +19,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
-/** One word of an ayah, by its place among the ayah's words, counted from 1. */
-internal data class WordRef(val key: VerseKey, val position: Int) {
-    override fun toString() = "$key:$position"
-
-    companion object {
-        fun parse(value: String): WordRef? {
-            val split = value.lastIndexOf(':')
-            if (split < 0) return null
-            val key = VerseKey.parse(value.substring(0, split)) ?: return null
-            return WordRef(key, value.substring(split + 1).toIntOrNull() ?: return null)
-        }
-    }
-}
-
 internal val MadaniWord.ref get() = WordRef(key, position)
 
 /** The page's words in reading order, leaving out the ayah numbers, which always stay visible. */
 internal fun MadaniPage.recallOrder(): List<WordRef> =
     lines.filterIsInstance<MadaniLine.Text>().flatMap { it.words }.filterNot { it.marker }.map { it.ref }
-
-/** The first word of [order] that is still hidden, which a tap reveals next. */
-internal fun nextHiddenWord(order: List<WordRef>, revealed: Set<WordRef>): WordRef? = order.firstOrNull { it !in revealed }
-
-/** The hidden words of the ayah that [nextHiddenWord] belongs to, as far as [order] has them. */
-internal fun restOfAyah(order: List<WordRef>, revealed: Set<WordRef>): List<WordRef> {
-    val next = nextHiddenWord(order, revealed) ?: return emptyList()
-    return order.filter { it.key == next.key && it !in revealed }
-}
 
 /** Starts and stops recitation from a page's next hidden word. */
 internal class RecitationControls(

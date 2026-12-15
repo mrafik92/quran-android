@@ -1,23 +1,23 @@
 package io.github.mrafik92.quran
 
 /** A word the recognizer heard, with the lowest probability among its tokens. */
-internal data class HeardWord(val text: String, val confidence: Float)
+data class HeardWord(val text: String, val confidence: Float)
 
 /** A word the reciter is expected to say, with its Tanzil spelling. */
-internal data class ExpectedWord(val ref: WordRef, val text: String)
+data class ExpectedWord(val ref: WordRef, val text: String)
 
 /**
  * The words around the reciter's place that guide the recognizer: their [skeletons], and the index among them of
  * the [next] word to say. The words before it let the recognizer hear a repetition.
  */
-internal class RecitationGuide(val skeletons: List<String>, val next: Int) {
+class RecitationGuide(val skeletons: List<String>, val next: Int) {
     companion object {
         val None = RecitationGuide(emptyList(), 0)
     }
 }
 
 /** What the tracker decided about an expected word. Every event reveals the word. */
-internal sealed interface RecitationEvent {
+sealed interface RecitationEvent {
     val word: WordRef
 
     data class Recited(override val word: WordRef) : RecitationEvent
@@ -55,7 +55,7 @@ private val SadReadAsSin = Regex("""ص(?=[\u064B-\u0652]*\u06DC)""")
  * equal: no vowel marks, one form of each letter, no alif or hamza, which the two spellings write differently,
  * and one of a doubled و or ي, since Uthmani often writes the second as a small letter or leaves it out.
  */
-internal fun recitationSkeleton(word: String): String {
+fun recitationSkeleton(word: String): String {
     val spelled = word.replace(WawForLongA, "").replace(UnwrittenYa, "").replace(FinalHamzaOnWaw, "").replace(HamzaOnWawBeforeYa, "").replace(DoubledDefiniteLam, "$1")
         // The small ya of إبراهيم and the small nun of ننجي are letters the standard spelling writes in full.
         .replace('\u06E7', 'ي').replace('\u06E8', 'ن').replace(SadReadAsSin, "س")
@@ -81,7 +81,7 @@ private val SoundAlikes = mapOf('ط' to 'ت', 'ض' to 'د', 'ص' to 'س', 'ث' t
  * A skeleton with letters that sound alike written as one, such as ق and ك or ذ and ز. Everyday pronunciation and
  * the recognizer both swap them, as in بكوة for بقوة, which is a matter of pronunciation and not of memory.
  */
-private fun soundsAlike(skeleton: String) = String(CharArray(skeleton.length) { SoundAlikes[skeleton[it]] ?: skeleton[it] })
+private fun soundsAlike(skeleton: String) = CharArray(skeleton.length) { SoundAlikes[skeleton[it]] ?: skeleton[it] }.concatToString()
 
 /**
  * Whether two skeletons are the same word, allowing for letters that sound alike, and for a letter the recognizer
@@ -90,7 +90,7 @@ private fun soundsAlike(skeleton: String) = String(CharArray(skeleton.length) { 
  * as تعلمون for يعلمون is a common mistake in recitation. Near misses are judged by the recognizer's confidence
  * instead, in [RecitationTracker].
  */
-internal fun sameRecitedWord(a: String, b: String): Boolean {
+fun sameRecitedWord(a: String, b: String): Boolean {
     if (a == b || soundsAlike(a) == soundsAlike(b)) return true
     // A swapped first letter is often a different verb form or conjunction, such as تعلمون for يعلمون or فإن
     // for وإن. A letter added in front is let through, since the recognizer often adds a و or ل there.
@@ -122,7 +122,7 @@ private fun padded(heard: String, word: String) =
     heard.length - word.length in 1..2 && heard.startsWith(word) && heard.drop(word.length).all { it in "ويه" }
 
 /** How alike two skeletons are, from 0 for nothing in common to 1 for the same letters. */
-internal fun recitedSimilarity(a: String, b: String): Float =
+fun recitedSimilarity(a: String, b: String): Float =
     if (a.isEmpty() && b.isEmpty()) 1f else 1f - editDistance(a, b).toFloat() / maxOf(a.length, b.length)
 
 private fun editDistance(a: String, b: String): Int {
@@ -156,7 +156,7 @@ private fun editDistance(a: String, b: String): Int {
  * Heard words that can't be decided yet, at the end of a piece, are kept for the next piece, unless the reciter
  * paused there. A reciter who stops after a word wants to know at once whether it was right.
  */
-internal class RecitationTracker private constructor(
+class RecitationTracker private constructor(
     private val expected: List<ExpectedWord>,
     private val lexicon: Set<String>,
     private val targets: List<String>,
@@ -462,20 +462,6 @@ internal class RecitationTracker private constructor(
     }
 }
 
-/**
- * The words a reciter is expected to say from [from] to the end of its surah, with Tanzil's spellings. Tanzil's
- * words line up one to one with the Madani page's word positions, except in 37:130, where the page writes
- * إِلْ يَاسِينَ as one word.
- */
 /** The skeleton of every word in [verses], which tells another word of the Quran from a garbled one. */
-internal fun recitationLexicon(verses: Iterable<Verse>): Set<String> =
+fun recitationLexicon(verses: Iterable<Verse>): Set<String> =
     verses.flatMapTo(HashSet()) { verse -> verse.text.split(' ').map(::recitationSkeleton) }.apply { remove("") }
-
-internal fun recitationWords(quran: Quran, from: WordRef): List<ExpectedWord> {
-    val verses = quran.verses.getValue(from.key.surah)
-    return verses.drop(from.key.ayah - 1).flatMap { verse ->
-        val words = verse.text.split(' ').filter { it.isNotEmpty() && !isStandaloneMark(it) }
-        val joined = if (verse.key == VerseKey(37, 130)) words.dropLast(2) + words.takeLast(2).joinToString(" ") else words
-        joined.mapIndexed { index, text -> ExpectedWord(WordRef(verse.key, index + 1), text) }
-    }.dropWhile { it.ref.key == from.key && it.ref.position < from.position }
-}
