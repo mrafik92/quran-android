@@ -1,13 +1,51 @@
 package io.github.mrafik92.quran
 
+import okio.FileSystem
+import okio.Path.Companion.toPath
+import org.xml.sax.Attributes
+import org.xml.sax.helpers.DefaultHandler
+import java.io.File
+import javax.xml.parsers.SAXParserFactory
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /** The common readers against the Java classes that wrote and read these files before. */
 class JavaFormatsTest {
+    private val assets = AppAssets { path ->
+        val file = "../app/src/main/assets".toPath() / path
+        if (FileSystem.SYSTEM.exists(file)) FileSystem.SYSTEM.source(file) else null
+    }
+
+    @Test
+    fun quranDataReadsAsAnXmlParserReadsIt() {
+        val tags = mutableListOf<Pair<String, Map<String, String>>>()
+        SAXParserFactory.newInstance().newSAXParser().parse(
+            File("../app/src/main/assets/quran-data.xml"),
+            object : DefaultHandler() {
+                override fun startElement(uri: String, localName: String, qName: String, attributes: Attributes) {
+                    tags += qName to (0 until attributes.length).associate { attributes.getQName(it) to attributes.getValue(it) }
+                }
+            }
+        )
+        assertEquals(tags, xmlStartTags(assets.readText("quran-data.xml")).map { it.name to it.attributes }.toList())
+    }
+
+    @Test
+    fun theBundledQuranLoads() {
+        val surahs = loadSurahs(assets)
+        val quran = Quran.load(assets, hasTajweed = false)
+        assertEquals(surahs, quran.surahs)
+        assertEquals("Al-Faatiha", surahs.first().tanzilName)
+        assertEquals("Medinan", surahs[1].revelation)
+        assertEquals(6236, quran.verses.values.sumOf { it.size })
+        assertEquals(604, quran.pages.size)
+        assertEquals(30, quran.juzStarts.size)
+        assertEquals(240, quran.quarters.size)
+    }
+
     @Test
     fun normalizationComposesAsJavaDoes() {
-        val decomposed = "é آ ؤ"
+        val decomposed = "e\u0301 \u0627\u0653 \u0648\u0654"
         assertEquals(java.text.Normalizer.normalize(decomposed, java.text.Normalizer.Form.NFC), decomposed.toNfc())
         assertEquals("é آ ؤ", decomposed.toNfc())
     }

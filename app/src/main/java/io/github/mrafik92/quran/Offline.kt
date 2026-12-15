@@ -3,12 +3,10 @@ package io.github.mrafik92.quran
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.content.res.AssetManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.StatFs
-import android.util.Xml
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
@@ -23,7 +21,6 @@ import androidx.media3.datasource.cache.SimpleCache
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import org.xmlpull.v1.XmlPullParser
 import java.io.ByteArrayInputStream
 import java.io.Closeable
 import java.io.File
@@ -359,17 +356,4 @@ internal fun fetchText(url: String): String {
     } finally {
         connection.disconnect()
     }
-}
-
-/** Each surah's number and ayah count, without loading the whole Quran text. */
-internal fun readSurahs(assets: AssetManager): List<Surah> = assets.open("quran-data.xml").use { input ->
-    val xml = Xml.newPullParser()
-    xml.setInput(input, "UTF-8")
-    buildList {
-        while (xml.next() != XmlPullParser.END_DOCUMENT) {
-            if (xml.eventType != XmlPullParser.START_TAG || xml.name != "sura") continue
-            val number = xml.getAttributeValue(null, "index").toInt()
-            add(Surah(number, SurahTransliterations[number - 1], xml.getAttributeValue(null, "name"), xml.getAttributeValue(null, "ayas").toInt()))
-        }
-    }.also { check(it.size == 114) }
 }

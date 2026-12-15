@@ -162,7 +162,7 @@ class DownloadService : Service() {
     private suspend fun downloadRecitation(item: DownloadItem.Recitation) = coroutineScope {
         val store = Offline.store(this@DownloadService)
         val reciter = item.reciter
-        val keys = readSurahs(assets).flatMap { surah -> (1..surah.count).map { VerseKey(surah.number, it) } }
+        val keys = loadSurahs(assets).flatMap { surah -> (1..surah.count).map { VerseKey(surah.number, it) } }
         val usage = store.audioUsage(reciter.directory, keys.size)
         val done = AtomicInteger(usage.files)
         val bytes = AtomicLong(usage.bytes)
@@ -193,7 +193,7 @@ class DownloadService : Service() {
     private suspend fun downloadEdition(item: DownloadItem.Text) {
         val store = Offline.store(this)
         val edition = item.edition
-        val surahs = readSurahs(assets)
+        val surahs = loadSurahs(assets)
         fun report() {
             val usage = store.textUsage(edition.key, surahs.size)
             DownloadQueue.progressed(item, DownloadProgress(usage.files, surahs.size, usage.bytes))
