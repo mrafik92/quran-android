@@ -33,8 +33,6 @@ import androidx.compose.ui.semantics.text
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.Typeface
 import androidx.compose.ui.text.intl.LocaleList
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
@@ -203,7 +201,7 @@ private fun AyahWordsDialog(page: MadaniPage, quran: Quran, key: VerseKey, onWor
             .filter { it.key == key && !it.marker }.sortedBy { it.position }
     }
     val spellings = remember(words, key) { ayahWordSpellings(quran.verses.getValue(key.surah)[key.ayah - 1].text, words.size) }
-    val pageFont = remember(page) { FontFamily(Typeface(page.font)) }
+    val pageFont = page.font.family
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         AlertDialog(
             onDismissRequest = onDismiss,

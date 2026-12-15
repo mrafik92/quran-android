@@ -60,11 +60,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.core.content.res.ResourcesCompat
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextLayoutResult
@@ -313,15 +309,12 @@ private fun MushafPage(
                 val palette = LocalMushafPalette.current
                 if (entries.first().key.ayah == 1) {
                     var titleWidth by remember(surah) { mutableFloatStateOf(0f) }
-                    val context = LocalContext.current
-                    val amiri = remember(context) { ResourcesCompat.getFont(context, R.font.amiri_quran) }
+                    val amiri = rememberGlyphText(QuranCalligraphy)
                     Text(
                         stringResource(R.string.surah_title, quran.surahs[surah - 1].arabic),
                         Modifier.fillMaxWidth().padding(vertical = 6.dp)
                             .drawBehind {
-                                drawIntoCanvas {
-                                    drawSurahFrame(it.nativeCanvas, 0f, 0f, size.width, size.height, titleWidth, amiri, palette)
-                                }
+                                drawSurahFrame(0f, 0f, size.width, size.height, titleWidth, amiri, palette)
                             }
                             .padding(vertical = 4.dp),
                         color = MushafInk,

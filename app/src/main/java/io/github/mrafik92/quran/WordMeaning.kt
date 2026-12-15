@@ -1,8 +1,6 @@
 package io.github.mrafik92.quran
 
 import android.annotation.SuppressLint
-import android.graphics.Paint
-import android.graphics.Typeface
 import android.view.Gravity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -34,9 +32,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
@@ -130,7 +125,7 @@ private fun loadWordMeaning(word: MadaniWord): WordMeaning {
 }
 
 /** A long-pressed word, the page font it is drawn in, and its bounds in the window. */
-internal data class PressedWord(val word: MadaniWord, val font: Typeface, val anchor: Rect)
+internal data class PressedWord(val word: MadaniWord, val font: PageFont, val anchor: Rect)
 
 @Composable
 internal fun WordMeaningDialog(pressed: PressedWord, surah: Surah, onDismiss: () -> Unit) {
@@ -264,19 +259,16 @@ private fun MoveDialog(side: CardSide) {
  * readers get the Uthmani spelling, [spelling], once it has loaded.
  */
 @Composable
-private fun PageWord(word: MadaniWord, font: Typeface, spelling: String?) {
+private fun PageWord(word: MadaniWord, font: PageFont, spelling: String?) {
     val ink = MushafInk
+    val glyphs = rememberGlyphText(font.family)
     Canvas(Modifier.fillMaxWidth().height(64.dp).clearAndSetSemantics { spelling?.let { contentDescription = it } }) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = font
-            textSize = 40.sp.toPx()
-            color = ink.toArgb()
-        }
-        val width = paint.measureText(word.glyphs)
-        if (width > size.width) paint.textSize *= size.width / width
-        val baseline = center.y - (paint.ascent() + paint.descent()) / 2
+        var textSize = 40.sp.toPx()
+        val width = glyphs.width(word.glyphs, textSize)
+        if (width > size.width) textSize *= size.width / width
+        val baseline = font.centeredBaseline(textSize, center.y)
         // Start at the right edge, where the dialog's right-to-left text starts.
-        drawIntoCanvas { it.nativeCanvas.drawText(word.glyphs, size.width - min(width, size.width), baseline, paint) }
+        glyphs.draw(this, word.glyphs, textSize, size.width - min(width, size.width), baseline, ink)
     }
 }
 

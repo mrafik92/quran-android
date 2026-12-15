@@ -1,7 +1,5 @@
 package io.github.mrafik92.quran
 
-import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -15,18 +13,16 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.core.content.res.ResourcesCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -62,12 +58,14 @@ private val TajweedRules = listOf(
 internal fun TajweedLegendDialog(onDismiss: () -> Unit) {
     val dark = LocalMushafPalette.current.dark
     val context = LocalContext.current
+    val fonts = LocalFontFamilyResolver.current
     // Real mushaf words in the tajweed font, so each rule's color is seen as it appears on the page.
     val examples by produceState<TajweedExamples?>(null, dark) {
         value = withContext(Dispatchers.IO) {
             TajweedExamples(
                 runCatching {
                     MadaniPage.read(context.assets, TajweedExamplePage, tajweed = true, dark, context.cacheDir)
+                        ?.also { fonts.preload(it.font.family) }
                 }.getOrNull()?.takeIf { it.tajweed }
             )
         }
@@ -117,7 +115,7 @@ internal fun TajweedLegendDialog(onDismiss: () -> Unit) {
 
 /** Page [TajweedExamplePage] once loaded, or null inside when its tajweed font or layout is not available. */
 private class TajweedExamples(page: MadaniPage?) {
-    val font: Typeface? = page?.font
+    val font: FontFamily? = page?.font?.family
     val glyphs: Map<String, String> = page?.lines.orEmpty().filterIsInstance<MadaniLine.Text>()
         .flatMap { it.words }
         .associate { "${it.key.surah}:${it.key.ayah}:${it.position}" to it.glyphs }
@@ -129,29 +127,18 @@ private class TajweedExamples(page: MadaniPage?) {
  */
 @Composable
 private fun TajweedExample(rule: TajweedRule, examples: TajweedExamples?, color: Color) {
-    val context = LocalContext.current
     val ink = MushafInk
     val glyphs = examples?.glyphs?.get(rule.example)?.takeIf { examples.font != null }
-    val amiri = remember(context) { ResourcesCompat.getFont(context, R.font.amiri_quran) }
+    val text = rememberGlyphText(examples?.font?.takeIf { glyphs != null } ?: QuranCalligraphy)
     val label = stringResource(R.string.tajweed_example, rule.exampleText)
     // The space is kept while the page loads, so the rows do not shift when the words appear.
     Canvas(Modifier.size(width = 80.dp, height = 48.dp).semantics { contentDescription = label }) {
         if (examples == null) return@Canvas
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            textAlign = Paint.Align.CENTER
-            if (glyphs != null) {
-                typeface = examples.font
-                this.color = ink.toArgb()
-            } else {
-                typeface = amiri
-                this.color = color.toArgb()
-            }
-            textSize = 34.dp.toPx()
-        }
-        val text = glyphs ?: rule.exampleText
-        val width = paint.measureText(text)
-        if (width > size.width) paint.textSize *= size.width / width
-        drawIntoCanvas { drawInkCentered(it.nativeCanvas, text, size.width / 2, size.height / 2, paint) }
+        val example = glyphs ?: rule.exampleText
+        var textSize = 34.dp.toPx()
+        val width = text.width(example, textSize)
+        if (width > size.width) textSize *= size.width / width
+        drawInkCentered(text, example, textSize, size.width / 2, size.height / 2, if (glyphs != null) ink else color)
     }
 }
 
