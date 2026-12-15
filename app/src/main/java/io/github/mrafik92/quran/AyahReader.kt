@@ -1,6 +1,5 @@
 package io.github.mrafik92.quran
 
-import android.graphics.Paint
 import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
@@ -36,6 +35,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -46,14 +46,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -268,8 +265,6 @@ private fun AyahPage(
 private fun Modifier.recitingMark(amount: Float, palette: MushafPalette): Modifier =
     if (amount == 0f) this else drawBehind { drawRect(palette.selection, alpha = amount) }
 
-private data class PlacedRun(val word: MadaniWord, val paint: Paint, val x: Float, val width: Float, val line: Int)
-
 @Composable
 private fun MadaniAyah(
     words: List<Pair<MadaniWord, MadaniPage>>,
@@ -287,8 +282,9 @@ private fun MadaniAyah(
         val height = with(density) { maxHeight.toPx() }
         val minimum = with(density) { 22.sp.toPx() }
         val palette = LocalMushafPalette.current
-        val layout = remember(words, width, height, minimum, palette) {
-            layoutAyah(words, width, height, height / 4.2f, minimum, palette)
+        val glyphs = rememberAyahGlyphs(words)
+        val layout = remember(words, width, height, minimum, glyphs) {
+            layoutAyah(words, width, height, height / 4.2f, minimum, glyphs.measure)
         }
         val scrolls = layout.height > height
         Canvas(
@@ -318,7 +314,7 @@ private fun MadaniAyah(
                 val top = run.line * layout.lineHeight
                 drawPressedWord(run.x, top, run.x + run.width, top + layout.lineHeight, palette)
             }
-            drawAyah(layout)
+            drawAyah(layout, glyphs, palette)
         }
     }
 }
@@ -355,87 +351,37 @@ internal fun StudyAyahCalligraphy(
         val width = with(density) { maxWidth.toPx() }
         val size = with(density) { fontSize.toPx() }
         val palette = LocalMushafPalette.current
-        val layout = remember(words, width, size, palette) {
-            layoutAyah(words, width, Float.POSITIVE_INFINITY, size, size, palette)
+        val glyphs = rememberAyahGlyphs(words)
+        val layout = remember(words, width, size, glyphs) {
+            layoutAyah(words, width, Float.POSITIVE_INFINITY, size, size, glyphs.measure)
         }
         Canvas(
             Modifier.fillMaxWidth().height(with(density) { layout.height.toDp() })
                 .semantics { contentDescription = verse.text }
         ) {
-            drawAyah(layout)
+            drawAyah(layout, glyphs, palette)
         }
     }
 }
 
-private fun DrawScope.drawAyah(layout: AyahLayout) {
-    drawIntoCanvas { canvas ->
-        layout.runs.forEach { run ->
-            val center = layout.lineHeight * (run.line + 0.5f)
-            val baseline = center - (run.paint.ascent() + run.paint.descent()) / 2
-            canvas.nativeCanvas.drawText(run.word.glyphs, run.x, baseline, run.paint)
-        }
-    }
+/** The fonts of the pages an ayah's words come from, to measure and draw each word in its own page's font. */
+private class AyahGlyphs(val fonts: Map<MadaniPage, GlyphText>) {
+    val measure = { word: MadaniWord, source: MadaniPage, size: Float -> fonts.getValue(source).width(word.glyphs, size) }
 }
 
-private class AyahLayout(val runs: List<PlacedRun>, val lineHeight: Float, val height: Float)
+@Composable
+private fun rememberAyahGlyphs(words: List<Pair<MadaniWord, MadaniPage>>): AyahGlyphs {
+    val sources = remember(words) { words.groupBy({ it.second }, { it.first.glyphs }) }
+    val fonts = sources.entries.associate { (source, glyphs) -> source to key(source) { rememberGlyphText(source.font.family, glyphs) } }
+    return remember(fonts) { AyahGlyphs(fonts) }
+}
 
-/** Picks the largest text size whose wrapped lines fit the screen, down to [minimum], then wraps right to left. */
-private fun layoutAyah(
-    words: List<Pair<MadaniWord, MadaniPage>>,
-    width: Float,
-    height: Float,
-    preferredSize: Float,
-    minimum: Float,
-    palette: MushafPalette
-): AyahLayout {
-    val paints = words.map { it.second }.distinct().associateWith { source ->
-        Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = source.font
-            textSize = 100f
-        }
+private fun DrawScope.drawAyah(layout: AyahLayout, glyphs: AyahGlyphs, palette: MushafPalette) {
+    layout.runs.forEach { run ->
+        val font = glyphs.fonts.getValue(run.source)
+        val text = run.word.glyphs
+        val center = layout.lineHeight * (run.line + 0.5f)
+        val baseline = run.source.font.centeredBaseline(layout.textSize, center)
+        font.draw(this, text, layout.textSize, run.x, baseline, if (run.word.marker) palette.gold else palette.ink)
     }
-    val unitWidths = words.map { (word, source) -> paints.getValue(source).measureText(word.glyphs) / 100f }
-    fun wrap(size: Float): List<List<Int>> {
-        val gap = size * 0.3f
-        val lines = mutableListOf(mutableListOf<Int>())
-        var used = 0f
-        unitWidths.forEachIndexed { index, unit ->
-            val wordWidth = unit * size
-            val needed = if (lines.last().isEmpty()) wordWidth else used + gap + wordWidth
-            if (lines.last().isNotEmpty() && needed > width) {
-                lines += mutableListOf(index)
-                used = wordWidth
-            } else {
-                lines.last() += index
-                used = needed
-            }
-        }
-        return lines
-    }
-    // Short ayat stop at about two comfortable lines' worth of height instead of filling the screen.
-    val widthLimit = width / unitWidths.max()
-    val minSize = minOf(minimum, widthLimit)
-    var size = minOf(preferredSize, widthLimit)
-    var lines = wrap(size)
-    while (size > minSize && lines.size * size * 1.7f > height) {
-        size = maxOf(minSize, size * 0.94f)
-        lines = wrap(size)
-    }
-    val lineHeight = size * 1.7f
-    paints.values.forEach { it.textSize = size }
-    val gap = size * 0.3f
-    val totalHeight = lines.size * lineHeight
-    val runs = lines.flatMapIndexed { lineNumber, line ->
-        val lineWidth = line.sumOf { (unitWidths[it] * size).toDouble() }.toFloat() + gap * (line.size - 1)
-        var right = (width + lineWidth) / 2
-        line.map { index ->
-            val (word, source) = words[index]
-            val wordWidth = unitWidths[index] * size
-            val paint = Paint(paints.getValue(source)).apply {
-                color = (if (word.marker) palette.gold else palette.ink).toArgb()
-            }
-            PlacedRun(word, paint, right - wordWidth, wordWidth, lineNumber).also { right -= wordWidth + gap }
-        }
-    }
-    return AyahLayout(runs, lineHeight, totalHeight)
 }

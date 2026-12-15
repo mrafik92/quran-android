@@ -1,6 +1,5 @@
 package io.github.mrafik92.quran
 
-import android.graphics.Paint
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
@@ -16,36 +15,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
-import androidx.core.content.res.ResourcesCompat
-import kotlin.math.min
-
-/** Zoom range for large text, relative to the size that fits a full mushaf line across the screen. */
-internal const val MinZoom = 1f
-internal const val MaxZoom = 3f
-
-private sealed interface ZoomRow {
-    val top: Float
-    data class Words(override val top: Float, val words: List<WordPosition>) : ZoomRow
-    data class Heading(override val top: Float, val surah: Int) : ZoomRow
-    data class Basmala(override val top: Float) : ZoomRow
-}
-
-private class ZoomLayout(
-    val rows: List<ZoomRow>,
-    val selections: List<SelectionArea>,
-    val lineHeight: Float,
-    val height: Float,
-    val paint: Paint
-)
 
 /**
  * Large text: the page's words reflowed at [zoom] times the page size and scrolled vertically.
@@ -65,9 +39,9 @@ internal fun ZoomedMadaniPage(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
-    val context = LocalContext.current
     val palette = LocalMushafPalette.current
-    val amiri = remember(context) { ResourcesCompat.getFont(context, R.font.amiri_quran) }
+    val glyphs = rememberGlyphText(page.font.family, remember(page) { page.glyphs() })
+    val amiri = rememberGlyphText(QuranCalligraphy)
     val selectAyah by rememberUpdatedState(onAyah)
     val showWord by rememberUpdatedState(onWord)
     val practice by rememberUpdatedState(recall)
@@ -78,7 +52,7 @@ internal fun ZoomedMadaniPage(
     BoxWithConstraints(modifier) {
         val width = with(density) { maxWidth.toPx() }
         val viewport = with(density) { maxHeight.toPx() }
-        val layout = remember(page, width, zoom) { layoutZoomed(page, width, zoom) }
+        val layout = remember(page, width, zoom, glyphs) { layoutZoomed(page.lines, width, zoom, glyphs::width) }
         val bands = remember(layout, width) { fullWidthHighlightBands(layout.selections, width) }
         val highlight = rememberAyahHighlight(bands, selectedAyah)
         val surahTitles = page.lines.filterIsInstance<MadaniLine.Heading>().associate { heading ->
@@ -151,49 +125,49 @@ internal fun ZoomedMadaniPage(
                 }
         ) {
             drawMushafHighlights(bands, highlight.value, shadedPassages, palette, fill = recall == null)
-            val paint = layout.paint
+            val textSize = layout.textSize
             if (pressedWord != null) {
                 layout.rows.filterIsInstance<ZoomRow.Words>().firstNotNullOfOrNull { row ->
                     row.words.firstOrNull { it.word == pressedWord }?.let { row to it }
                 }?.let { (row, placed) ->
-                    val width = paint.measureText(placed.word.glyphs)
+                    val width = glyphs.width(placed.word.glyphs, textSize)
                     drawPressedWord(placed.x, row.top, placed.x + width, row.top + layout.lineHeight, palette)
                 }
             }
-            drawIntoCanvas { canvas ->
-                layout.rows.forEach { row ->
-                    val center = row.top + layout.lineHeight / 2
-                    when (row) {
-                        is ZoomRow.Words -> {
-                            val baseline = center - (paint.ascent() + paint.descent()) / 2
-                            row.words.forEach { placed ->
-                                val word = placed.word
-                                if (recall != null && !word.marker && recall.isHidden(word.ref)) {
-                                    drawHiddenWord(
-                                        placed.x, row.top, placed.x + paint.measureText(word.glyphs),
-                                        row.top + layout.lineHeight, word.ref == nextHidden, palette
+            layout.rows.forEach { row ->
+                val center = row.top + layout.lineHeight / 2
+                when (row) {
+                    is ZoomRow.Words -> {
+                        val baseline = page.font.centeredBaseline(textSize, center)
+                        row.words.forEach { placed ->
+                            val word = placed.word
+                            if (recall != null && !word.marker && recall.isHidden(word.ref)) {
+                                drawHiddenWord(
+                                    placed.x, row.top, placed.x + glyphs.width(word.glyphs, textSize),
+                                    row.top + layout.lineHeight, word.ref == nextHidden, palette
+                                )
+                            } else {
+                                glyphs.draw(
+                                    this, word.glyphs, textSize, placed.x, baseline,
+                                    if (word.marker) palette.gold else palette.ink
+                                )
+                                recall?.marks?.get(word.ref)?.let { mark ->
+                                    drawWordMark(
+                                        placed.x, row.top, placed.x + glyphs.width(word.glyphs, textSize),
+                                        row.top + layout.lineHeight, mark, palette
                                     )
-                                } else {
-                                    paint.color = (if (word.marker) palette.gold else palette.ink).toArgb()
-                                    canvas.nativeCanvas.drawText(word.glyphs, placed.x, baseline, paint)
-                                    recall?.marks?.get(word.ref)?.let { mark ->
-                                        drawWordMark(
-                                            placed.x, row.top, placed.x + paint.measureText(word.glyphs),
-                                            row.top + layout.lineHeight, mark, palette
-                                        )
-                                    }
                                 }
                             }
                         }
-                        is ZoomRow.Heading -> drawSurahHeading(
-                            canvas.nativeCanvas, surahTitles.getValue(row.surah), 0f, size.width,
-                            center, layout.lineHeight, paint.textSize, amiri, palette
-                        )
-                        is ZoomRow.Basmala -> drawBasmala(
-                            canvas.nativeCanvas, quran.verses.getValue(1).first().text, size.width / 2, center,
-                            layout.lineHeight, paint.textSize, size.width, amiri, palette
-                        )
                     }
+                    is ZoomRow.Heading -> drawSurahHeading(
+                        amiri, surahTitles.getValue(row.surah), 0f, size.width,
+                        center, layout.lineHeight, textSize, palette
+                    )
+                    is ZoomRow.Basmala -> drawBasmala(
+                        amiri, quran.verses.getValue(1).first().text, size.width / 2, center,
+                        layout.lineHeight, textSize, size.width, palette
+                    )
                 }
             }
         }
@@ -204,72 +178,4 @@ internal fun ZoomedMadaniPage(
             }, Modifier.matchParentSize())
         }
     }
-}
-
-private fun layoutZoomed(page: MadaniPage, width: Float, zoom: Float): ZoomLayout {
-    // A full mushaf line is about 17 ems plus word gaps, so this matches the page size at zoom 1.
-    val size = width / 18f * zoom.coerceIn(MinZoom, MaxZoom)
-    val lineHeight = size * 1.4f
-    val minGap = size * 0.25f
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = page.font
-        textSize = size
-    }
-    val rows = mutableListOf<ZoomRow>()
-    val selections = mutableListOf<SelectionArea>()
-    // Start half a line down so marks above the first line are never clipped by the top edge.
-    var top = lineHeight * 0.5f
-    fun flow(words: List<MadaniWord>) {
-        val widths = words.map { paint.measureText(it.glyphs) }
-        val lines = mutableListOf<IntRange>()
-        var start = 0
-        var used = 0f
-        widths.forEachIndexed { index, wordWidth ->
-            if (index > start && used + minGap + wordWidth > width) {
-                lines += start until index
-                start = index
-                used = wordWidth
-            } else {
-                used += if (index == start) wordWidth else minGap + wordWidth
-            }
-        }
-        if (start < words.size) lines += start until words.size
-        lines.forEachIndexed { lineNumber, range ->
-            val sum = range.sumOf { widths[it].toDouble() }.toFloat()
-            val count = range.count()
-            // Justify full lines like the mushaf, but leave a paragraph's last line ragged.
-            val justified = (width - sum) / (count - 1).coerceAtLeast(1)
-            val gap = if (lineNumber < lines.lastIndex && count > 1) min(justified, size * 0.6f) else minGap
-            var right = width
-            val placed = range.map { index ->
-                val left = right - widths[index]
-                val word = words[index]
-                val area = Rect(left - gap / 2, top, right + gap / 2, top + lineHeight)
-                val prior = selections.lastOrNull()
-                if (prior?.key == word.key && prior.bounds.top == top) {
-                    selections[selections.lastIndex] = SelectionArea(word.key, Rect(area.left, top, prior.bounds.right, top + lineHeight))
-                } else {
-                    selections += SelectionArea(word.key, area)
-                }
-                right = left - gap
-                WordPosition(word, left, area)
-            }
-            rows += ZoomRow.Words(top, placed)
-            top += lineHeight
-        }
-    }
-    val pending = mutableListOf<MadaniWord>()
-    page.lines.forEach { line ->
-        when (line) {
-            is MadaniLine.Text -> pending += line.words
-            is MadaniLine.Heading, MadaniLine.Basmala -> {
-                if (pending.isNotEmpty()) flow(pending.toList()).also { pending.clear() }
-                rows += if (line is MadaniLine.Heading) ZoomRow.Heading(top, line.surah) else ZoomRow.Basmala(top)
-                top += lineHeight
-            }
-        }
-    }
-    if (pending.isNotEmpty()) flow(pending)
-    // Extra room after the last line, so the final ayah can scroll clear of the page footer.
-    return ZoomLayout(rows, selections, lineHeight, top + lineHeight * 1.5f, paint)
 }
