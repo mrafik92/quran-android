@@ -7,9 +7,9 @@ local.properties
 *.jks
 *.keystore
 .DS_Store
-/app/src/main/assets/madani-local/
-/app/src/main/assets/thematic-local/
-/app/src/main/assets/recitation-local/
+/app/src/main/assets/madani-local
+/app/src/main/assets/thematic-local
+/app/src/main/assets/recitation-local
 /play/content_pack/src/
 /app/.cxx/
 /scripts/recitation_eval/build/
@@ -17,3 +17,6 @@ local.properties
 __pycache__/
 /backend/worker/.wrangler/
 /backend/worker/node_modules/
+/iosApp/build/
+/iosApp/DerivedData/
+xcuserdata/
