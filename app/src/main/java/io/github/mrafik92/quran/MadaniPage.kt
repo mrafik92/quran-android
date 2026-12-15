@@ -267,12 +267,14 @@ internal fun MadaniPageBody(
                 val center = row.top + layout.lineHeight / 2
                 when (val line = row.line) {
                     is MadaniLine.Text -> {
-                        val textSize = layout.textSize * row.scale
-                        val baseline = page.font.centeredBaseline(textSize, center)
+                        // A line too wide for the page is drawn scaled down, rather than laid out again at
+                        // its own size, which would lay out every word on the page again for one line.
+                        val textSize = layout.textSize
+                        val baseline = page.font.centeredBaseline(textSize * row.scale, center)
                         row.words.forEach { placed ->
                             val word = placed.word
                             if (recall != null && !word.marker && recall.isHidden(word.ref)) {
-                                val right = placed.x + glyphs.width(word.glyphs, textSize)
+                                val right = placed.x + glyphs.width(word.glyphs, textSize) * row.scale
                                 drawHiddenWord(
                                     placed.x, row.top, right, row.top + layout.lineHeight,
                                     word.ref == nextHidden, palette
@@ -280,10 +282,10 @@ internal fun MadaniPageBody(
                             } else {
                                 glyphs.draw(
                                     this, word.glyphs, textSize, placed.x, baseline,
-                                    if (word.marker) palette.gold else palette.ink
+                                    if (word.marker) palette.gold else palette.ink, row.scale
                                 )
                                 recall?.marks?.get(word.ref)?.let { mark ->
-                                    val right = placed.x + glyphs.width(word.glyphs, textSize)
+                                    val right = placed.x + glyphs.width(word.glyphs, textSize) * row.scale
                                     drawWordMark(placed.x, row.top, right, row.top + layout.lineHeight, mark, palette)
                                 }
                             }

@@ -7,6 +7,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
@@ -50,8 +51,9 @@ internal class RecentCache<K : Any, V : Any>(private val maxSize: Int) {
  *
  * Sizes are pixels, so a page lays out the same whatever the system font scale. A page has well over a hundred
  * words, and laying each out on its own is slow enough to drop frames when a page comes into view or large text
- * is pinched. So the [words] a page will ask for are laid out together, one to a line of a single paragraph, and
- * each is drawn from its own line. Any other text is laid out on its own. Laid out text is kept for reuse.
+ * is pinched. So the [words] a page will ask for are laid out together, one to a line of a few paragraphs, and
+ * each is drawn from its own line, clipped to it. Any other text is laid out on its own. Laid out text is kept for
+ * reuse.
  */
 internal class GlyphText(
     private val measurer: TextMeasurer,
@@ -63,26 +65,25 @@ internal class GlyphText(
     // A font scale of 1 makes a size in sp exactly its size in pixels divided by the density.
     private val pixels = Density(density, 1f)
     private val words = words.distinct()
-    private val lines = this.words.withIndex().associate { (line, word) -> word to line }
+    private val slots = this.words.withIndex().associate { (slot, word) -> word to slot }
     private val together = RecentCache<Float, Together>(8)
     private val alone = RecentCache<Pair<String, Float>, TextLayoutResult>(64)
     private val ink = RecentCache<Pair<String, Float>, Rect>(64)
 
-    /** The words laid out together at one size, with each word's advance read once. */
-    private class Together(val layout: TextLayoutResult) {
-        val advances = FloatArray(layout.lineCount) { layout.getLineRight(it) - layout.getLineLeft(it) }
+    /** The words laid out together at one size, a few to a paragraph, with each word's advance read once. */
+    private class Together(val paragraphs: List<TextLayoutResult>) {
+        val advances = FloatArray(paragraphs.sumOf { it.lineCount }).also { advances ->
+            paragraphs.forEachIndexed { index, layout ->
+                repeat(layout.lineCount) { advances[index * WordsPerParagraph + it] = layout.getLineRight(it) - layout.getLineLeft(it) }
+            }
+        }
     }
 
-    /** Laid out text, and its line that holds the run asked for. */
-    private class Run(val layout: TextLayoutResult, val line: Int)
-
-    private fun together(size: Float) =
-        together.getOrPut(size) { Together(measure(words.joinToString("\n"), size, spaced = true)) }
-
-    private fun run(text: String, size: Float): Run {
-        val line = lines[text] ?: return Run(alone.getOrPut(text to size) { measure(text, size, spaced = false) }, 0)
-        return Run(together(size).layout, line)
+    private fun together(size: Float) = together.getOrPut(size) {
+        Together(words.chunked(WordsPerParagraph) { measure(it.joinToString("\n"), size, spaced = true) })
     }
+
+    private fun alone(text: String, size: Float) = alone.getOrPut(text to size) { measure(text, size, spaced = false) }
 
     private fun measure(text: String, size: Float, spaced: Boolean): TextLayoutResult = measurer.measure(
         text,
@@ -104,25 +105,33 @@ internal class GlyphText(
 
     /** The advance width of [text] at [size] pixels. */
     fun advance(text: String, size: Float): Float {
-        lines[text]?.let { return together(size).advances[it] }
-        return run(text, size).let { it.layout.getLineRight(it.line) - it.layout.getLineLeft(it.line) }
+        slots[text]?.let { return together(size).advances[it] }
+        return alone(text, size).let { it.getLineRight(0) - it.getLineLeft(0) }
     }
 
     /** The width the text measurer gives [text] at [size] pixels: its advance rounded up to a whole pixel. */
     fun width(text: String, size: Float): Float = ceil(advance(text, size))
 
-    /** Draws [text] at [size] pixels with its left edge at [x] and its baseline at [baseline], like `Canvas.drawText`. */
-    fun draw(scope: DrawScope, text: String, size: Float, x: Float, baseline: Float, color: Color) {
-        val run = run(text, size)
-        val layout = run.layout
-        val topLeft = Offset(x - layout.getLineLeft(run.line), baseline - layout.getLineBaseline(run.line))
+    /**
+     * Draws [text] at [size] pixels with its left edge at [x] and its baseline at [baseline], like `Canvas.drawText`,
+     * and [scale]d about that point.
+     */
+    fun draw(scope: DrawScope, text: String, size: Float, x: Float, baseline: Float, color: Color, scale: Float = 1f) {
+        if (scale != 1f) {
+            scope.scale(scale, scale, Offset(x, baseline)) { draw(this, text, size, x, baseline, color) }
+            return
+        }
+        val slot = slots[text]
+        val layout = if (slot == null) alone(text, size) else together(size).paragraphs[slot / WordsPerParagraph]
+        val line = if (slot == null) 0 else slot % WordsPerParagraph
+        val topLeft = Offset(x - layout.getLineLeft(line), baseline - layout.getLineBaseline(line))
         if (layout.lineCount == 1) {
             scope.drawText(layout, color, topLeft)
         } else {
             // Wide enough for any mark around the word, and for ink that reaches past the canvas, which the
             // canvas does not clip.
             val band = size * LineSpacing * 0.4f
-            val right = x + layout.getLineRight(run.line) - layout.getLineLeft(run.line)
+            val right = x + layout.getLineRight(line) - layout.getLineLeft(line)
             scope.clipRect(x - band, baseline - band, right + band, baseline + band) { drawText(layout, color, topLeft) }
         }
     }
@@ -134,8 +143,14 @@ internal class GlyphText(
     fun inkBounds(text: String, size: Float): Rect = ink.getOrPut(text to size) { measureInk(text, size) }
 }
 
-/** Line height, in ems, of the paragraph that holds a page's words. */
+/** Line height, in ems, of the paragraphs that hold a page's words. */
 private const val LineSpacing = 8f
+
+/**
+ * Words laid out to a paragraph. Drawing a word draws its whole paragraph, clipped to the word, because Compose
+ * draws every line of a paragraph whatever the clip, while each paragraph costs a fixed amount to lay out.
+ */
+private const val WordsPerParagraph = 8
 
 /**
  * Glyph text in [font], laying out the [words] of a page or an ayah together. Recently shown pages keep theirs,
