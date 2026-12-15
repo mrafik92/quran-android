@@ -12,19 +12,36 @@ val ktor = "3.2.3"
 val okio = "3.13.0"
 val coroutines = "1.10.2"
 
-// The tests read the app's bundled Tanzil text. iOS tests run in the simulator, from a working directory of its own,
-// so they are given the assets' absolute path.
+// The tests read the app's bundled Tanzil text, and the iOS recognizer test the local recitation models and the
+// recordings scripts/test_recitation_host.sh fetches. iOS tests run in the simulator, from a working directory of
+// its own, so they are given absolute paths.
 val testAssets = tasks.register("generateTestAssetsPath") {
-    val directory = rootProject.file("app/src/main/assets").absolutePath
+    val paths = mapOf(
+        "TestAssetsPath" to rootProject.file("app/src/main/assets").absolutePath,
+        "TestRecitationHostPath" to rootProject.file("scripts/recitation_host").absolutePath
+    )
     val output = layout.buildDirectory.dir("generated/testAssets/kotlin")
-    inputs.property("directory", directory)
+    inputs.property("paths", paths)
     outputs.dir(output)
     doLast {
         val file = output.get().file("io/github/mrafik92/quran/TestAssetsPath.kt").asFile
         file.parentFile.mkdirs()
-        val path = directory.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\${'$'}")
-        file.writeText("package io.github.mrafik92.quran\n\nconst val TestAssetsPath = \"$path\"\n")
+        val constants = paths.entries.joinToString("\n") { (name, directory) ->
+            val path = directory.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\${'$'}")
+            "const val $name = \"$path\""
+        }
+        file.writeText("package io.github.mrafik92.quran\n\n$constants\n")
     }
+}
+
+// The recordings for the iOS recognizer test, fetched once into the host test's ignored build directory. Only a
+// checkout with the local models fetches them, and the test passes over a recording it lacks.
+val recitationModels = rootProject.file("app/src/main/assets/recitation-local/ggml-base-ar-quran-q8_0.bin")
+val fetchRecitationRecordings = tasks.register<Exec>("fetchRecitationRecordings") {
+    description = "Fetches the recordings the iOS recognizer test transcribes."
+    onlyIf("the local recitation models are present") { recitationModels.exists() }
+    commandLine(rootProject.file("scripts/test_recitation_host.sh").path, "--fetch-only")
+    isIgnoreExitValue = true
 }
 
 // The recitation recognizer for iOS: whisper.cpp with the C interface in app/src/main/cpp/recitation_c.h, which
@@ -105,3 +122,4 @@ android {
 }
 
 tasks.matching { it.name.startsWith("cinteropRecitation") }.configureEach { dependsOn(buildRecitation) }
+tasks.matching { it.name == "iosSimulatorArm64Test" }.configureEach { dependsOn(fetchRecitationRecordings) }
