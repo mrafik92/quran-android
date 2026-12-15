@@ -1,13 +1,13 @@
 package io.github.mrafik92.quran
 
 import java.io.File
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class QuranSearchTest {
-    // Unit tests run from the app module, so the bundled Tanzil text is a plain file here.
-    private val verses: Map<Int, List<Verse>> = File("src/main/assets/quran-uthmani.txt").readLines()
+    // Unit tests run from the shared module, so the app's bundled Tanzil text is a plain file here.
+    private val verses: Map<Int, List<Verse>> = File("../app/src/main/assets/quran-uthmani.txt").readLines()
         .filter { it.isNotEmpty() && it[0].isDigit() }
         .map(Verse::fromTanzilLine)
         .groupBy { it.key.surah }
@@ -58,10 +58,10 @@ class QuranSearchTest {
     @Test
     fun surahsMatchDisplayAndTanzilSpellings() {
         for (query in listOf("fatiha", "fatihah", "faatiha", "al fatihah")) {
-            assertEquals(query, listOf(1), search.search(query).surahs.map { it.number })
+            assertEquals(listOf(1), search.search(query).surahs.map { it.number }, query)
         }
-        for (query in listOf("baqara", "baqarah")) assertEquals(query, listOf(2), search.search(query).surahs.map { it.number })
-        for (query in listOf("ikhlas", "ikhlaas")) assertEquals(query, listOf(112), search.search(query).surahs.map { it.number })
+        for (query in listOf("baqara", "baqarah")) assertEquals(listOf(2), search.search(query).surahs.map { it.number }, query)
+        for (query in listOf("ikhlas", "ikhlaas")) assertEquals(listOf(112), search.search(query).surahs.map { it.number }, query)
     }
 
     @Test

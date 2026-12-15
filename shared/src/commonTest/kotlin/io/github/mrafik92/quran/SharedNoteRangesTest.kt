@@ -1,7 +1,7 @@
 package io.github.mrafik92.quran
 
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.Test
+import kotlin.test.assertEquals
 
 class SharedNoteRangesTest {
     private fun notes(vararg texts: String) =
