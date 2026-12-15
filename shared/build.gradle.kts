@@ -46,7 +46,9 @@ val fetchRecitationRecordings = tasks.register<Exec>("fetchRecitationRecordings"
 
 // The recitation recognizer for iOS: whisper.cpp with the C interface in app/src/main/cpp/recitation_c.h, which
 // Android's JNI also calls, built by scripts/build_ios_recitation.sh. It is rebuilt when the interface, the build
-// script or the pinned whisper.cpp changes, and needs Xcode and CMake, so only iOS builds run it.
+// script or the pinned whisper.cpp changes, and needs Xcode and CMake, so only iOS builds run it, and only on a Mac:
+// elsewhere, as on CI's Linux runner, the iOS targets don't build and a task that reaches it, such as the IDE's
+// import, passes over it.
 val recitationFramework = rootProject.layout.buildDirectory.dir("recitation-ios/Recitation.xcframework")
 val buildRecitation = tasks.register<Exec>("buildIosRecitation") {
     group = "build"
@@ -60,6 +62,7 @@ val buildRecitation = tasks.register<Exec>("buildIosRecitation") {
     ).withPropertyName("whisper")
     inputs.property("iosDeploymentTarget", IosDeploymentTarget)
     outputs.dir(recitationFramework)
+    onlyIf("the host is a Mac with Xcode") { org.jetbrains.kotlin.konan.target.HostManager.hostIsMac }
     environment("IOS_DEPLOYMENT_TARGET", IosDeploymentTarget)
     commandLine(rootProject.file("scripts/build_ios_recitation.sh").path)
 }
