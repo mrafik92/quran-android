@@ -72,11 +72,13 @@ app/src/main/java/…/quran/   Compose UI, reader, study, playback and recitatio
 app/src/main/cpp/            JNI bridge to whisper.cpp and the guided recognizer
 app/src/main/assets/         Tanzil text, Quran metadata, Amiri font license
 app/src/test/                Unit tests, including recorded recognizer replays
-shared/src/commonMain/       Kotlin Multiplatform logic for Android and iOS: Quran model, search, recitation tracking,
-                             provider requests (Ktor), offline files (okio) and settings
-shared/src/androidMain/      Android's side of it: SharedPreferences, assets, OkHttp, the Unicode normalizer
-shared/src/iosMain/          The Apple side: user defaults, NSURLSession, Foundation's normalizer
+shared/src/commonMain/       Kotlin Multiplatform logic for Android and iOS: Quran model, search, recitation tracking
+                             and listening, provider requests (Ktor), offline files (okio) and settings
+shared/src/androidMain/      Android's side of it: SharedPreferences, assets, OkHttp, the Unicode normalizer, AudioRecord
+shared/src/iosMain/          The Apple side: user defaults, NSURLSession, Foundation's normalizer, AVAudioEngine and
+                             the recognizer through cinterop
 shared/src/commonTest/       Unit tests of the shared logic, which also run on the iOS simulator
+shared/src/iosTest/          Simulator tests, including the recognizer on recordings when the local models are present
 scripts/                     Content checks and the recitation evaluation harness
 backend/                     Content Sync job and the Cloudflare Worker that serves its result to the app
 third_party/whisper.cpp      Pinned submodule (v1.9.5)

@@ -5,6 +5,8 @@ plugins {
     id("org.jetbrains.compose")
 }
 
+val IosDeploymentTarget = "16.4"
+
 // Built with Kotlin 2.1.21, the compiler the project uses. Newer releases of these need a newer Kotlin.
 val ktor = "3.2.3"
 val okio = "3.13.0"
@@ -25,13 +27,44 @@ val testAssets = tasks.register("generateTestAssetsPath") {
     }
 }
 
+// The recitation recognizer for iOS: whisper.cpp with the C interface in app/src/main/cpp/recitation_c.h, which
+// Android's JNI also calls, built by scripts/build_ios_recitation.sh. It is rebuilt when the interface, the build
+// script or the pinned whisper.cpp changes, and needs Xcode and CMake, so only iOS builds run it.
+val recitationFramework = rootProject.layout.buildDirectory.dir("recitation-ios/Recitation.xcframework")
+val buildRecitation = tasks.register<Exec>("buildIosRecitation") {
+    group = "build"
+    description = "Builds Recitation.xcframework, the recitation recognizer for iOS."
+    val cpp = rootProject.file("app/src/main/cpp")
+    val whisper = rootProject.file("third_party/whisper.cpp")
+    inputs.files(fileTree(cpp) { exclude("recitation_jni.cpp") }).withPropertyName("interface")
+    inputs.file(rootProject.file("scripts/build_ios_recitation.sh")).withPropertyName("script")
+    inputs.files(
+        fileTree(whisper) { include("CMakeLists.txt", "cmake/**", "include/**", "src/**", "ggml/**"); exclude("**/.git") }
+    ).withPropertyName("whisper")
+    inputs.property("iosDeploymentTarget", IosDeploymentTarget)
+    outputs.dir(recitationFramework)
+    environment("IOS_DEPLOYMENT_TARGET", IosDeploymentTarget)
+    commandLine(rootProject.file("scripts/build_ios_recitation.sh").path)
+}
+
 // The app's logic that Android, iOS and macOS share. The interface still lives in :app, and moves here later.
 kotlin {
     androidTarget {
         compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
     }
-    iosArm64()
-    iosSimulatorArm64()
+    listOf(iosArm64() to "ios-arm64", iosSimulatorArm64() to "ios-arm64-simulator").forEach { (target, slice) ->
+        target.compilations.getByName("main") {
+            cinterops.create("recitation") {
+                definitionFile.set(file("src/nativeInterop/cinterop/recitation.def"))
+                includeDirs(recitationFramework.map { it.dir("$slice/Headers") })
+                extraOpts("-libraryPath", recitationFramework.get().dir(slice).asFile.path)
+            }
+        }
+        // Link for the oldest iOS with the Accelerate BLAS that ggml calls, which the library is built for.
+        target.binaries.configureEach {
+            freeCompilerArgs += "-Xoverride-konan-properties=osVersionMin.${target.konanTarget.name}=$IosDeploymentTarget"
+        }
+    }
     jvmToolchain(21)
 
     sourceSets {
@@ -70,3 +103,5 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+tasks.matching { it.name.startsWith("cinteropRecitation") }.configureEach { dependsOn(buildRecitation) }
