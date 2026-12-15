@@ -3,6 +3,7 @@ package io.github.mrafik92.quran
 import kotlinx.coroutines.test.runTest
 import okio.Buffer
 import okio.IOException
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -104,6 +105,17 @@ class OfflineStoreTest {
         store.saveDownloadedNotes("ar-tafsir-ibn-kathir", 1, mapOf(1 to StudyNote("downloaded", "")))
         val shown = store.readNotes("ar-tafsir-ibn-kathir", 1, week, later) { throw IOException("offline") }
         assertEquals("downloaded", shown.getValue(1).text)
+    }
+
+    @Test
+    fun aRefreshCancelledByTheReaderIsNotAnsweredWithTheSavedCopy() = runTest {
+        val week = 7 * 24 * 60 * 60 * 1000L
+        val later = currentTimeMillis() + 2 * week
+        store.saveDownloadedNotes("ar-tafsir-ibn-kathir", 2, mapOf(1 to StudyNote("downloaded", "")))
+        assertFailsWith<CancellationException> {
+            store.readNotes("ar-tafsir-ibn-kathir", 2, week, later) { throw CancellationException("left the surah") }
+        }
+        assertEquals("downloaded", store.readNotes("ar-tafsir-ibn-kathir", 2, week, later) { error("offline") }.getValue(1).text)
     }
 
     @Test

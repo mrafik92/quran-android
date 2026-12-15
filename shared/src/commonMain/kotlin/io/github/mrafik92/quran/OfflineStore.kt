@@ -7,6 +7,7 @@ import okio.IOException
 import okio.Path
 import okio.buffer
 import okio.use
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.random.Random
 
 /** How much of an item is on the device: complete files, the files it needs, and the bytes it takes. */
@@ -86,6 +87,9 @@ class OfflineStore(val root: Path, val files: FileSystem = SystemFiles) {
         }
         val notes = try {
             fetch()
+        } catch (cancelled: CancellationException) {
+            // The reader left the surah. A saved copy isn't an answer to a request nobody is waiting for.
+            throw cancelled
         } catch (failure: Exception) {
             return stale?.second ?: throw failure
         }
