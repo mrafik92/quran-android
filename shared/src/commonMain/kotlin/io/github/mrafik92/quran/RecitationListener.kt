@@ -3,6 +3,7 @@ package io.github.mrafik92.quran
 import kotlinx.coroutines.CloseableCoroutineDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -90,21 +91,35 @@ class RecitationListener(
         val pieces = Channel<SpeechEvent.Speech>(Channel.UNLIMITED)
         val previews = Channel<SpeechEvent.Speech>(Channel.CONFLATED)
         val worker = recognitionDispatcher()
-        job = scope.launch {
-            val capture = launch(input.dispatcher) { capture(input, pieces, previews) }
+        // Undispatched, so the try below is entered at once and frees the thread and the microphone even when the
+        // session is stopped before it runs.
+        job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            var capturing = false
+            val capture = launch(input.dispatcher) {
+                capturing = true
+                capture(input, pieces, previews)
+            }
             try {
                 withContext(worker) { recognize(pieces, previews) }
             } finally {
                 // Let capture finish its frame first, so a new session never shares the detector with it.
                 withContext(NonCancellable) { capture.cancelAndJoin() }
+                // Capture closes the microphone, unless it was cancelled before it began.
+                if (!capturing) input.close()
                 worker.close()
             }
         }
     }
 
-    fun stop() {
-        job?.cancel()
+    /**
+     * Stops listening, and returns the session's job, which completes once the recognizer and the speech detector
+     * are no longer in use, so they can be closed or given to another listener then. Null when it wasn't listening.
+     */
+    fun stop(): Job? {
+        val stopping = job ?: return null
+        stopping.cancel()
         job = null
+        return stopping
     }
 
     private suspend fun recognize(pieces: Channel<SpeechEvent.Speech>, previews: Channel<SpeechEvent.Speech>) {

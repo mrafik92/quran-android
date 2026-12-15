@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -15,6 +16,9 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -26,12 +30,13 @@ class RecitationListenerTest {
     fun resetMainThread() = Dispatchers.resetMain()
 
     /** Plays [frames] of audio, then fails, as a microphone does when another app takes it. */
-    private class Recording(private val frames: List<Float>) : Microphone {
+    private class Recording(
+        private val frames: List<Float>,
+        override val dispatcher: CoroutineDispatcher = Dispatchers.Default
+    ) : Microphone {
         var started = false
         var closed = false
         private var at = 0
-
-        override val dispatcher: CoroutineDispatcher get() = Dispatchers.Default
 
         override fun start(): Boolean = true.also { started = true }
 
@@ -89,6 +94,22 @@ class RecitationListenerTest {
         listener.stop()
         assertTrue(microphone.started)
         withContext(Dispatchers.Default) { withTimeout(10_000) { while (!microphone.closed) delay(10) } }
+    }
+
+    @Test
+    fun stoppingBeforeCaptureBeginsClosesTheMicrophone() = runTest {
+        // The capture coroutine waits on the test's scheduler, so stopping cancels it before it runs.
+        val microphone = Recording(emptyList(), StandardTestDispatcher(testScheduler))
+        val listener = RecitationListener(
+            Recognizer(), null, backgroundScope, { RecitationGuide.None }, {}, {}, {}, {},
+            microphone = { microphone }
+        )
+        listener.start()
+        val stopping = assertNotNull(listener.stop())
+        stopping.join()
+        assertFalse(microphone.started)
+        assertTrue(microphone.closed)
+        assertNull(listener.stop())
     }
 
     @Test
