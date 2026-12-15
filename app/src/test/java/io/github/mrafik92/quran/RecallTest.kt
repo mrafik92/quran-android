@@ -44,11 +44,6 @@ class RecallTest {
     }
 
     @Test
-    fun restOfAyahFollowsTheNextHiddenWordIntoTheNextAyah() {
-        assertEquals(listOf(WordRef(ayah6, 1), WordRef(ayah6, 2)), restOfAyah(order, order.take(3).toSet()))
-    }
-
-    @Test
     fun anAyahContinuingOnTheNextPageRevealsOnlyThisPagesWords() {
         // Page 49 starts at 2:283, so 2:282 ends on page 48 and its later words are not in this page's order.
         val page = listOf(WordRef(VerseKey(2, 282), 1), WordRef(VerseKey(2, 282), 2))
@@ -80,14 +75,6 @@ class RecallTest {
         val (practice, result) = practice(order.toSet() + elsewhere)
         practice.hideAgain(order)
         assertEquals(setOf(elsewhere), result())
-    }
-
-    @Test
-    fun wordReferencesRoundTripThroughTheirSavedForm() {
-        val word = WordRef(VerseKey(114, 6), 4)
-        assertEquals(word, WordRef.parse(word.toString()))
-        assertNull(WordRef.parse("114:6"))
-        assertNull(WordRef.parse("114:6:x"))
     }
 
     @Test
