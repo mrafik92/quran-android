@@ -81,6 +81,59 @@ suspend fun requestMicrophonePermission(): Boolean = suspendCancellableCoroutine
 }
 
 /**
+ * Converts the microphone's audio to 16 kHz mono frames of [SpeechDetector.FrameSamples] samples, keeping the
+ * samples short of a whole frame for the next buffer. Use from one thread.
+ */
+internal class SpeechFrameConverter private constructor(private val converter: AVAudioConverter, private val target: AVAudioFormat) {
+    private var pending = FloatArray(SpeechDetector.FrameSamples)
+    private var pendingCount = 0
+
+    /** The whole frames [buffer] completes, or null when conversion fails. */
+    fun convert(buffer: AVAudioPCMBuffer): List<FloatArray>? {
+        val capacity = ceil(buffer.frameLength.toDouble() * target.sampleRate / buffer.format.sampleRate).toUInt() + 32u
+        val output = AVAudioPCMBuffer(target, capacity)
+        var supplied = false
+        val status = memScoped {
+            val error = alloc<ObjCObjectVar<NSError?>>()
+            converter.convertToBuffer(output, error.ptr) { _, inputStatus ->
+                if (supplied) {
+                    // More will come with the next buffer, so the converter keeps its state rather than ending.
+                    inputStatus?.pointed?.value = AVAudioConverterInputStatus_NoDataNow
+                    null
+                } else {
+                    supplied = true
+                    inputStatus?.pointed?.value = AVAudioConverterInputStatus_HaveData
+                    buffer
+                }
+            }
+        }
+        if (status == AVAudioConverterOutputStatus_Error) return null
+        val samples = output.floatChannelData?.get(0) ?: return emptyList()
+        val frames = mutableListOf<FloatArray>()
+        for (index in 0 until output.frameLength.toInt()) {
+            pending[pendingCount++] = samples[index]
+            if (pendingCount == pending.size) {
+                frames += pending
+                pending = FloatArray(SpeechDetector.FrameSamples)
+                pendingCount = 0
+            }
+        }
+        return frames
+    }
+
+    companion object {
+        /** A converter from [input], or null when the input has no audio, as when there is no microphone. */
+        fun from(input: AVAudioFormat): SpeechFrameConverter? {
+            if (input.sampleRate <= 0.0 || input.channelCount == 0u) return null
+            val target = AVAudioFormat(AVAudioPCMFormatFloat32, SpeechSampleRate.toDouble(), 1u, false)
+            val converter = AVAudioConverter(input, target) ?: return null
+            converter.downmix = true
+            return SpeechFrameConverter(converter, target)
+        }
+    }
+}
+
+/**
  * Records with AVAudioEngine, with the input's voice processing on for noise suppression where the device offers
  * it, and converts the audio to 16 kHz mono frames of [SpeechDetector.FrameSamples] samples. The audio session
  * plays and records, so recitation audio keeps playing through the speaker. An interruption, such as a call, or a
@@ -90,8 +143,6 @@ private class AudioEngineMicrophone : Microphone {
     private val engine = AVAudioEngine()
     private val frames = Channel<FloatArray>(Channel.UNLIMITED)
     private val observers = mutableListOf<NSObjectProtocol>()
-    private var pending = FloatArray(SpeechDetector.FrameSamples)
-    private var pendingCount = 0
     private var tapped = false
 
     // The audio arrives on the engine's own thread and waits in the channel, so the reads need no thread of their own.
@@ -104,62 +155,31 @@ private class AudioEngineMicrophone : Microphone {
         if (!session.setCategory(AVAudioSessionCategoryPlayAndRecord, AVAudioSessionModeDefault, options, error.ptr) ||
             !session.setActive(true, error.ptr)
         ) {
-            NSLog("Recitation: the audio session failed: %@", error.value?.localizedDescription)
+            recitationLog("the audio session failed: ${error.value?.localizedDescription}")
             return false
         }
         val input = engine.inputNode
         // Noise suppression and echo cancellation, as Android's NoiseSuppressor. The simulator may lack it.
         if (!input.setVoiceProcessingEnabled(true, error.ptr)) {
-            NSLog("Recitation: no voice processing: %@", error.value?.localizedDescription)
+            recitationLog("no voice processing: ${error.value?.localizedDescription}")
         }
         val format = input.outputFormatForBus(0u)
-        val target = AVAudioFormat(AVAudioPCMFormatFloat32, SpeechSampleRate.toDouble(), 1u, false)
-        if (format.sampleRate <= 0.0 || format.channelCount == 0u) return false
-        val converter = AVAudioConverter(format, target).apply { downmix = true }
-        input.installTapOnBus(0u, 4096u, format) { buffer, _ -> if (buffer != null) convert(buffer, converter, target) }
+        val converter = SpeechFrameConverter.from(format) ?: return false
+        // The tap runs on the engine's thread, one buffer at a time.
+        input.installTapOnBus(0u, 4096u, format) { buffer, _ ->
+            val converted = buffer?.let(converter::convert)
+            if (converted == null) frames.close() else converted.forEach { frames.trySend(it) }
+        }
         tapped = true
         val center = NSNotificationCenter.defaultCenter
         observers += center.addObserverForName(AVAudioSessionInterruptionNotification, session, null) { frames.close() }
         observers += center.addObserverForName(AVAudioEngineConfigurationChangeNotification, engine, null) { frames.close() }
         engine.prepare()
         if (!engine.startAndReturnError(error.ptr)) {
-            NSLog("Recitation: the microphone failed: %@", error.value?.localizedDescription)
+            recitationLog("the microphone failed: ${error.value?.localizedDescription}")
             return false
         }
         true
-    }
-
-    /** Converts a buffer from the microphone and queues its whole frames. Runs on the engine's thread. */
-    private fun convert(buffer: AVAudioPCMBuffer, converter: AVAudioConverter, target: AVAudioFormat) {
-        val capacity = ceil(buffer.frameLength.toDouble() * target.sampleRate / buffer.format.sampleRate).toUInt() + 32u
-        val output = AVAudioPCMBuffer(target, capacity)
-        var supplied = false
-        val status = memScoped {
-            val error = alloc<ObjCObjectVar<NSError?>>()
-            converter.convertToBuffer(output, error.ptr) { _, inputStatus ->
-                if (supplied) {
-                    inputStatus?.pointed?.value = AVAudioConverterInputStatus_NoDataNow
-                    null
-                } else {
-                    supplied = true
-                    inputStatus?.pointed?.value = AVAudioConverterInputStatus_HaveData
-                    buffer
-                }
-            }
-        }
-        if (status == AVAudioConverterOutputStatus_Error) {
-            frames.close()
-            return
-        }
-        val samples = output.floatChannelData?.get(0) ?: return
-        for (index in 0 until output.frameLength.toInt()) {
-            pending[pendingCount++] = samples[index]
-            if (pendingCount == pending.size) {
-                frames.trySend(pending)
-                pending = FloatArray(SpeechDetector.FrameSamples)
-                pendingCount = 0
-            }
-        }
     }
 
     override suspend fun read(frame: FloatArray): Boolean {
@@ -184,8 +204,10 @@ actual fun openMicrophone(): Microphone? = AudioEngineMicrophone()
 @OptIn(DelicateCoroutinesApi::class, ExperimentalCoroutinesApi::class)
 internal actual fun recognitionDispatcher(): CloseableCoroutineDispatcher = newSingleThreadContext("Recitation")
 
+// NSLog reaches Xcode's console and the device's log. The message goes in the format, with its percent signs
+// escaped: a Kotlin string passed for %@ crashed the simulator.
 internal actual fun recitationLog(message: String, debug: Boolean) {
-    NSLog("Recitation: %@", message)
+    NSLog("Recitation: " + message.replace("%", "%%"))
 }
 
 /** Debug lines, which `-RecitationDebug YES` in the scheme's launch arguments turns on. */
