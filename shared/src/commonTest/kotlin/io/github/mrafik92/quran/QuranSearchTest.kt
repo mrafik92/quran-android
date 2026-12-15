@@ -1,13 +1,11 @@
 package io.github.mrafik92.quran
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class QuranSearchTest {
-    // Unit tests run from the shared module, so the app's bundled Tanzil text is a plain file here.
-    private val verses: Map<Int, List<Verse>> = File("../app/src/main/assets/quran-uthmani.txt").readLines()
+    private val verses: Map<Int, List<Verse>> = bundledTanzilLines()
         .filter { it.isNotEmpty() && it[0].isDigit() }
         .map(Verse::fromTanzilLine)
         .groupBy { it.key.surah }

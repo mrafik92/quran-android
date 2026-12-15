@@ -1,13 +1,12 @@
 package io.github.mrafik92.quran
 
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class TanzilVerseTest {
     @Test
     fun onlyStandaloneBasmalaIsRemovedFromBundledVerses() {
-        val lines = File("../app/src/main/assets/quran-uthmani.txt").readLines()
+        val lines = bundledTanzilLines()
             .filter { it.firstOrNull()?.isDigit() == true }
         val basmala = lines.first().substringAfterLast('|')
         val removed = mutableSetOf<Int>()

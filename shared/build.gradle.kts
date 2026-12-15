@@ -10,6 +10,21 @@ val ktor = "3.2.3"
 val okio = "3.13.0"
 val coroutines = "1.10.2"
 
+// The tests read the app's bundled Tanzil text. iOS tests run in the simulator, from a working directory of its own,
+// so they are given the assets' absolute path.
+val testAssets = tasks.register("generateTestAssetsPath") {
+    val directory = rootProject.file("app/src/main/assets").absolutePath
+    val output = layout.buildDirectory.dir("generated/testAssets/kotlin")
+    inputs.property("directory", directory)
+    outputs.dir(output)
+    doLast {
+        val file = output.get().file("io/github/mrafik92/quran/TestAssetsPath.kt").asFile
+        file.parentFile.mkdirs()
+        val path = directory.replace("\\", "\\\\").replace("\"", "\\\"").replace("$", "\${'$'}")
+        file.writeText("package io.github.mrafik92.quran\n\nconst val TestAssetsPath = \"$path\"\n")
+    }
+}
+
 // The app's logic that Android, iOS and macOS share. The interface still lives in :app, and moves here later.
 kotlin {
     androidTarget {
@@ -32,6 +47,9 @@ kotlin {
         }
         iosMain.dependencies {
             implementation("io.ktor:ktor-client-darwin:$ktor")
+        }
+        commonTest {
+            kotlin.srcDir(testAssets)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
