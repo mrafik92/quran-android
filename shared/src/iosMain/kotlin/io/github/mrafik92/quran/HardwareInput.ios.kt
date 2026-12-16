@@ -34,10 +34,14 @@ import kotlinx.coroutines.launch
  * once. Page Up and Page Down come through [HardwareKeys] instead.
  */
 @Composable
-actual fun Modifier.pagerKeys(pager: PagerState): Modifier = pagerKeys(pager, LocalQuranPlatform.current.player)
+actual fun Modifier.pagerKeys(pager: PagerState): Modifier {
+    val platform = LocalQuranPlatform.current
+    // The player is asked for only when Space is pressed.
+    return pagerKeys(pager) { platform.player }
+}
 
 @Composable
-internal fun Modifier.pagerKeys(pager: PagerState, player: RecitationPlayer): Modifier {
+internal fun Modifier.pagerKeys(pager: PagerState, player: () -> RecitationPlayer): Modifier {
     val scope = rememberCoroutineScope()
     val focus = remember { FocusRequester() }
     val turn: (Int) -> Unit = remember(pager, scope) {
@@ -58,9 +62,10 @@ internal fun Modifier.pagerKeys(pager: PagerState, player: RecitationPlayer): Mo
             Key.DirectionRight -> turn(-1)
             Key.Spacebar -> {
                 // Space pauses and resumes what the player holds; it starts nothing new.
-                val state = player.state.value
+                val recitation = player()
+                val state = recitation.state.value
                 if (state.title == null || state.error != null) return@onKeyEvent false
-                if (state.playing) player.pause() else player.resume()
+                if (state.playing) recitation.pause() else recitation.resume()
             }
             else -> return@onKeyEvent false
         }
