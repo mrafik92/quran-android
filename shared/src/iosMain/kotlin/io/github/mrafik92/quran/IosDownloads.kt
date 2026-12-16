@@ -26,6 +26,7 @@ import platform.Foundation.NSFileManager
 import platform.Foundation.NSLog
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
+import platform.Foundation.NSString
 import platform.Foundation.NSUserDomainMask
 import platform.Network.nw_path_get_status
 import platform.Network.nw_path_monitor_create
@@ -163,7 +164,9 @@ object IosDownloads : Downloads {
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                NSLog("Download of %@ failed: %@", next.id, error.toString())
+                // NSLog's arguments must be Objective-C objects: a Kotlin string passed as a vararg crashes it.
+                @Suppress("CAST_NEVER_SUCCEEDS")
+                NSLog("%@", "Download of ${next.id} failed: $error" as NSString)
                 queue.failed(next, noSpace = error.isNoSpace())
             } finally {
                 queue.stopped(next)
