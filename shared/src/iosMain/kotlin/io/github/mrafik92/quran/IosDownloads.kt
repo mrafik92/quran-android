@@ -149,8 +149,11 @@ object IosDownloads : Downloads {
         val previous = job
         if (next == null) {
             previous?.cancel()
+            // Paused or emptied: transfers left from an earlier run stop too, keeping resume data if still wanted.
+            audio.stopAdoptedExcept(null)
             return
         }
+        audio.stopUnwanted()
         job = scope.launch {
             previous?.cancelAndJoin()
             queue.started(next)

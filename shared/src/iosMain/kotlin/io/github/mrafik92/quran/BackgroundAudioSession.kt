@@ -157,6 +157,18 @@ internal class BackgroundAudioSession(
         }
     }
 
+    /** Stops the tasks left from an earlier run for a reciter no longer wanted, and drops what they kept. */
+    fun stopUnwanted() {
+        adopted.entries.removeAll { (file, task) ->
+            (!wanted(file.directory)).also { unwanted ->
+                if (unwanted) {
+                    task.cancel()
+                    forget(file.directory)
+                }
+            }
+        }
+    }
+
     /** Makes a running [download] look again at how many files it keeps running, as when the app leaves the screen. */
     fun wake() = send(AudioEvent.Wake)
 
@@ -198,12 +210,14 @@ internal class BackgroundAudioSession(
         val events = Channel<AudioEvent>(Channel.UNLIMITED)
 
         stopAdoptedExcept(directory)
+        listener = { events.trySend(it) }
+        // A task that ended before the listener was set reported to no one, so its file is looked at again. Those
+        // still going report from now on: their callbacks run on the main queue, as this does.
         adopted.entries.removeAll { (file, task) ->
-            running[file] = task
             pending.remove(file)
+            if (task.state == NSURLSessionTaskStateCompleted) pending.addFirst(file) else running[file] = task
             true
         }
-        listener = { events.trySend(it) }
         unprocessed = 0
         // Tasks iOS held back while the app was away start again if it opened on screen.
         if (running.isNotEmpty() && UIApplication.sharedApplication.applicationState == UIApplicationState.UIApplicationStateActive) {
@@ -233,7 +247,11 @@ internal class BackgroundAudioSession(
                         running[file] = start(file, reciter.url(VerseKey(file.surah, file.ayah)))
                     }
                 }
-                if (running.isEmpty() && pending.isEmpty() && waiting == 0) break
+                if (running.isEmpty() && pending.isEmpty() && waiting == 0) {
+                    // Every file is in place, so what earlier tries kept for resuming is of no further use.
+                    forget(directory)
+                    break
+                }
                 mutableSettled.value = unprocessed == 0
                 val event = events.receive()
                 if (event is AudioEvent.OfTask) unprocessed = (unprocessed - 1).coerceAtLeast(0)
@@ -415,8 +433,12 @@ internal fun moveIntoStore(store: OfflineStore, location: Path, target: Path): L
         files.atomicMove(location, target)
     } catch (_: IOException) {
         val partial = store.partialFile(target)
-        files.copy(location, partial)
-        files.atomicMove(partial, target)
+        try {
+            files.copy(location, partial)
+            files.atomicMove(partial, target)
+        } finally {
+            files.delete(partial, mustExist = false)
+        }
         files.delete(location, mustExist = false)
     }
     return files.metadataOrNull(target)?.size ?: 0L
