@@ -60,8 +60,8 @@ TEST_RUNNER_SHOTS_DIR="$PWD/build/ios-shots/tour" xcodebuild -project iosApp/ios
 ```
 
 It needs network for the study view and the word card. The system back gesture is a swipe in from either edge;
-it closes the reader, the study view and practice, while sheets close with a swipe down and the full-screen
-Downloads dialog with its close button.
+it closes the full-screen Downloads dialog, the reader, the study view and practice, while sheets close with a swipe
+down. Only the most recent handler takes it, so a swipe over Downloads leaves the reader beneath it open.
 
 ## Memory
 

@@ -70,6 +70,9 @@ internal fun DownloadsScreen(surahs: List<Surah>, onDismiss: () -> Unit) {
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        // Back closes the screen, as it does on Android through the dialog itself, which on iOS gets no back
+        // gesture of its own. A question open over the list takes Back first.
+        BackHandler(enabled = pending == null && confirmDelete == null && !confirmClear, onBack = onDismiss)
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column {
                 TopAppBar(
