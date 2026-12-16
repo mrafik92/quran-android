@@ -50,6 +50,25 @@ final class RecitationPractice: XCTestCase {
         XCTAssertFalse(element("=إيقاف التسميع").exists, "Still listening after the background")
     }
 
+    /// Turns on the recitation debug panel in the settings, which shows what the recognizer hears while reciting.
+    func testDebugPanel() {
+        openRecall()
+        tap("=الإعدادات")
+        Thread.sleep(forTimeInterval: 1.5)
+        shot("08-settings-recite-debug.png")
+        tap("نافذة تشخيص التسميع")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
+        Thread.sleep(forTimeInterval: 1.5)
+        startReciting()
+        shot("09-debug-panel-listening.png", after: 5)
+        wait("=نتيجة التسميع", timeout: 90)
+        tap("=تمّ")
+        shot("10-debug-panel-after.png", after: 1)
+        // Leave the setting off for the other tests.
+        tap("=الإعدادات")
+        tap("نافذة تشخيص التسميع")
+    }
+
     /// Opens Al-Ikhlas on page 604 and hides its words from 112:1.
     private func openRecall() {
         app.launch()

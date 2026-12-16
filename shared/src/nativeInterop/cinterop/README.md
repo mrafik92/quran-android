@@ -11,11 +11,11 @@ Each slice holds one static `librecitation.a` with whisper.cpp, ggml and the int
 
 `shared/src/iosMain/.../WhisperRecognizer.kt` uses it as Android's `WhisperRecognizer.kt` uses the JNI functions:
 
-- `WhisperRecognizer.load` and `SileroDetector.load` read the models in place from `recitation-local/` in the app bundle, since whisper.cpp reads a path, or from a path given. Either returns null when its model is missing or broken, or the CPU can't run it. `close()` frees the model.
+- `WhisperRecognizer.load` and `SileroDetector.load` read the models in place from `assets/recitation-local/` in the app bundle, where the iOS app's build copies them,, since whisper.cpp reads a path, or from a path given. Either returns null when its model is missing or broken, or the CPU can't run it. `close()` frees the model.
 - whisper.cpp's warnings and errors go to the standard error through `recitation_log_set`.
 - The guide's skeletons are passed joined by spaces with length -1, on between 1 and 4 threads. The result is read as UTF-8 lines of `word<TAB>probability` and freed with `recitation_text_free`. Null means recognition failed.
 - The speech detector reads 512-sample frames of 16 kHz mono audio. A negative probability means detection failed.
-- Each handle is used from one thread at a time: the shared `RecitationListener` runs the recognizer on a thread of its own. `RecitationListener.stop()` returns a job that completes once the session no longer uses the recognizer and the detector; close them, or start another listener with them, only after it, as `RecitePractice.kt` does.
+- Each handle is used from one thread at a time: the shared `RecitationListener` runs the recognizer on a thread of its own. `RecitationListener.stop()` returns a job that completes once the session no longer uses the recognizer and the detector; close them, or start another listener with them, only after it, as `ListenerRecognition.kt` does. `IosRecitation.kt` gives the app's practice this recognizer, detector and microphone.
 
 The microphone (`RecitationListener.ios.kt`) records with AVAudioEngine in the play-and-record session category, turns on the input's voice processing for noise suppression, and converts to 16 kHz mono 512-sample frames with AVAudioConverter for the shared `SpeechSegmenter`. Call `requestMicrophonePermission()` first; the app's `Info.plist` needs `NSMicrophoneUsageDescription`.
 
