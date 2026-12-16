@@ -2,6 +2,7 @@ package io.github.mrafik92.quran
 
 import kotlinx.cinterop.ExperimentalForeignApi
 import platform.AVFAudio.AVAudioSession
+import platform.AVFAudio.AVAudioSessionCategoryPlayAndRecord
 import platform.AVFAudio.AVAudioSessionCategoryPlayback
 import platform.AVFAudio.AVAudioSessionInterruptionNotification
 import platform.AVFAudio.AVAudioSessionInterruptionOptionKey
@@ -60,10 +61,16 @@ internal class PlaybackSession(
         }
     }
 
-    /** Takes the audio for recitation. Sets the category each time, since listening from memory changes it. */
+    /**
+     * Takes the audio for recitation. Sets the category each time, since listening from memory changes it, except
+     * while the microphone is listening: its play-and-record category also plays, and the playback category would
+     * cut off its input. The microphone puts the playback category back when it closes.
+     */
     @OptIn(ExperimentalForeignApi::class)
     fun activate(): Boolean {
-        session.setCategory(AVAudioSessionCategoryPlayback, mode = AVAudioSessionModeSpokenAudio, options = 0uL, error = null)
+        if (session.category != AVAudioSessionCategoryPlayAndRecord) {
+            session.setCategory(AVAudioSessionCategoryPlayback, mode = AVAudioSessionModeSpokenAudio, options = 0uL, error = null)
+        }
         active = session.setActive(true, error = null)
         return active
     }
