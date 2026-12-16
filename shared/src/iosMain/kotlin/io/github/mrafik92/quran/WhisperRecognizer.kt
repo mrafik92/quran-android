@@ -36,8 +36,8 @@ import platform.posix.size_tVar
 import platform.posix.stderr
 import platform.darwin.sysctlbyname
 
-/** The models' folder in the app's resources, as in the Android app's assets. */
-private const val ModelDirectory = "recitation-local"
+/** The models' folder in the app's resources, where the Xcode build copies the Android app's assets. */
+private const val ModelDirectory = "assets/recitation-local"
 private const val RecognizerModel = "ggml-base-ar-quran-q8_0"
 private const val DetectorModel = "ggml-silero-v6.2.0"
 
@@ -96,7 +96,7 @@ class WhisperRecognizer private constructor(private var handle: CPointer<recitat
          */
         val supported: Boolean by lazy { cpuHas("hw.optional.arm.FEAT_DotProd") && cpuHas("hw.optional.arm.FEAT_FP16") }
 
-        /** Whether [bundle] carries the model, which local builds add from `recitation-local/`. */
+        /** Whether [bundle] carries the model, which local builds copy from `recitation-local/` to `assets/recitation-local/`. */
         fun hasModel(bundle: NSBundle = NSBundle.mainBundle): Boolean = modelPath(bundle, RecognizerModel) != null
 
         /** Loads the model at [path], which takes a second or two, or returns null when it can't. */

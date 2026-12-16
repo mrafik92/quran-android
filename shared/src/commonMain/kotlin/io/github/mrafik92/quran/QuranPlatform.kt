@@ -156,7 +156,8 @@ interface RecitationRecognition {
     /**
      * Listens from the microphone in [scope], expecting the words [guide] gives. Each callback runs on the main
      * thread: [onPreview] with the words heard so far in a piece of speech, [onPiece] with a finished piece, then
-     * [onSilence] after a long silence and [onError] when the microphone fails. Call after [prepare] returned true,
+     * [onSilence] after a long silence, [onError] when the microphone fails, and [onEnded] when the platform ended
+     * the session itself, as iOS does when the app goes to the background. Call after [prepare] returned true,
      * holding the microphone permission.
      */
     fun listen(
@@ -165,7 +166,8 @@ interface RecitationRecognition {
         onPreview: (List<HeardWord>) -> Unit,
         onPiece: (HeardPiece) -> Unit,
         onSilence: () -> Unit,
-        onError: () -> Unit
+        onError: () -> Unit,
+        onEnded: () -> Unit
     ): Listening
 
     /** Stops listening and frees the models' memory. */

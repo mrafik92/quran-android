@@ -1,16 +1,12 @@
 package io.github.mrafik92.quran
 
-import androidx.compose.runtime.Composable
 import kotlinx.cinterop.ExperimentalForeignApi
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import okio.Path
 import okio.Path.Companion.toPath
-import platform.AVFAudio.AVAudioSession
-import platform.AVFAudio.AVAudioSessionRecordPermissionGranted
 import platform.Foundation.NSApplicationSupportDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileSystemFreeSize
@@ -39,14 +35,13 @@ import platform.UIKit.UIAccessibilityAnnouncementNotification
 import platform.UIKit.UIAccessibilityIsVoiceOverRunning
 import platform.UIKit.UIAccessibilityPostNotification
 import platform.UIKit.UIApplication
-import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 import kotlin.concurrent.Volatile
 
 /**
- * The shared screens' platform on iOS. Recitation playback, downloads and recognition from memory come in later
- * tickets; until then they report that they are unavailable through the same messages Android shows when its
- * player or a download fails.
+ * The shared screens' platform on iOS. Recitation playback and downloads come in later tickets; until then they
+ * report that they are unavailable through the same messages Android shows when its player or a download fails.
+ * Recitation from memory runs on the device, as on Android ([iosRecitationRecognition]).
  */
 class IosQuranPlatform(
     /** Hides or shows the status bar and the home indicator, which only the hosting view controller can do. */
@@ -56,7 +51,7 @@ class IosQuranPlatform(
     override val pageFonts = BytePageFonts(assets)
     override val player = UnavailablePlayer()
     override val downloads = UnavailableDownloads(OfflineStore(offlineDirectory()))
-    override val recognition = UnavailableRecognition
+    override val recognition = iosRecitationRecognition()
     override val microphone = IosMicrophoneAccess
     override val filesDirectory: Path = applicationSupport() / "files"
 
@@ -220,34 +215,3 @@ class UnavailableDownloads(override val store: OfflineStore) : Downloads {
     }
 }
 
-/** Recognition from memory is #166. Without it the practice screens leave out the microphone. */
-object UnavailableRecognition : RecitationRecognition {
-    override val available = false
-    override suspend fun prepare() = false
-
-    override fun listen(
-        scope: CoroutineScope,
-        guide: () -> RecitationGuide,
-        onPreview: (List<HeardWord>) -> Unit,
-        onPiece: (HeardPiece) -> Unit,
-        onSilence: () -> Unit,
-        onError: () -> Unit
-    ): RecitationRecognition.Listening {
-        onError()
-        return RecitationRecognition.Listening {}
-    }
-
-    override fun release() {}
-}
-
-/** The microphone permission, which iOS asks for with the explanation in the app's Info.plist. */
-object IosMicrophoneAccess : MicrophoneAccess {
-    override fun granted() = AVAudioSession.sharedInstance().recordPermission == AVAudioSessionRecordPermissionGranted
-
-    @Composable
-    override fun rememberRequest(onResult: (granted: Boolean) -> Unit): () -> Unit = {
-        AVAudioSession.sharedInstance().requestRecordPermission { granted ->
-            dispatch_async(dispatch_get_main_queue()) { onResult(granted) }
-        }
-    }
-}

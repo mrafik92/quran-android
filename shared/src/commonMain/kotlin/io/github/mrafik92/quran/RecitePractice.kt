@@ -128,7 +128,8 @@ class RecitationController(
                 scope, { guide }, ::preview,
                 ::piece,
                 onSilence = { finish(Res.string.recite_stopped_silence) },
-                onError = { finish(Res.string.recite_error) }
+                onError = { finish(Res.string.recite_error) },
+                onEnded = { finish(null) }
             )
             state = RecitationState.Listening
             follow()

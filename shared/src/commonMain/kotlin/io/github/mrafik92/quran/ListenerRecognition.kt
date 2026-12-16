@@ -21,6 +21,9 @@ class ListenerRecognition(
     /** The last session while it stops, which may still be using the recognizer and the speech detector. */
     private var stopping: Job? = null
 
+    /** The session listening now, and how to tell its owner that the platform ended it. */
+    private var current: Pair<RecitationListener, () -> Unit>? = null
+
     override suspend fun prepare(): Boolean {
         val loaded = recognizer ?: withContext(IoDispatcher) { runCatching { loadRecognizer() }.getOrNull() }
         recognizer = loaded
@@ -36,12 +39,26 @@ class ListenerRecognition(
         onPreview: (List<HeardWord>) -> Unit,
         onPiece: (HeardPiece) -> Unit,
         onSilence: () -> Unit,
-        onError: () -> Unit
+        onError: () -> Unit,
+        onEnded: () -> Unit
     ): RecitationRecognition.Listening {
         val loaded = checkNotNull(recognizer) { "Listening before the recognizer was prepared" }
         val listener = RecitationListener(loaded, detector, scope, guide, onPreview, onPiece, onSilence, onError, microphone)
+        current = listener to onEnded
         listener.start()
-        return RecitationRecognition.Listening { listener.stop()?.let { stopping = it } }
+        return RecitationRecognition.Listening { stop(listener) }
+    }
+
+    /** Ends the session listening now, if any, and tells its owner, as when the app leaves the screen. */
+    fun end() {
+        val (listener, onEnded) = current ?: return
+        stop(listener)
+        onEnded()
+    }
+
+    private fun stop(listener: RecitationListener) {
+        if (current?.first === listener) current = null
+        listener.stop()?.let { stopping = it }
     }
 
     override fun release() {
