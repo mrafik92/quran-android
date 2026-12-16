@@ -40,7 +40,7 @@ fun ZoomedMadaniPage(
 ) {
     val density = LocalDensity.current
     val palette = LocalMushafPalette.current
-    val glyphs = rememberGlyphText(page.font.family, remember(page) { page.glyphs() })
+    val glyphs = rememberGlyphText(page.font, remember(page) { page.glyphs() })
     val amiri = rememberGlyphText(QuranCalligraphy)
     val selectAyah by rememberUpdatedState(onAyah)
     val showWord by rememberUpdatedState(onWord)

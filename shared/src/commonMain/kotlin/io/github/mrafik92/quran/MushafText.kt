@@ -11,12 +11,13 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -159,18 +160,29 @@ private const val LineSpacing = 8f
 private const val WordsPerParagraph = 8
 
 /**
- * Glyph text in [font], laying out the [words] of a page or an ayah together. Recently shown pages keep theirs,
- * so turning back to a page does not lay its words out again.
+ * Glyph text in [font], laying out the [words] of a page or an ayah together with [resolver]. Recently shown pages
+ * keep theirs, so turning back to a page does not lay its words out again.
  */
 @Composable
-fun rememberGlyphText(font: FontFamily, words: List<String> = emptyList()): GlyphText {
-    val measurer = rememberTextMeasurer(cacheSize = 0)
-    val density = LocalDensity.current.density
+fun rememberGlyphText(
+    font: FontFamily,
+    words: List<String> = emptyList(),
+    resolver: FontFamily.Resolver = LocalFontFamilyResolver.current
+): GlyphText {
+    val densityScope = LocalDensity.current
+    val direction = LocalLayoutDirection.current
+    val measurer = remember(resolver, densityScope, direction) { TextMeasurer(resolver, densityScope, direction, cacheSize = 0) }
+    val density = densityScope.density
     val ink = rememberPlatformInkBounds(font)
     return remember(measurer, font, density, ink, words) {
         recentGlyphText.getOrPut(Triple(font, density, words)) { GlyphText(measurer, font, density, ink, words) }
     }
 }
+
+/** Glyph text in a page's [font], laid out with the font's own resolver. */
+@Composable
+fun rememberGlyphText(font: PageFont, words: List<String> = emptyList()): GlyphText =
+    rememberGlyphText(font.family, words, font.layoutResolver)
 
 private val recentGlyphText = RecentCache<Triple<FontFamily, Float, List<String>>, GlyphText>(8)
 

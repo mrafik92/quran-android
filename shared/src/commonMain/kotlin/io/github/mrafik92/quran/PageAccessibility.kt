@@ -17,6 +17,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.platform.LocalLayoutDirection
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -202,6 +203,7 @@ private fun AyahWordsDialog(page: MadaniPage, quran: Quran, key: VerseKey, onWor
     }
     val spellings = remember(words, key) { ayahWordSpellings(quran.verses.getValue(key.surah)[key.ayah - 1].text, words.size) }
     val pageFont = page.font.family
+    val pageFontResolver = page.font.layoutResolver
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         AlertDialog(
             onDismissRequest = onDismiss,
@@ -221,7 +223,9 @@ private fun AyahWordsDialog(page: MadaniPage, quran: Quran, key: VerseKey, onWor
                         ) {
                             // Without a matching Tanzil spelling, show the word as the page draws it.
                             if (spelling != null) Text(spelling, fontFamily = QuranCalligraphy, fontSize = 24.sp)
-                            else Text(word.glyphs, fontFamily = pageFont, fontSize = 24.sp)
+                            else CompositionLocalProvider(LocalFontFamilyResolver provides pageFontResolver) {
+                                Text(word.glyphs, fontFamily = pageFont, fontSize = 24.sp)
+                            }
                         }
                     }
                 }

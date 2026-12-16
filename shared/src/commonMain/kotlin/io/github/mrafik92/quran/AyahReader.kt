@@ -368,7 +368,7 @@ private class AyahGlyphs(val fonts: Map<MadaniPage, GlyphText>) {
 @Composable
 private fun rememberAyahGlyphs(words: List<Pair<MadaniWord, MadaniPage>>): AyahGlyphs {
     val sources = remember(words) { words.groupBy({ it.second }, { it.first.glyphs }) }
-    val fonts = sources.entries.associate { (source, glyphs) -> source to key(source) { rememberGlyphText(source.font.family, glyphs) } }
+    val fonts = sources.entries.associate { (source, glyphs) -> source to key(source) { rememberGlyphText(source.font, glyphs) } }
     return remember(fonts) { AyahGlyphs(fonts) }
 }
 
