@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -43,7 +42,7 @@ internal fun DownloadsScreen(surahs: List<Surah>, onDismiss: () -> Unit) {
     }
     var measured by remember { mutableIntStateOf(0) }
     val storage by produceState<DeviceStorage?>(null, state.changes, measured) {
-        value = withContext(Dispatchers.IO) {
+        value = withContext(IoDispatcher) {
             val store = downloads.store
             DeviceStorage(
                 items.associateWith { it.usage(store, surahs) },
@@ -131,7 +130,7 @@ internal fun DownloadsScreen(surahs: List<Surah>, onDismiss: () -> Unit) {
                             downloads.cancel(item)
                             // Let the download stop writing before its files go.
                             withTimeoutOrNull(10_000) { downloads.state.first { it.active != item } }
-                            withContext(Dispatchers.IO) { item.delete(downloads.store) }
+                            withContext(IoDispatcher) { item.delete(downloads.store) }
                             downloads.filesChanged()
                         }
                     }) { Text(stringResource(Res.string.delete)) }
@@ -148,7 +147,7 @@ internal fun DownloadsScreen(surahs: List<Surah>, onDismiss: () -> Unit) {
                     TextButton(onClick = {
                         confirmClear = false
                         scope.launch {
-                            withContext(Dispatchers.IO) { downloads.clearCache() }
+                            withContext(IoDispatcher) { downloads.clearCache() }
                             measured++
                         }
                     }) { Text(stringResource(Res.string.downloads_clear_cache)) }

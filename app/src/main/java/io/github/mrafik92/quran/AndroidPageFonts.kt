@@ -54,5 +54,3 @@ fun MadaniPage.Companion.read(context: Context, page: Int, tajweed: Boolean, dar
     read(AndroidAssets(context.assets), AndroidPageFonts(context), page, tajweed, dark)
 
 fun MadaniPage.Companion.hasTajweed(assets: AssetManager) = hasTajweed(AndroidAssets(assets))
-
-fun MadaniPage.Companion.hasPages(assets: AssetManager) = hasPages(AndroidAssets(assets))

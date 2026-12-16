@@ -20,7 +20,6 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
@@ -58,7 +57,7 @@ internal fun QuranIndex(
         onToggleBookmark(key)
         snackbar.currentSnackbarData?.dismiss()
         scope.launch {
-            val result = snackbar.showSnackbar(removedMessage.format(label), undo, duration = SnackbarDuration.Long)
+            val result = snackbar.showSnackbar(removedMessage.replace("%1\$s", label), undo, duration = SnackbarDuration.Long)
             if (result == SnackbarResult.ActionPerformed) onToggleBookmark(key)
         }
     }
@@ -192,7 +191,7 @@ private fun IndexEntryRow(
                 title, color = MushafInk, fontSize = 21.sp, lineHeight = 28.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodyLarge.copy(
-                    platformStyle = PlatformTextStyle(includeFontPadding = false),
+                    platformStyle = NoFontPadding,
                     lineHeightStyle = indexLineHeight
                 )
             )
