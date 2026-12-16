@@ -6,9 +6,9 @@ A UIKit shell that hosts the shared `QuranApp` from `:shared`, the same screens 
 
 `IosQuranPlatform` gives the shared screens the bundle's assets and page fonts, `Application Support`, the reader
 settings in user defaults, connectivity from `NWPathMonitor`, VoiceOver, the idle timer, the status bar and
-recitation playback. Downloads run through `IosDownloads` (see below). Recognition from memory (#166) is not ported
-yet: practice leaves out the microphone. The app is Arabic and right to left throughout, as on Android, and sets the
-status bar for its own light or dark theme rather than the system's.
+recitation playback. Downloads run through `IosDownloads`, and recitation from memory runs on the device as on
+Android when the build carries the models (see below). The app is Arabic and right to left throughout, as on
+Android, and sets the status bar for its own light or dark theme rather than the system's.
 
 ## Build
 
@@ -111,7 +111,8 @@ Files go to `Application Support/offline` in `OfflineStore`'s layout, which is e
   A 4xx other than 408 or 429 fails the item at once; other failures are tried again further apart, up to five
   times a file. Without a connection the session waits and the screen says so.
 - Pause stops the transfers and keeps their resume data; cancel and delete drop it. The automatic saves the
-  Downloads screen measures and clears are the study view's notes and anything under `cache/audio`.
+  Downloads screen measures and clears are the study view's notes and the player's played ayat in
+  `Library/Caches/offline/cache/audio`.
 
 `DownloadChecks` in the UI tests walks through the download checks a step at a time, so a script can stop the app
 between steps with `xcrun simctl terminate` and relaunch it with `xcrun simctl launch`:
@@ -122,6 +123,37 @@ for step in testDownloadText testStartReciter; do
     -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build/ios-derived test \
     -only-testing:iosAppUITests/DownloadChecks/$step
 done
+```
+
+## Recitation from memory
+
+`IosRecitation.kt` runs the shared `RecitationListener` over whisper.cpp and Silero through cinterop
+(`shared/src/nativeInterop/cinterop/README.md`) and the AVAudioEngine microphone. The microphone in recall practice
+appears when the bundle has `assets/recitation-local/`, which `copy-assets.sh` copies from a checkout with the
+models, and the CPU has the ARMv8.2 instructions the library uses. The first tap explains why the app wants the
+microphone, then iOS asks with `NSMicrophoneUsageDescription`. Listening ends when the app goes to the background.
+While listening the audio session plays and records; afterwards the microphone puts back the category, mode and
+options it found, and deactivates the session only if it activated it and the player isn't playing.
+`-RecitationDebug YES` in the launch arguments logs what the recognizer hears, and `RecitationLog` in user defaults
+the tracker's decisions, both under "Recitation:" in the console.
+
+A debug build plays the file given by the launch argument `-RecitationClip /path/to/clip.wav` in place of the
+microphone, at its recorded pace, then silence, so recitation can be checked in the simulator without a voice.
+`RecitationPractice` in `iosAppUITests` uses it: it hides Al-Ikhlas from 112:1, goes through the explanation and
+the system prompt, recites the clip and waits for the summary, and checks that listening stops in the background.
+Make the clip from Quran Foundation's mirror of EveryAyah into an ignored directory, then run it:
+
+```sh
+mkdir -p build/recitation-clips && cd build/recitation-clips
+for a in 1 2 3 4; do curl -fsSLO "https://mirrors.quranicaudio.com/everyayah/Alafasy_128kbps/11200$a.mp3"; done
+ffmpeg -i 112001.mp3 -i 112002.mp3 -i 112003.mp3 -i 112004.mp3 \
+  -filter_complex 'concat=n=4:v=0:a=1' -ac 1 -ar 16000 alafasy-112.wav
+cd ../..
+xcrun simctl privacy booted reset microphone io.github.mrafik92.quran
+TEST_RUNNER_SHOTS_DIR="$PWD/build/ios-shots" TEST_RUNNER_RECITATION_CLIP="$PWD/build/recitation-clips/alafasy-112.wav" \
+  xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build/ios-derived test \
+  -only-testing:iosAppUITests/RecitationPractice
 ```
 
 ## Memory

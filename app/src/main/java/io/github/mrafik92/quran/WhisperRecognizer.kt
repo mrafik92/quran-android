@@ -10,22 +10,14 @@ import java.io.FileNotFoundException
  * On-device speech recognition with tarteel-ai/whisper-base-ar-quran, run through whisper.cpp. Audio never
  * leaves the device. One instance must be used from one thread at a time.
  */
-internal class WhisperRecognizer private constructor(private var handle: Long) : AutoCloseable {
+internal class WhisperRecognizer private constructor(private var handle: Long) : SpeechRecognizer {
     private val threads = Runtime.getRuntime().availableProcessors().coerceIn(1, 4)
 
-    /**
-     * Transcribes 16 kHz mono samples between -1 and 1, or returns null when recognition fails. Where the
-     * recognizer is nearly undecided, it takes the word the [guide] expects, and such a word's confidence is low.
-     * A [finished] piece of speech is heard more carefully than a preview, which takes about twice as long.
-     */
-    fun transcribe(samples: FloatArray, guide: RecitationGuide, finished: Boolean): List<HeardWord>? {
+    override fun transcribe(audio: FloatArray, expected: List<String>, start: Int, finished: Boolean): List<HeardWord>? {
         check(handle != 0L) { "Recognizer closed" }
-        val expected = guide.skeletons.joinToString(" ").toByteArray()
-        val bytes = nativeTranscribe(handle, samples, threads, expected, guide.next, finished) ?: return null
-        return String(bytes, Charsets.UTF_8).lineSequence().filter { it.isNotEmpty() }.mapNotNull { line ->
-            val tab = line.lastIndexOf('\t')
-            if (tab <= 0) null else HeardWord(line.substring(0, tab), line.substring(tab + 1).toFloatOrNull() ?: 0f)
-        }.toList()
+        val skeletons = expected.joinToString(" ").toByteArray()
+        val bytes = nativeTranscribe(handle, audio, threads, skeletons, start, finished) ?: return null
+        return heardWords(String(bytes, Charsets.UTF_8))
     }
 
     override fun close() {
@@ -95,15 +87,11 @@ internal fun modelFile(context: Context, asset: String): File? {
     return model
 }
 
-/**
- * Silero voice activity detection (MIT), which tells speech from background noise far better than loudness
- * does. It reads 512-sample frames in order and keeps its state between them. Use from one thread.
- */
-internal class SpeechDetector private constructor(private var handle: Long) : AutoCloseable {
-    /** The probability that [frame], the next 512 samples, is speech, or null when detection fails. */
-    fun speech(frame: FloatArray): Float? = nativeProbability(handle, frame).takeIf { it >= 0f }
+/** Silero speech detection through the JNI, which [SpeechDetector.Companion.load] loads. */
+internal class SileroDetector private constructor(private var handle: Long) : SpeechDetector {
+    override fun probability(frame: FloatArray): Float? = nativeProbability(handle, frame).takeIf { it >= 0f }
 
-    fun reset() = nativeReset(handle)
+    override fun reset() = nativeReset(handle)
 
     override fun close() {
         if (handle != 0L) nativeFree(handle)
@@ -111,16 +99,14 @@ internal class SpeechDetector private constructor(private var handle: Long) : Au
     }
 
     companion object {
-        const val FrameSamples = 512
         private const val ModelAsset = "recitation-local/ggml-silero-v6.2.0.bin"
 
-        /** Loads the detector, or returns null when it is missing, so loudness is used instead. */
-        fun load(context: Context): SpeechDetector? {
+        fun load(context: Context): SileroDetector? {
             if (!WhisperRecognizer.supported) return null
             val model = modelFile(context, ModelAsset) ?: return null
             System.loadLibrary("quranrecitation")
             val handle = nativeLoad(model.path)
-            return if (handle == 0L) null else SpeechDetector(handle)
+            return if (handle == 0L) null else SileroDetector(handle)
         }
 
         @JvmStatic private external fun nativeLoad(path: String): Long
@@ -129,3 +115,6 @@ internal class SpeechDetector private constructor(private var handle: Long) : Au
         @JvmStatic private external fun nativeProbability(handle: Long, audio: FloatArray): Float
     }
 }
+
+/** Loads the speech detector, or returns null when it is missing, so loudness is used instead. */
+internal fun SpeechDetector.Companion.load(context: Context): SpeechDetector? = SileroDetector.load(context)
