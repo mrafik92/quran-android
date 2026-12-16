@@ -32,7 +32,7 @@ class OfflineStudyTest {
 
     @Test
     fun aSavedSurahStillShowsWhenItsRefreshFailsOffline() = runBlocking {
-        val saved = mapOf(15 to StudyNote("أي يمكرون بالناس في دعوتهم إلى خلاف القرآن.", ""))
+        val saved = mapOf(15 to StudyNote("ملاحظة محفوظة من قبل", ""))
         val week = 7 * 24 * 60 * 60 * 1000L
         store.readNotes("ar-tafsir-ibn-kathir", 86, week) { saved }
         val later = currentTimeMillis() + 2 * week
