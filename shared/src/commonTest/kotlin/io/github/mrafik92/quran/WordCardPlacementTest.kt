@@ -1,8 +1,8 @@
 package io.github.mrafik92.quran
 
 import androidx.compose.ui.geometry.Rect
-import org.junit.Assert.assertEquals
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.Test
 
 class WordCardPlacementTest {
     @Test

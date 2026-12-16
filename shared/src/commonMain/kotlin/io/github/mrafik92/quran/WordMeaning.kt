@@ -1,7 +1,5 @@
 package io.github.mrafik92.quran
 
-import android.annotation.SuppressLint
-import android.view.Gravity
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -35,7 +32,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.LocalWindowInfo
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -43,16 +40,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.DialogWindowProvider
 import kotlinx.coroutines.CancellationException
 import kotlin.math.max
 import kotlin.math.min
 
 /** A long-pressed word, the page font it is drawn in, and its bounds in the window. */
-internal data class PressedWord(val word: MadaniWord, val font: PageFont, val anchor: Rect)
+data class PressedWord(val word: MadaniWord, val font: PageFont, val anchor: Rect)
 
 @Composable
-internal fun WordMeaningDialog(pressed: PressedWord, surah: Surah, onDismiss: () -> Unit) {
+fun WordMeaningDialog(pressed: PressedWord, surah: Surah, onDismiss: () -> Unit) {
     val word = pressed.word
     var retry by remember(word) { mutableIntStateOf(0) }
     var showTafseer by remember(word) { mutableStateOf(false) }
@@ -70,11 +66,9 @@ internal fun WordMeaningDialog(pressed: PressedWord, surah: Surah, onDismiss: ()
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         AlertDialog(
             onDismissRequest = onDismiss,
-            modifier = Modifier.heightIn(max = placement.maxHeight),
-            title = {
-                MoveDialog(placement.side)
-                Text(stringResource(Res.string.word_meaning))
-            },
+            // Placed first, so it sees the whole screen the dialog is centred in, not the shortened card.
+            modifier = Modifier.dialogAt(placement.side, CardMargin).heightIn(max = placement.maxHeight),
+            title = { Text(stringResource(Res.string.word_meaning)) },
             text = {
                 Column(
                     Modifier.verticalScroll(rememberScrollState()),
@@ -120,19 +114,13 @@ internal fun WordMeaningDialog(pressed: PressedWord, surah: Surah, onDismiss: ()
  * The screen edge the word card moves to, so it does not cover the pressed word. Sides follow the word's
  * position in the window, not the reading direction.
  */
-@SuppressLint("RtlHardcoded")
-internal enum class CardSide(val gravity: Int) {
-    Top(Gravity.TOP or Gravity.CENTER_HORIZONTAL),
-    Bottom(Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL),
-    Left(Gravity.LEFT or Gravity.CENTER_VERTICAL),
-    Right(Gravity.RIGHT or Gravity.CENTER_VERTICAL)
-}
+enum class CardSide { Top, Bottom, Left, Right }
 
 /**
  * The half of a [width] by [height] screen away from [anchor]: above or below it in portrait, and beside it in
  * landscape, where the card is too tall to fit above or below a line.
  */
-internal fun cardSide(anchor: Rect, width: Float, height: Float): CardSide = when {
+fun cardSide(anchor: Rect, width: Float, height: Float): CardSide = when {
     width > height -> if (anchor.center.x < width / 2) CardSide.Right else CardSide.Left
     anchor.center.y < height / 2 -> CardSide.Bottom
     else -> CardSide.Top
@@ -147,10 +135,10 @@ private class CardPlacement(val side: CardSide, val maxHeight: Dp)
 @Composable
 private fun cardPlacement(anchor: Rect): CardPlacement {
     val density = LocalDensity.current
-    val root = LocalView.current.rootView
-    val screen = root.height.toFloat()
+    val window = LocalWindowInfo.current.containerSize
+    val screen = window.height.toFloat()
     val bars = WindowInsets.systemBars
-    val side = cardSide(anchor, root.width.toFloat(), screen)
+    val side = cardSide(anchor, window.width.toFloat(), screen)
     val room = with(density) {
         when (side) {
             CardSide.Bottom -> screen - anchor.bottom - bars.getBottom(this)
@@ -164,19 +152,11 @@ private fun cardPlacement(anchor: Rect): CardPlacement {
 private val CardMargin = 16.dp
 private val CardGap = 12.dp
 
-/** Moves the dialog's window to [side]. Call from inside the dialog's content. */
-@Composable
-private fun MoveDialog(side: CardSide) {
-    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
-    val margin = with(LocalDensity.current) { CardMargin.roundToPx() }
-    SideEffect {
-        window.attributes = window.attributes.apply {
-            gravity = side.gravity
-            x = if (side == CardSide.Left || side == CardSide.Right) margin else 0
-            y = if (side == CardSide.Top || side == CardSide.Bottom) margin else 0
-        }
-    }
-}
+/**
+ * Moves the dialog this modifies from the centre of the screen to [side], [margin] from that edge, and centred
+ * along it. Apply it to the dialog's content, ahead of anything that limits the content's size.
+ */
+expect fun Modifier.dialogAt(side: CardSide, margin: Dp): Modifier
 
 /**
  * The word as the page draws it, in the same page font and colors, so it shows before the lookup ends. Screen
