@@ -65,6 +65,11 @@ kotlin {
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:$coroutines")
             implementation("io.ktor:ktor-client-mock:$ktor")
         }
+        // Screens composed and drawn in the simulator. Android's unit tests have no window to draw them in.
+        iosTest.dependencies {
+            @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+            implementation(compose.uiTest)
+        }
     }
 }
 
