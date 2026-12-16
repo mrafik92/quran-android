@@ -44,9 +44,9 @@ import platform.darwin.dispatch_get_main_queue
 import kotlin.concurrent.Volatile
 
 /**
- * The shared screens' platform on iOS. Recitation playback, downloads and recognition from memory come in later
- * tickets; until then they report that they are unavailable through the same messages Android shows when its
- * player or a download fails.
+ * The shared screens' platform on iOS. Recitation playback and recognition from memory come in later tickets;
+ * until then they report that they are unavailable through the same messages Android shows when its player fails.
+ * Downloads run through [IosDownloads].
  */
 class IosQuranPlatform(
     /** Hides or shows the status bar and the home indicator, which only the hosting view controller can do. */
@@ -55,7 +55,7 @@ class IosQuranPlatform(
     override val assets = IosAssets()
     override val pageFonts = BytePageFonts(assets)
     override val player = UnavailablePlayer()
-    override val downloads = UnavailableDownloads(OfflineStore(offlineDirectory()))
+    override val downloads: Downloads = IosDownloads
     override val recognition = UnavailableRecognition
     override val microphone = IosMicrophoneAccess
     override val filesDirectory: Path = applicationSupport() / "files"
@@ -194,30 +194,6 @@ class UnavailablePlayer : RecitationPlayer {
     override fun switchReciter(reciter: Reciter) {}
     override fun setSpeed(speed: Float) = mutable.update { it.copy(speed = speed) }
     override fun retry() {}
-}
-
-/**
- * Background downloads are #165. Until then a download fails at once, as one does on Android when the source
- * can't be reached, while the notes the study view opens are still saved to [store].
- */
-class UnavailableDownloads(override val store: OfflineStore) : Downloads {
-    private val mutable = MutableStateFlow(DownloadsState())
-    override val state: StateFlow<DownloadsState> = mutable.asStateFlow()
-    override val playedAudioLimit = 250_000_000L
-
-    override fun download(items: List<DownloadItem>) =
-        mutable.update { state -> state.copy(failures = state.failures + items.associateWith { false }) }
-
-    override fun cancel(item: DownloadItem) = mutable.update { it.copy(failures = it.failures - item, changes = it.changes + 1) }
-    override fun cancelAll() = mutable.update { it.copy(failures = emptyMap(), changes = it.changes + 1) }
-    override fun pause() {}
-    override fun resume() {}
-    override fun filesChanged() = mutable.update { it.copy(changes = it.changes + 1) }
-    override fun cacheBytes() = store.textCacheBytes()
-
-    override fun clearCache() {
-        store.clearTextCache()
-    }
 }
 
 /** Recognition from memory is #166. Without it the practice screens leave out the microphone. */
