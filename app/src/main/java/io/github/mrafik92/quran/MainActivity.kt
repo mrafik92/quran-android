@@ -64,7 +64,7 @@ import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private val quranLoader: QuranLoader by viewModels()
-    private val preferences by lazy { getSharedPreferences("reader", MODE_PRIVATE) }
+    private val settings by lazy { readerSettings() }
     private val controllerFuture by lazy {
         MediaController.Builder(this, SessionToken(this, ComponentName(this, RecitationService::class.java)))
             .buildAsync()
@@ -97,8 +97,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Light or dark only. An earlier build saved "theme" as SYSTEM, LIGHT or DARK.
-        darkTheme = preferences.getBoolean("darkTheme", preferences.getString("theme", null) == "DARK")
+        darkTheme = settings.darkTheme
         applyWindowTheme()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setTranslucent(false)
         val animateOpening = !openedInProcess && savedInstanceState == null && launchAnimationsEnabled()
@@ -108,7 +107,7 @@ class MainActivity : ComponentActivity() {
         controllerFuture.addListener({
             try {
                 controller = controllerFuture.get().also { player ->
-                    player.setPlaybackSpeed(preferences.getFloat("playbackSpeed", 1f))
+                    player.setPlaybackSpeed(settings.playbackSpeed)
                     updatePlaybackState(player)
                     // A recreated activity (rotation, font size) reconnects to a player that may have already failed.
                     if (player.playerError != null) showRecitationError()
@@ -215,14 +214,14 @@ class MainActivity : ComponentActivity() {
 
     private fun changeTheme(dark: Boolean) {
         darkTheme = dark
-        preferences.edit().putBoolean("darkTheme", dark).apply()
+        settings.darkTheme = dark
         applyWindowTheme()
     }
 
     private fun changeSpeed(value: Float) {
         // ExoPlayer stretches time without changing pitch, so the reciter's voice stays natural.
         controller?.setPlaybackSpeed(value)
-        preferences.edit().putFloat("playbackSpeed", value).apply()
+        settings.playbackSpeed = value
     }
 
     // The player keeps the failed queue and position, so Retry can prepare it again.
@@ -290,16 +289,9 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun savedReadingPosition(quran: Quran): VerseKey? =
-        quran.verses[preferences.getInt("surah", 0)]
-            ?.getOrNull(preferences.getInt("ayah", 1) - 1)?.key
+        quran.verses[settings.savedSurah]?.getOrNull(settings.savedAyah - 1)?.key
 
-    private fun saveReadingPosition(key: VerseKey, highlight: Boolean) {
-        preferences.edit()
-            .putInt("surah", key.surah)
-            .putInt("ayah", key.ayah)
-            .putBoolean("highlightReadingPosition", highlight)
-            .apply()
-    }
+    private fun saveReadingPosition(key: VerseKey, highlight: Boolean) = settings.saveReadingPosition(key, highlight)
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
@@ -315,15 +307,15 @@ class MainActivity : ComponentActivity() {
         var repeatError by rememberSaveable { mutableStateOf(false) }
         var showAyahHighlight by rememberSaveable {
             val wasInsidePage = restoredAyah != null && restoredAyah != quran?.pages?.get(pageIndex)?.first()?.key
-            mutableStateOf(restoredAyah != null && preferences.getBoolean("highlightReadingPosition", wasInsidePage))
+            mutableStateOf(restoredAyah != null && settings.highlightReadingPosition(wasInsidePage))
         }
         var tab by rememberSaveable { mutableIntStateOf(0) }
         // One saved scroll position per index tab, kept while reading and across rotation.
         val surahGrid = rememberLazyListState()
         val juzList = rememberLazyListState()
         val bookmarkList = rememberLazyListState()
-        var showPassages by rememberSaveable { mutableStateOf(preferences.getBoolean("thematicShading", true)) }
-        var showTajweed by rememberSaveable { mutableStateOf(preferences.getBoolean("tajweed", true)) }
+        var showPassages by rememberSaveable { mutableStateOf(settings.thematicShading) }
+        var showTajweed by rememberSaveable { mutableStateOf(settings.tajweed) }
         // Recall practice lasts the session: reopening the app shows the page rather than blank slots.
         var hideWording by rememberSaveable { mutableStateOf(false) }
         var revealedWords by rememberSaveable(stateSaver = RevealedWordsSaver) { mutableStateOf(emptySet<WordRef>()) }
@@ -331,21 +323,19 @@ class MainActivity : ComponentActivity() {
         val recitationScope = rememberCoroutineScope()
         val recitation = remember { RecitationController(applicationContext, recitationScope) }
         DisposableEffect(recitation) { onDispose { recitation.release() } }
-        var showRecitationDebug by rememberSaveable { mutableStateOf(preferences.getBoolean("recitationDebug", false)) }
+        var showRecitationDebug by rememberSaveable { mutableStateOf(settings.recitationDebug) }
         val changeRecitationDebug = { show: Boolean ->
             showRecitationDebug = show
-            preferences.edit().putBoolean("recitationDebug", show).apply()
+            settings.recitationDebug = show
         }
         val view = androidx.compose.ui.platform.LocalView.current
         var searching by rememberSaveable { mutableStateOf(false) }
         var query by rememberSaveable { mutableStateOf("") }
-        // Searches that led to an opened result, newest first, one per line in preferences.
-        var recentSearches by remember {
-            mutableStateOf(preferences.getString("recentSearches", null).orEmpty().lines().filter { it.isNotBlank() })
-        }
+        // Searches that led to an opened result, newest first.
+        var recentSearches by remember { mutableStateOf(settings.recentSearches) }
         fun saveRecentSearches(values: List<String>) {
             recentSearches = values
-            preferences.edit().putString("recentSearches", values.joinToString("\n")).apply()
+            settings.recentSearches = values
         }
         // The reader position search was opened from, restored when search is closed.
         var searchReturn by rememberSaveable { mutableStateOf<String?>(null) }
@@ -366,25 +356,25 @@ class MainActivity : ComponentActivity() {
             saveReadingPosition(key, searchReturnHighlight)
         }
         BackHandler(searching && chapter == 0) { closeSearch() }
-        var largeText by rememberSaveable { mutableStateOf(preferences.getBoolean("largeText", false)) }
-        var zoom by rememberSaveable { mutableFloatStateOf(preferences.getFloat("zoom", 1.5f)) }
+        var largeText by rememberSaveable { mutableStateOf(settings.largeText) }
+        var zoom by rememberSaveable { mutableFloatStateOf(settings.zoom) }
         // Save the pinch size once the fingers settle rather than on every frame.
         LaunchedEffect(zoom) {
             delay(400)
-            preferences.edit().putFloat("zoom", zoom).apply()
+            settings.zoom = zoom
         }
         var showSources by rememberSaveable { mutableStateOf(false) }
         var showDownloads by rememberSaveable { mutableStateOf(false) }
         var showSettings by rememberSaveable { mutableStateOf(false) }
         var showLegend by rememberSaveable { mutableStateOf(false) }
-        val hints = rememberReaderHints(preferences)
+        val hints = rememberReaderHints(settings)
         val hasWords = remember { MadaniPage.hasPages(assets) }
         var reciter by rememberSaveable {
-            mutableStateOf(Reciter.entries.firstOrNull { it.name == preferences.getString("reciter", null) } ?: Reciter.ALAFASY)
+            mutableStateOf(Reciter.entries.firstOrNull { it.name == settings.reciter } ?: Reciter.ALAFASY)
         }
         fun changeReciter(value: Reciter) {
             reciter = value
-            preferences.edit().putString("reciter", value.name).apply()
+            settings.saveReciter(value.name)
         }
         // Recitation's few messages, such as a failed microphone, show as a toast since the reader has no snackbar.
         fun tell(message: Int, vararg args: Any) = Toast.makeText(this@MainActivity, getString(message, *args), Toast.LENGTH_SHORT).show()
@@ -410,32 +400,26 @@ class MainActivity : ComponentActivity() {
         }
         var studyOptions by remember {
             mutableStateOf(StudyOptions(
-                display = StudyDisplay.entries.firstOrNull { it.name == preferences.getString("studyDisplay", null) }
+                display = StudyDisplay.entries.firstOrNull { it.name == settings.studyDisplay }
                     ?: StudyDisplay.Tafseer,
-                tafseer = Edition.tafseers.firstOrNull { it.key == preferences.getString("tafseerEdition", null) }
+                tafseer = Edition.tafseers.firstOrNull { it.key == settings.tafseerEdition }
                     ?: Edition.MUYASSAR,
-                translation = Edition.translations.firstOrNull { it.key == preferences.getString("translationEdition", null) }
+                translation = Edition.translations.firstOrNull { it.key == settings.translationEdition }
                     ?: Edition.ROWWAD,
-                tafseerBeneath = preferences.getBoolean("studyTafseerBeneath", false),
-                textScale = preferences.getFloat("studyTextScale", 1f).coerceIn(MinStudyTextScale, MaxStudyTextScale)
+                tafseerBeneath = settings.studyTafseerBeneath,
+                textScale = settings.studyTextScale.coerceIn(MinStudyTextScale, MaxStudyTextScale)
             ))
         }
         // Save the study text size once a pinch settles rather than on every frame.
         LaunchedEffect(studyOptions.textScale) {
             delay(400)
-            preferences.edit().putFloat("studyTextScale", studyOptions.textScale).apply()
+            settings.studyTextScale = studyOptions.textScale
         }
         fun updateStudyOptions(options: StudyOptions) {
             studyOptions = options
-            preferences.edit().putString("studyDisplay", options.display.name)
-                .putString("tafseerEdition", options.tafseer.key)
-                .putString("translationEdition", options.translation.key)
-                .putBoolean("studyTafseerBeneath", options.tafseerBeneath)
-                .apply()
+            settings.saveStudyOptions(options.display.name, options.tafseer.key, options.translation.key, options.tafseerBeneath)
         }
-        var bookmarkKeys by remember {
-            mutableStateOf(preferences.getStringSet("bookmarks", emptySet()).orEmpty().toSet())
-        }
+        var bookmarkKeys by remember { mutableStateOf(settings.bookmarks) }
         // Bumped to rebuild the reader at a new position, since its pager otherwise keeps its own page.
         var jumpToken by remember { mutableIntStateOf(0) }
         fun open(key: VerseKey, highlight: Boolean = false) {
@@ -456,10 +440,10 @@ class MainActivity : ComponentActivity() {
         fun toggleBookmark(key: VerseKey) {
             val value = key.toString()
             bookmarkKeys = if (value in bookmarkKeys) bookmarkKeys - value else bookmarkKeys + value
-            preferences.edit().putStringSet("bookmarks", bookmarkKeys).apply()
+            settings.bookmarks = bookmarkKeys
         }
         // The surah list opens scrolled to the surah last read.
-        var revealSurah by rememberSaveable { mutableIntStateOf(preferences.getInt("surah", 0)) }
+        var revealSurah by rememberSaveable { mutableIntStateOf(settings.savedSurah) }
         // Tapping the surah name on a page opens the surah grid over it.
         var surahPanel by rememberSaveable { mutableStateOf(false) }
         fun leaveReader() {
@@ -546,7 +530,7 @@ class MainActivity : ComponentActivity() {
             onOpen = { key ->
                 repeatSurah = 0
                 val resumeHighlight = key == content?.let(::savedReadingPosition) &&
-                    preferences.getBoolean("highlightReadingPosition", false)
+                    settings.highlightReadingPosition(false)
                 open(key, highlight = resumeHighlight)
                 jumpToken++
             }
@@ -701,7 +685,7 @@ class MainActivity : ComponentActivity() {
                                 onRevealed = { revealSurah = 0 },
                                 onOpen = { key ->
                                     val resumeHighlight = key == savedAyah &&
-                                        preferences.getBoolean("highlightReadingPosition", false)
+                                        settings.highlightReadingPosition(false)
                                     open(key, highlight = tab == 2 || resumeHighlight)
                                 },
                                 onToggleBookmark = ::toggleBookmark
@@ -867,18 +851,18 @@ class MainActivity : ComponentActivity() {
                 largeText = largeText,
                 onLargeText = {
                     largeText = it
-                    preferences.edit().putBoolean("largeText", it).apply()
+                    settings.largeText = it
                 },
                 tajweed = showTajweed.takeIf { content?.hasTajweed == true },
                 onTajweed = {
                     showTajweed = it
-                    preferences.edit().putBoolean("tajweed", it).apply()
+                    settings.tajweed = it
                 },
                 onTajweedLegend = { showLegend = true },
                 passages = showPassages.takeIf { content?.shadedPassages != null },
                 onPassages = {
                     showPassages = it
-                    preferences.edit().putBoolean("thematicShading", it).apply()
+                    settings.thematicShading = it
                 },
                 recitationDebug = showRecitationDebug.takeIf { recitation.available },
                 onRecitationDebug = changeRecitationDebug,

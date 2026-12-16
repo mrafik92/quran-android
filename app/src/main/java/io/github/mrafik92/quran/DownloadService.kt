@@ -36,7 +36,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.IOException
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicInteger
@@ -162,14 +161,14 @@ class DownloadService : Service() {
     private suspend fun downloadRecitation(item: DownloadItem.Recitation) = coroutineScope {
         val store = Offline.store(this@DownloadService)
         val reciter = item.reciter
-        val keys = readSurahs(assets).flatMap { surah -> (1..surah.count).map { VerseKey(surah.number, it) } }
+        val keys = loadSurahs(assets).flatMap { surah -> (1..surah.count).map { VerseKey(surah.number, it) } }
         val usage = store.audioUsage(reciter.directory, keys.size)
         val done = AtomicInteger(usage.files)
         val bytes = AtomicLong(usage.bytes)
         fun report() = DownloadQueue.progressed(item, DownloadProgress(done.get(), keys.size, bytes.get()))
         report()
         val missing = Channel<VerseKey>(Channel.UNLIMITED)
-        keys.filterNot { store.audioFile(reciter.directory, it.surah, it.ayah).isFile }.forEach { missing.trySend(it) }
+        keys.filterNot { store.isFile(store.audioFile(reciter.directory, it.surah, it.ayah)) }.forEach { missing.trySend(it) }
         missing.close()
         val job = coroutineContext.job
         // A few ayat at a time: each file is small, so one connection would spend most of its time waiting.
@@ -178,7 +177,7 @@ class DownloadService : Service() {
                 for (key in missing) {
                     val file = store.audioFile(reciter.directory, key.surah, key.ayah)
                     retrying {
-                        fetchToFile(store, file, { offset -> openRange(reciter.url(key), offset) }) { count ->
+                        fetchToFile(store, file, { offset, read -> openRange(reciter.url(key), offset, read = read) }) { count ->
                             job.ensureActive()
                             bytes.addAndGet(count.toLong())
                         }
@@ -193,7 +192,7 @@ class DownloadService : Service() {
     private suspend fun downloadEdition(item: DownloadItem.Text) {
         val store = Offline.store(this)
         val edition = item.edition
-        val surahs = readSurahs(assets)
+        val surahs = loadSurahs(assets)
         fun report() {
             val usage = store.textUsage(edition.key, surahs.size)
             DownloadQueue.progressed(item, DownloadProgress(usage.files, surahs.size, usage.bytes))
@@ -201,7 +200,7 @@ class DownloadService : Service() {
         report()
         val record = retrying { editionRecord(edition) }
         for (surah in surahs) {
-            if (store.downloadedNotes(edition.key, surah.number).isFile) continue
+            if (store.isFile(store.downloadedNotes(edition.key, surah.number))) continue
             val notes = retrying { edition.read(surah) }
             retrying { store.saveDownloadedNotes(edition.key, surah.number, notes) }
             report()
@@ -210,27 +209,20 @@ class DownloadService : Service() {
     }
 
     /** The version of [edition] being downloaded, as its provider publishes it. */
-    private fun editionRecord(edition: Edition): EditionRecord {
+    private suspend fun editionRecord(edition: Edition): EditionRecord {
         val now = System.currentTimeMillis()
         if (edition.provider == EditionProvider.QuranCom) return EditionRecord(edition.provider.name, "", null, now)
         // QuranEnc lists the translations with their versions. The Arabic tafseers are not in that list, so they
         // record the version the app credits.
-        val list = JSONObject(fetchText("https://quranenc.com/api/v1/translations/list")).getJSONArray("translations")
-        for (index in 0 until list.length()) {
-            val entry = list.getJSONObject(index)
-            if (entry.optString("key") == edition.key) {
-                val update = entry.optLong("last_update", 0L).takeIf { it > 0 }
-                return EditionRecord(edition.provider.name, entry.optString("version", edition.version), update, now)
-            }
-        }
-        return EditionRecord(edition.provider.name, edition.version, null, now)
+        val list = fetchText("https://quranenc.com/api/v1/translations/list")
+        return quranEncEditionRecord(list, edition.key, edition.provider.name, edition.version, now)
     }
 
     /**
      * Runs [block] until it succeeds. Without a connection it waits for one, however long that takes. Other
      * failures are tried a few more times, further apart each time, before the download is given up.
      */
-    private suspend fun <T> retrying(block: () -> T): T {
+    private suspend fun <T> retrying(block: suspend () -> T): T {
         var failures = 0
         while (true) {
             currentCoroutineContext().ensureActive()

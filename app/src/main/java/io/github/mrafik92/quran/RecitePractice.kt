@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -79,6 +80,8 @@ internal class RecitationController(private val context: Context, private val sc
     private var recognizer: WhisperRecognizer? = null
     private var detector: SpeechDetector? = null
     private var listener: RecitationListener? = null
+    /** The last session while it stops, which may still be using the recognizer and the speech detector. */
+    private var stopping: Job? = null
     private var tracker: RecitationTracker? = null
     private var expected = emptyList<ExpectedWord>()
     private var revealed: () -> Set<WordRef> = { emptySet() }
@@ -132,6 +135,9 @@ internal class RecitationController(private val context: Context, private val sc
             recognizer = loaded
             if (detector == null) detector = withContext(Dispatchers.IO) { runCatching { SpeechDetector.load(context) }.getOrNull() }
             if (state != RecitationState.Preparing) return@launch
+            // A new session must not share the recognizer or the detector with the one still stopping.
+            stopping?.join()
+            if (state != RecitationState.Preparing) return@launch
             if (loaded == null) {
                 state = RecitationState.Idle
                 onMessage(R.string.recite_unavailable)
@@ -165,20 +171,22 @@ internal class RecitationController(private val context: Context, private val sc
 
     /** Stops listening and frees the model's memory. */
     fun release() {
-        listener?.stop()
+        val session = listener?.stop() ?: stopping
         listener = null
+        stopping = null
         state = RecitationState.Idle
         currentAyah = null
         debugLog.clear()
-        recognizer?.close()
+        // Free the models' native memory once the session no longer uses them, which may be mid-transcription.
+        val models = listOfNotNull<AutoCloseable>(recognizer, detector)
         recognizer = null
-        detector?.close()
         detector = null
+        if (session == null) models.forEach { it.close() } else session.invokeOnCompletion { models.forEach { it.close() } }
     }
 
     private fun finish(@StringRes message: Int?) {
         if (state == RecitationState.Idle) return
-        listener?.stop()
+        listener?.stop()?.let { stopping = it }
         listener = null
         val listened = state == RecitationState.Listening
         state = RecitationState.Idle

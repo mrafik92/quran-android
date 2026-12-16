@@ -2,13 +2,10 @@ package io.github.mrafik92.quran
 
 import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
-import android.content.res.AssetManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.StatFs
-import android.util.Xml
 import androidx.annotation.OptIn
 import androidx.core.content.ContextCompat
 import androidx.media3.common.util.UnstableApi
@@ -23,15 +20,8 @@ import androidx.media3.datasource.cache.SimpleCache
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
-import org.xmlpull.v1.XmlPullParser
-import java.io.ByteArrayInputStream
-import java.io.Closeable
+import okio.Path.Companion.toOkioPath
 import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
-import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URI
 
 /** The offline files and the played-audio cache, one of each per process. */
 @OptIn(markerClass = [UnstableApi::class])
@@ -43,12 +33,12 @@ internal object Offline {
     @Volatile private var playedAudio: SimpleCache? = null
 
     fun store(context: Context): OfflineStore = store ?: synchronized(this) {
-        store ?: OfflineStore(File(context.applicationContext.noBackupFilesDir, "offline")).also { store = it }
+        store ?: OfflineStore(File(context.applicationContext.noBackupFilesDir, "offline").toOkioPath()).also { store = it }
     }
 
     fun playedAudio(context: Context): SimpleCache = playedAudio ?: synchronized(this) {
         playedAudio ?: SimpleCache(
-            store(context).audioCacheDirectory, playedAudioEvictor(), StandaloneDatabaseProvider(context.applicationContext)
+            store(context).audioCacheDirectory.toFile(), playedAudioEvictor(), StandaloneDatabaseProvider(context.applicationContext)
         ).also { playedAudio = it }
     }
 
@@ -66,7 +56,7 @@ internal object Offline {
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         val store = store(app)
         return ResolvingDataSource.Factory(DefaultDataSource.Factory(app, network)) { spec ->
-            store.downloadedAudio(spec.uri.toString())?.let { spec.withUri(Uri.fromFile(it)) } ?: spec
+            store.downloadedAudio(spec.uri.toString())?.let { spec.withUri(Uri.fromFile(it.toFile())) } ?: spec
         }
     }
 
@@ -158,20 +148,6 @@ internal object DownloadEstimates {
     }
 }
 
-internal enum class DownloadWarning { MobileData, LowSpace }
-
-/** A download this large asks first on mobile data. Text editions stay below it; "all text" and reciters don't. */
-internal const val LargeDownloadBytes = 20L shl 20
-
-/** Room kept free on the device beyond the download itself. */
-internal const val SpareBytes = 100L shl 20
-
-/** What to tell the reader before downloading [remaining] bytes, or nothing. An unknown size counts as large. */
-internal fun downloadWarnings(remaining: Long?, freeBytes: Long, metered: Boolean): List<DownloadWarning> = buildList {
-    if (metered && (remaining == null || remaining >= LargeDownloadBytes)) add(DownloadWarning.MobileData)
-    if (freeBytes < (remaining ?: 0L) + SpareBytes) add(DownloadWarning.LowSpace)
-}
-
 internal data class DownloadProgress(val done: Int, val total: Int, val bytes: Long) {
     val fraction get() = if (total == 0) 0f else done.toFloat() / total
 }
@@ -197,16 +173,16 @@ internal data class DownloadsState(
 internal object DownloadQueue {
     private val mutable = MutableStateFlow(DownloadsState())
     val state: StateFlow<DownloadsState> = mutable
-    @Volatile private var preferences: SharedPreferences? = null
+    @Volatile private var saved: SavedDownloadQueue? = null
 
     /** Loads the saved queue once per process, and with [start] picks up downloads left unfinished. */
     fun restore(context: Context, start: Boolean = true) {
-        if (preferences == null) synchronized(this) {
-            if (preferences == null) {
-                val saved = context.applicationContext.getSharedPreferences("downloads", Context.MODE_PRIVATE)
-                val queue = saved.getString("queue", null).orEmpty().split(',').mapNotNull(DownloadItem::parse).distinct()
-                mutable.update { it.copy(queue = queue, paused = saved.getBoolean("paused", false)) }
-                preferences = saved
+        if (saved == null) synchronized(this) {
+            if (saved == null) {
+                val restored = SavedDownloadQueue(AndroidPreferences.named(context, "downloads"))
+                val queue = restored.ids.mapNotNull(DownloadItem::parse).distinct()
+                mutable.update { it.copy(queue = queue, paused = restored.paused) }
+                saved = restored
             }
         }
         if (start) startIfNeeded(context)
@@ -262,10 +238,7 @@ internal object DownloadQueue {
     private fun change(transform: (DownloadsState) -> DownloadsState) {
         mutable.update(transform)
         val current = mutable.value
-        preferences?.edit()
-            ?.putString("queue", current.queue.joinToString(",") { it.id })
-            ?.putBoolean("paused", current.paused)
-            ?.apply()
+        saved?.save(current.queue.map { it.id }, current.paused)
     }
 
     private fun startIfNeeded(context: Context) {
@@ -277,113 +250,4 @@ internal object DownloadQueue {
             // Android refuses foreground services started from the background. The queue waits for the app.
         }
     }
-}
-
-/**
- * A response body for [fetchToFile]: its status, the length of this response, and the whole file's length when the
- * server names it in `Content-Range`.
- */
-internal class HttpBody(
-    val status: Int,
-    val length: Long?,
-    val stream: InputStream,
-    val fileLength: Long? = null,
-    private val onClose: () -> Unit = {}
-) : Closeable {
-    override fun close() {
-        try {
-            stream.close()
-        } finally {
-            onClose()
-        }
-    }
-}
-
-internal class HttpStatusException(val status: Int) : IOException("HTTP $status")
-
-/**
- * Downloads one file into its partial file and moves it into place once complete. Bytes already in the partial file
- * from an interrupted attempt are asked for again only if the server can't continue from them. [open] receives the
- * offset to ask for, and [onBytes] each chunk's size, and may throw to stop.
- */
-internal fun fetchToFile(store: OfflineStore, target: File, open: (Long) -> HttpBody, onBytes: (Int) -> Unit = {}) {
-    val partial = store.partialFile(target)
-    checkNotNull(target.parentFile).mkdirs()
-    val offset = if (partial.isFile) partial.length() else 0L
-    open(offset).use { body ->
-        val append = when (body.status) {
-            206 -> offset > 0
-            200 -> false
-            416 -> {
-                // Stopped after the last byte but before the move, the partial file is the whole file. Otherwise
-                // the server can't continue from these bytes, so they don't belong to its file. Start again.
-                if (offset > 0 && body.fileLength == offset) null
-                else {
-                    partial.delete()
-                    throw IOException("Range not satisfiable")
-                }
-            }
-            else -> throw HttpStatusException(body.status)
-        }
-        if (append == null) return@use
-        var written = 0L
-        FileOutputStream(partial, append).use { output ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val count = body.stream.read(buffer)
-                if (count < 0) break
-                output.write(buffer, 0, count)
-                written += count
-                onBytes(count)
-            }
-            output.fd.sync()
-        }
-        if (body.length != null && written != body.length) throw IOException("Incomplete download")
-    }
-    if (!partial.renameTo(target)) throw IOException("Can't move $partial into place")
-}
-
-/** Opens [url] for [fetchToFile], asking for the bytes from [offset] on. */
-internal fun openRange(url: String, offset: Long): HttpBody {
-    val connection = URI(url).toURL().openConnection() as HttpURLConnection
-    connection.connectTimeout = 15_000
-    connection.readTimeout = 20_000
-    // Compressed responses would make the byte offsets and lengths meaningless.
-    connection.setRequestProperty("Accept-Encoding", "identity")
-    if (offset > 0) connection.setRequestProperty("Range", "bytes=$offset-")
-    return try {
-        val status = connection.responseCode
-        val length = connection.getHeaderField("Content-Length")?.toLongOrNull()
-        val fileLength = connection.getHeaderField("Content-Range")?.substringAfterLast('/')?.toLongOrNull()
-        val stream = if (status in 200..299) connection.inputStream else ByteArrayInputStream(ByteArray(0))
-        HttpBody(status, length, stream, fileLength) { connection.disconnect() }
-    } catch (error: IOException) {
-        connection.disconnect()
-        throw error
-    }
-}
-
-/** Downloads text from [url]. */
-internal fun fetchText(url: String): String {
-    val connection = URI(url).toURL().openConnection() as HttpURLConnection
-    connection.connectTimeout = 10_000
-    connection.readTimeout = 10_000
-    return try {
-        connection.inputStream.bufferedReader().use { it.readText() }
-    } finally {
-        connection.disconnect()
-    }
-}
-
-/** Each surah's number and ayah count, without loading the whole Quran text. */
-internal fun readSurahs(assets: AssetManager): List<Surah> = assets.open("quran-data.xml").use { input ->
-    val xml = Xml.newPullParser()
-    xml.setInput(input, "UTF-8")
-    buildList {
-        while (xml.next() != XmlPullParser.END_DOCUMENT) {
-            if (xml.eventType != XmlPullParser.START_TAG || xml.name != "sura") continue
-            val number = xml.getAttributeValue(null, "index").toInt()
-            add(Surah(number, SurahTransliterations[number - 1], xml.getAttributeValue(null, "name"), xml.getAttributeValue(null, "ayas").toInt()))
-        }
-    }.also { check(it.size == 114) }
 }

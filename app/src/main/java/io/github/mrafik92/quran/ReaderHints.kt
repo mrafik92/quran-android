@@ -1,6 +1,5 @@
 package io.github.mrafik92.quran
 
-import android.content.SharedPreferences
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -13,25 +12,22 @@ import androidx.compose.runtime.setValue
  * shown in the reader's idle footer, never over the page, until it is dismissed or the gesture is used.
  */
 @Stable
-internal class ReaderHints(private val preferences: SharedPreferences) {
-    var wordMeaningSeen by mutableStateOf(WordMeaning in saved())
+internal class ReaderHints(private val settings: ReaderSettings) {
+    var wordMeaningSeen by mutableStateOf(WordMeaning in settings.dismissedHints)
         private set
 
     fun learnedWordMeaning() {
         if (wordMeaningSeen) return
         wordMeaningSeen = true
-        preferences.edit().putStringSet(DismissedKey, saved() + WordMeaning).apply()
+        settings.dismissedHints = settings.dismissedHints + WordMeaning
     }
 
-    private fun saved() = preferences.getStringSet(DismissedKey, emptySet()).orEmpty()
-
     private companion object {
-        // The key and value an earlier build saved its dismissed hints under.
-        const val DismissedKey = "dismissedHints"
+        // The value an earlier build saved under its dismissed hints.
         const val WordMeaning = "WordMeaning"
     }
 }
 
 @Composable
-internal fun rememberReaderHints(preferences: SharedPreferences): ReaderHints =
-    remember(preferences) { ReaderHints(preferences) }
+internal fun rememberReaderHints(settings: ReaderSettings): ReaderHints =
+    remember(settings) { ReaderHints(settings) }
