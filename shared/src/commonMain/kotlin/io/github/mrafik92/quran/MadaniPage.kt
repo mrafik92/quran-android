@@ -39,7 +39,7 @@ fun rememberMadaniPage(page: Int, tajweed: Boolean): MadaniPage? {
             value = value ?: withContext(IoDispatcher) {
                 MadaniPage.read(platform.assets, platform.pageFonts, page, tajweed, dark)?.also { madani ->
                     // Load the font file here, off the main thread, rather than when the page is first drawn.
-                    fonts.preload(madani.font.family)
+                    madani.font.resolverOr(fonts).preload(madani.font.family)
                     recentPages.put(cacheKey, madani)
                 }
             }
@@ -70,7 +70,7 @@ fun MadaniPageBody(
     val order = remember(page) { page.recallOrder() }
     val nextHidden = recall?.nextHidden(order)
     val palette = LocalMushafPalette.current
-    val glyphs = rememberGlyphText(page.font.family, remember(page) { page.glyphs() })
+    val glyphs = rememberGlyphText(page.font, remember(page) { page.glyphs() })
     val amiri = rememberGlyphText(QuranCalligraphy)
     val geometry = remember(page, measured, glyphs) {
         if (measured != IntSize.Zero) layoutPage(page.lines, measured, glyphs::width) else null

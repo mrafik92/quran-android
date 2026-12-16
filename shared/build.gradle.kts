@@ -30,8 +30,15 @@ kotlin {
     androidTarget {
         compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
     }
-    iosArm64()
-    iosSimulatorArm64()
+    // The iOS app links the shared code as one static framework, Shared, which embedAndSignAppleFrameworkForXcode
+    // builds for the Xcode target being compiled.
+    listOf(iosArm64(), iosSimulatorArm64()).forEach { target ->
+        target.binaries.framework {
+            baseName = "Shared"
+            isStatic = true
+            binaryOption("bundleId", "io.github.mrafik92.quran.shared")
+        }
+    }
     jvmToolchain(21)
 
     sourceSets {

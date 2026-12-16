@@ -19,7 +19,6 @@ import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.withContext
@@ -63,7 +62,7 @@ fun TajweedLegendDialog(onDismiss: () -> Unit) {
             TajweedExamples(
                 runCatching {
                     MadaniPage.read(platform.assets, platform.pageFonts, TajweedExamplePage, tajweed = true, dark)
-                        ?.also { fonts.preload(it.font.family) }
+                        ?.also { it.font.resolverOr(fonts).preload(it.font.family) }
                 }.getOrNull()?.takeIf { it.tajweed }
             )
         }
@@ -113,7 +112,7 @@ fun TajweedLegendDialog(onDismiss: () -> Unit) {
 
 /** Page [TajweedExamplePage] once loaded, or null inside when its tajweed font or layout is not available. */
 private class TajweedExamples(page: MadaniPage?) {
-    val font: FontFamily? = page?.font?.family
+    val font: PageFont? = page?.font
     val glyphs: Map<String, String> = page?.lines.orEmpty().filterIsInstance<MadaniLine.Text>()
         .flatMap { it.words }
         .associate { "${it.key.surah}:${it.key.ayah}:${it.position}" to it.glyphs }
@@ -127,7 +126,11 @@ private class TajweedExamples(page: MadaniPage?) {
 private fun TajweedExample(rule: TajweedRule, examples: TajweedExamples?, color: Color) {
     val ink = MushafInk
     val glyphs = examples?.glyphs?.get(rule.example)?.takeIf { examples.font != null }
-    val text = rememberGlyphText(examples?.font?.takeIf { glyphs != null } ?: QuranCalligraphy)
+    val pageFont = examples?.font?.takeIf { glyphs != null }
+    val text = rememberGlyphText(
+        pageFont?.family ?: QuranCalligraphy,
+        resolver = pageFont?.layoutResolver ?: LocalFontFamilyResolver.current
+    )
     val label = stringResource(Res.string.tajweed_example, rule.exampleText)
     // The space is kept while the page loads, so the rows do not shift when the words appear.
     Canvas(Modifier.size(width = 80.dp, height = 48.dp).semantics { contentDescription = label }) {

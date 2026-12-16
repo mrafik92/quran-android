@@ -1,0 +1,70 @@
+# Generates iosApp.xcodeproj with XcodeGen (brew install xcodegen; xcodegen generate). The generated project is
+# committed, so building needs only Xcode. Edit this file and regenerate rather than changing the project in Xcode.
+name: iosApp
+options:
+  bundleIdPrefix: io.github.mrafik92
+  deploymentTarget:
+    iOS: "16.4"
+  developmentLanguage: ar
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "0.7.34"
+    CURRENT_PROJECT_VERSION: "45"
+    SWIFT_VERSION: "5.0"
+targets:
+  iosApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: iosApp
+    settings:
+      base:
+        PRODUCT_NAME: Quran
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.mrafik92.quran
+        INFOPLIST_FILE: iosApp/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: NO
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: YES
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        ENABLE_PREVIEWS: NO
+        FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS: "$(inherited) -framework Shared"
+        CODE_SIGN_STYLE: Automatic
+    preBuildScripts:
+      - name: Build the shared Kotlin framework
+        script: '"$SRCROOT/scripts/build-shared.sh"'
+        basedOnDependencyAnalysis: false
+    postBuildScripts:
+      - name: Copy the Quran assets
+        script: '"$SRCROOT/scripts/copy-assets.sh"'
+        basedOnDependencyAnalysis: false
+  iosAppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: iosAppUITests
+    dependencies:
+      - target: iosApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.mrafik92.quran.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: iosApp
+        CODE_SIGN_STYLE: Automatic
+schemes:
+  iosApp:
+    build:
+      targets:
+        iosApp: all
+        iosAppUITests: [test]
+    test:
+      targets:
+        - iosAppUITests
+    run:
+      config: Debug
+    archive:
+      config: Release

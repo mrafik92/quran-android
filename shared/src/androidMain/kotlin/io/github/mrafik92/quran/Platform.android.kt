@@ -1,5 +1,6 @@
 package io.github.mrafik92.quran
 
+import androidx.compose.ui.text.font.FontFamily
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.okhttp.OkHttp
@@ -25,3 +26,5 @@ internal actual fun platformHttpClient(configure: HttpClientConfig<*>.() -> Unit
     System.getProperty("http.agent")?.let { agent -> install(UserAgent) { this.agent = agent } }
     configure()
 }
+
+actual val InterfaceFont: FontFamily = FontFamily.SansSerif

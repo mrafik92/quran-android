@@ -9,6 +9,7 @@ import kotlinx.coroutines.IO
 import okio.FileSystem
 import okio.Path
 import platform.Foundation.NSDate
+import platform.Foundation.NSURLRequestReloadIgnoringLocalCacheData
 import platform.Foundation.NSString
 import platform.Foundation.precomposedStringWithCanonicalMapping
 import platform.Foundation.timeIntervalSince1970
@@ -24,4 +25,17 @@ actual val SystemFiles: FileSystem get() = FileSystem.SYSTEM
 
 internal actual val SystemTemporaryDirectory: Path get() = FileSystem.SYSTEM_TEMPORARY_DIRECTORY
 
-internal actual fun platformHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient = HttpClient(Darwin, configure)
+/**
+ * Ktor on NSURLSession, without the URL cache, which would otherwise keep every response in `Library/Caches`. As on
+ * Android, what the app keeps offline is only what its offline store saves, for as long as the providers' terms
+ * allow.
+ */
+internal actual fun platformHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient = HttpClient(Darwin) {
+    engine {
+        configureSession {
+            URLCache = null
+            requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData
+        }
+    }
+    configure()
+}

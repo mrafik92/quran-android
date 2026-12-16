@@ -1,5 +1,7 @@
 package io.github.mrafik92.quran
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalFontFamilyResolver
 import androidx.compose.ui.text.font.FontFamily
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -23,8 +25,25 @@ sealed interface MadaniLine {
 /**
  * A page's QCF font: [family] for Compose, and its [ascent] (negative) and [descent] per em from the font's own
  * tables, the line metrics the page centers each line of words on.
+ *
+ * [resolver], when set, is the font's own font resolver, which lays out and draws it instead of the composition's.
+ * Compose on Apple platforms registers every font a resolver loads with Skia for as long as the resolver lives, so
+ * reading through the mushaf would keep all 604 page fonts in memory. A resolver per page font lets each go with
+ * its page.
  */
-class PageFont(val family: FontFamily, val ascent: Float, val descent: Float) {
+class PageFont(
+    val family: FontFamily,
+    val ascent: Float,
+    val descent: Float,
+    private val resolver: FontFamily.Resolver? = null
+) {
+    /** The resolver to lay out [family] with: the font's own, or else [fallback]. */
+    fun resolverOr(fallback: FontFamily.Resolver): FontFamily.Resolver = resolver ?: fallback
+
+    /** The resolver to lay out [family] with: the font's own, or else the composition's. */
+    val layoutResolver: FontFamily.Resolver
+        @Composable get() = resolver ?: LocalFontFamilyResolver.current
+
     /**
      * The baseline that centers the font's line on [centerY] at [size] pixels, halfway between its ascent and
      * descent. The arithmetic follows how Skia scales a font's metrics, so lines land on the same pixels.
@@ -33,10 +52,10 @@ class PageFont(val family: FontFamily, val ascent: Float, val descent: Float) {
 
     companion object {
         /** The font in [bytes], read for its line metrics: the `hhea` ascender and descender over the `head` em. */
-        fun of(family: FontFamily, bytes: ByteArray): PageFont {
+        fun of(family: FontFamily, bytes: ByteArray, resolver: FontFamily.Resolver? = null): PageFont {
             val em = bytes.u16(bytes.table("head") + 18).toFloat()
             val hhea = bytes.table("hhea")
-            return PageFont(family, -bytes.s16(hhea + 4).toFloat() / em, -bytes.s16(hhea + 6).toFloat() / em)
+            return PageFont(family, -bytes.s16(hhea + 4).toFloat() / em, -bytes.s16(hhea + 6).toFloat() / em, resolver)
         }
     }
 }

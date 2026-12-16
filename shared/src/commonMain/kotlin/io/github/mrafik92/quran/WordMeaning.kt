@@ -167,7 +167,7 @@ expect fun Modifier.dialogAt(side: CardSide, margin: Dp): Modifier
 @Composable
 private fun PageWord(word: MadaniWord, font: PageFont, spelling: String?) {
     val ink = MushafInk
-    val glyphs = rememberGlyphText(font.family)
+    val glyphs = rememberGlyphText(font)
     Canvas(Modifier.fillMaxWidth().height(64.dp).clearAndSetSemantics { spelling?.let { contentDescription = it } }) {
         var textSize = 40.sp.toPx()
         val width = glyphs.width(word.glyphs, textSize)
