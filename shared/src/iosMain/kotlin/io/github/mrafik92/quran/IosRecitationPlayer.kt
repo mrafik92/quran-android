@@ -289,12 +289,15 @@ class IosRecitationPlayer(
 
     /** The downloaded file for the ayah, or the cached one, fetched first when it isn't on the device yet. */
     private suspend fun audioFile(reciter: Reciter, key: VerseKey): Path {
-        store.downloadedAudio(reciter.url(key))?.let { return it }
-        cache.cached(reciter, key)?.let { return it }
+        withContext(IoDispatcher) {
+            store.downloadedAudio(reciter.url(key))
+                // Marked as played at once, so a trim running now doesn't take the file about to play.
+                ?: cache.cached(reciter, key)?.also(cache::played)
+        }?.let { return it }
         val target = cache.file(reciter, key)
         val fetch = fetches[target] ?: scope.async {
             try {
-                cache.fetch(reciter, key).also { trimCache() }
+                cache.fetch(reciter, key).also { trimCache(it) }
             } finally {
                 fetches.remove(target)
             }
@@ -302,8 +305,9 @@ class IosRecitationPlayer(
         return fetch.await()
     }
 
-    private suspend fun trimCache() {
-        val keep = setOfNotNull(currentFile, next?.file)
+    /** Brings the cache within its limit, sparing the ayah playing, the one queued and [fetched], about to play. */
+    private suspend fun trimCache(fetched: Path) {
+        val keep = setOfNotNull(currentFile, next?.file, fetched)
         withContext(IoDispatcher) { cache.trim(keep) }
     }
 
