@@ -39,9 +39,11 @@ jobs:
         run: ./gradlew :shared:iosSimulatorArm64Test
       - name: Build the iOS app for the simulator
         run: |
+          # The shared framework has an Apple silicon simulator slice only, and Compose's resource sync fails when
+          # Xcode asks for x86_64 too, as a generic destination does.
           xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios-derived \
-            CODE_SIGNING_ALLOWED=NO build
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
