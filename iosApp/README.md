@@ -101,8 +101,9 @@ reads right to left, Right and Page Up to the previous one, and in landscape the
 resumes the reciter. Escape goes back as the edge swipe does: it closes the sheet, dialog or menu on top, then
 practice, the study view and the reader. A secondary click on a word, from a mouse's right button or a two-finger
 trackpad click, opens its meaning as a long press does. The arrows and Space reach the reader as Compose key events,
-so a text field keeps them while it is being edited; Escape and the page keys are UIKit key commands in
-`RootViewController`, which reach `HardwareKeys` whichever Compose layer has focus.
+so a text field keeps them while it is being edited. Escape and the page keys are UIKit key commands on the app's
+`KeyWindow`, which pass them to `HardwareKeys`. Compose puts each dialog's and sheet's layer straight in the window,
+outside `RootViewController`, so the window is the one responder that sees them whichever layer has focus.
 
 In the simulator `Steps` checks the arrows, Space and the secondary click (`key:left`, `rclick:x,y`). The simulator
 doesn't pass Escape, Page Up or Page Down from XCUITest to the app, so `HardwareInputTest` calls `HardwareKeys` in the
