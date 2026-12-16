@@ -34,15 +34,18 @@ import kotlin.time.TimeSource
  * the microphone through AVAudioEngine. The models come from `assets/recitation-local/` in the bundle, which the
  * Xcode build copies from a checkout that has them, and without them practice leaves out the microphone.
  *
+ * The microphone shares the audio session with the app's player, which keeps playing while the reciter listens
+ * when [playing] says it is, so closing the microphone then leaves the session active.
+ *
  * Listening ends when the app goes to the background, as on Android once the app is no longer visible. The shared
  * screens can't stop it themselves then, since Compose on iOS draws no frames in the background.
  */
-fun iosRecitationRecognition(): RecitationRecognition {
+fun iosRecitationRecognition(playing: () -> Boolean): RecitationRecognition {
     val recognition = ListenerRecognition(
         available = WhisperRecognizer.supported && WhisperRecognizer.hasModel(),
         loadRecognizer = { WhisperRecognizer.load() },
         loadDetector = { SileroDetector.load() },
-        microphone = { debugClip()?.let(::ClipMicrophone) ?: openMicrophone() }
+        microphone = { debugClip()?.let(::ClipMicrophone) ?: openMicrophone(keepSessionActive = playing) }
     )
     NSNotificationCenter.defaultCenter.addObserverForName(UISceneDidEnterBackgroundNotification, null, NSOperationQueue.mainQueue) {
         recognition.end()

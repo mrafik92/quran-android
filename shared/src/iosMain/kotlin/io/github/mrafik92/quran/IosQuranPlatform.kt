@@ -51,7 +51,7 @@ class IosQuranPlatform(
     override val pageFonts = BytePageFonts(assets)
     override val player = UnavailablePlayer()
     override val downloads = UnavailableDownloads(OfflineStore(offlineDirectory()))
-    override val recognition = iosRecitationRecognition()
+    override val recognition = iosRecitationRecognition(playing = { player.state.value.playing })
     override val microphone = IosMicrophoneAccess
     override val filesDirectory: Path = applicationSupport() / "files"
 

@@ -70,6 +70,8 @@ Downloads dialog with its close button.
 appears when the bundle has `assets/recitation-local/`, which `copy-assets.sh` copies from a checkout with the
 models, and the CPU has the ARMv8.2 instructions the library uses. The first tap explains why the app wants the
 microphone, then iOS asks with `NSMicrophoneUsageDescription`. Listening ends when the app goes to the background.
+While listening the audio session plays and records; afterwards the microphone puts back the category, mode and
+options it found, and deactivates the session only if it activated it and the player isn't playing.
 `-RecitationDebug YES` in the launch arguments logs what the recognizer hears, and `RecitationLog` in user defaults
 the tracker's decisions, both under "Recitation:" in the console.
 

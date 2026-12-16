@@ -145,8 +145,12 @@ internal class SpeechFrameConverter private constructor(private val converter: A
  * it, and converts the audio to 16 kHz mono frames of [SpeechDetector.FrameSamples] samples. The audio session
  * plays and records, so recitation audio keeps playing through the speaker. An interruption, such as a call, or a
  * change of audio route ends the recording as a failure.
+ *
+ * Closing puts back the session's category, mode and options as they were, unless something else changed them
+ * meanwhile, and deactivates the session unless [keepSessionActive], as while the app's player is playing:
+ * deactivating would stop it.
  */
-private class AudioEngineMicrophone : Microphone {
+private class AudioEngineMicrophone(private val keepSessionActive: () -> Boolean) : Microphone {
     private val engine = AVAudioEngine()
     private val frames = Channel<FloatArray>(Channel.UNLIMITED)
     private val observers = mutableListOf<NSObjectProtocol>()
@@ -154,6 +158,9 @@ private class AudioEngineMicrophone : Microphone {
 
     /** Whether this microphone activated the audio session, so [close] leaves alone one it never took. */
     private var activated = false
+
+    /** The session's category, mode and options before [start] changed them, which [close] puts back. */
+    private var previous: Triple<String?, String?, ULong>? = null
 
     /** Set once the engine runs, so a configuration change from turning on voice processing before that is ignored. */
     @Volatile
@@ -166,6 +173,7 @@ private class AudioEngineMicrophone : Microphone {
         val error = alloc<ObjCObjectVar<NSError?>>()
         val session = AVAudioSession.sharedInstance()
         val options = AVAudioSessionCategoryOptionDefaultToSpeaker or AVAudioSessionCategoryOptionAllowBluetooth
+        previous = Triple(session.category, session.mode, session.categoryOptions)
         if (!session.setCategory(AVAudioSessionCategoryPlayAndRecord, AVAudioSessionModeDefault, options, error.ptr) ||
             !session.setActive(true, error.ptr)
         ) {
@@ -224,16 +232,29 @@ private class AudioEngineMicrophone : Microphone {
         tapped = false
         engine.stop()
         frames.close()
-        // Deactivating stops any audio the app is playing, so only a session this microphone activated is let go.
-        if (activated) AVAudioSession.sharedInstance().setActive(false, AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation, null)
+        val session = AVAudioSession.sharedInstance()
+        // Deactivating stops any audio the app is playing, so only a session this microphone activated is let go,
+        // and not while the app's player is using it.
+        if (activated && !keepSessionActive()) session.setActive(false, AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation, null)
         activated = false
+        // As the player left it, say: the playback category keeps recitation playing in the background and with the
+        // silent switch on. A category someone set since, as the player does when it starts, stays.
+        previous?.let { (category, mode, options) ->
+            if (category != null && mode != null && session.category == AVAudioSessionCategoryPlayAndRecord) {
+                session.setCategory(category, mode, options, null)
+            }
+        }
+        previous = null
     }
 }
 
 /** How long the microphone may go without audio before the session ends as a failure. */
 private const val StalledMillis = 3_000L
 
-actual fun openMicrophone(): Microphone? = AudioEngineMicrophone()
+actual fun openMicrophone(): Microphone? = AudioEngineMicrophone(keepSessionActive = { false })
+
+/** The microphone, leaving the audio session active when it closes while [keepSessionActive] holds. */
+internal fun openMicrophone(keepSessionActive: () -> Boolean): Microphone = AudioEngineMicrophone(keepSessionActive)
 
 @OptIn(DelicateCoroutinesApi::class, ExperimentalCoroutinesApi::class)
 internal actual fun recognitionDispatcher(): CloseableCoroutineDispatcher = newSingleThreadContext("Recitation")
