@@ -31,6 +31,10 @@
 	<false/>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>يستمع التطبيق إلى تلاوتك من الحفظ ليكشف الكلمات ويشير إلى الأخطاء. يُعالَج الصوت على الجهاز ولا يغادره أبدًا.</string>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

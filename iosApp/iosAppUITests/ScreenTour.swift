@@ -92,12 +92,14 @@ final class ScreenTour: XCTestCase {
         back(); back()
         tap("=العلامات")
         shot("20-index-bookmarks.png")
-        // Playback and downloads are later tickets: both must report that they are unavailable, not hang.
+        // Downloads are a later ticket and must report that they are unavailable, not hang. PlaybackTour covers
+        // the player.
         tap("=السور")
         tap("البقرة، السورة")
         tap("الآية ٣،")
         tap("=تشغيل التلاوة")
-        shot("21-player-unavailable.png", after: 2)
+        shot("21-player.png", after: 4)
+        tap("=إيقاف التلاوة")
         tap("=الإعدادات")
         tap("=التنزيلات")
         tap("=تنزيل مشاري راشد العفاسي")
