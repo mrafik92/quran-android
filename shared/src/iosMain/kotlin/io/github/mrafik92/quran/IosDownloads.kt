@@ -54,7 +54,8 @@ import platform.darwin.dispatch_get_main_queue
 @OptIn(ExperimentalForeignApi::class)
 object IosDownloads : Downloads {
     override val store = OfflineStore(offlineDirectory())
-    override val playedAudioLimit = 250_000_000L
+    override val playedAudioLimit = PlayedAudioLimit
+    private val playedAudio = PlayedAudioCache()
 
     private val queue = IosDownloadQueue(UserDefaultsPreferences("downloads"))
     override val state: StateFlow<DownloadsState> get() = queue.state
@@ -140,18 +141,15 @@ object IosDownloads : Downloads {
 
     override fun filesChanged() = queue.filesChanged()
 
-    /** Notes saved from reading, and ayat the player saved while playing online. */
-    override fun cacheBytes(): Long {
-        val audioCache = store.audioCacheDirectory
-        val audioBytes = if (store.files.metadataOrNull(audioCache)?.isDirectory == true) {
-            store.files.listRecursively(audioCache).filter(store::isFile).sumOf { store.files.metadataOrNull(it)?.size ?: 0L }
-        } else 0L
-        return store.textCacheBytes() + audioBytes
-    }
+    /**
+     * Notes saved from reading, and ayat the player saved while playing online. The player keeps those in
+     * [PlayedAudioCache], under `Library/Caches` rather than the store's `cache/audio`.
+     */
+    override fun cacheBytes(): Long = store.textCacheBytes() + playedAudio.bytes()
 
     override fun clearCache() {
         store.clearTextCache()
-        store.files.deleteRecursively(store.audioCacheDirectory, mustExist = false)
+        playedAudio.clear()
     }
 
     private fun work(next: DownloadItem?) {
