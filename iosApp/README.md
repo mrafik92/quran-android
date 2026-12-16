@@ -7,8 +7,9 @@ A UIKit shell that hosts the shared `QuranApp` from `:shared`, the same screens 
 `IosQuranPlatform` gives the shared screens the bundle's assets and page fonts, `Application Support`, the reader
 settings in user defaults, connectivity from `NWPathMonitor`, VoiceOver, the idle timer and the status bar.
 Downloads run through `IosDownloads` (see below). Recitation playback (#164) and recognition from memory (#166) are
-not ported yet: Play shows the player bar's "unavailable" message, and practice leaves out the microphone. The app is Arabic and right to left throughout, as on Android, and sets the status bar
-for its own light or dark theme rather than the system's.
+not ported yet: Play shows the player bar's "unavailable" message, and practice leaves out the microphone. The app
+is Arabic and right to left throughout, as on Android, and sets the status bar for its own light or dark theme
+rather than the system's.
 
 ## Build
 

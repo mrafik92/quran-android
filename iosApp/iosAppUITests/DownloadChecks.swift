@@ -112,6 +112,10 @@ final class DownloadChecks: XCTestCase {
             tap("=الإعدادات")
             tap("=التنزيلات")
         }
+        // An earlier step may have left the list scrolled down to the tafseers.
+        for _ in 0..<6 where !element("=التلاوات").waitForExistence(timeout: 2) {
+            app.swipeDown()
+        }
         XCTAssertTrue(element("=التلاوات").waitForExistence(timeout: 10))
     }
 
