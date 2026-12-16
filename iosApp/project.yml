@@ -42,11 +42,28 @@ targets:
       - name: Copy the Quran assets
         script: '"$SRCROOT/scripts/copy-assets.sh"'
         basedOnDependencyAnalysis: false
+  iosAppUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: iosAppUITests
+    dependencies:
+      - target: iosApp
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.mrafik92.quran.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: iosApp
+        CODE_SIGN_STYLE: Automatic
 schemes:
   iosApp:
     build:
       targets:
         iosApp: all
+        iosAppUITests: [test]
+    test:
+      targets:
+        - iosAppUITests
     run:
       config: Debug
     archive:
