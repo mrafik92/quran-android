@@ -45,7 +45,7 @@ internal class AndroidQuranPlatform(
     override val pageFonts = AndroidPageFonts(activity)
     override val player = AndroidRecitationPlayer(activity, surahs, playbackSpeed, ::keepScreenOn)
     override val downloads = AndroidDownloads(activity, notificationPermission(activity))
-    override val recognition = AndroidRecitationRecognition(activity.applicationContext)
+    override val recognition = androidRecitationRecognition(activity.applicationContext)
     override val microphone = AndroidMicrophoneAccess(activity)
     override val filesDirectory = activity.filesDir.toOkioPath()
 
@@ -272,47 +272,12 @@ internal class AndroidDownloads(private val context: Context, private val askToN
     override fun clearCache() = Offline.clearCache(context)
 }
 
-/** Whisper and Silero through the app's native recognizer, listening with [RecitationListener]. */
-internal class AndroidRecitationRecognition(private val context: Context) : RecitationRecognition {
-    override val available = WhisperRecognizer.supported && WhisperRecognizer.hasModel(context.assets)
-
-    private var recognizer: WhisperRecognizer? = null
-    private var detector: SpeechDetector? = null
-
-    override suspend fun prepare(): Boolean {
-        val loaded = recognizer ?: withContext(Dispatchers.IO) {
-            runCatching { WhisperRecognizer.load(context) }.getOrNull()
-        }
-        recognizer = loaded
-        if (detector == null) detector = withContext(Dispatchers.IO) { runCatching { SpeechDetector.load(context) }.getOrNull() }
-        return loaded != null
-    }
-
-    override fun listen(
-        scope: CoroutineScope,
-        guide: () -> RecitationGuide,
-        onPreview: (List<HeardWord>) -> Unit,
-        onPiece: (words: List<HeardWord>, paused: Boolean, audioSeconds: Float, seconds: Float) -> Unit,
-        onSilence: () -> Unit,
-        onError: () -> Unit
-    ): RecitationRecognition.Listening {
-        val loaded = checkNotNull(recognizer) { "Listening before the recognizer was prepared" }
-        val listener = RecitationListener(
-            loaded, detector, scope, guide, onPreview,
-            { piece -> onPiece(piece.words, piece.paused, piece.timing.audioSeconds, piece.timing.seconds) },
-            onSilence, onError
-        )
-        listener.start()
-        return RecitationRecognition.Listening(listener::stop)
-    }
-
-    override fun release() {
-        recognizer?.close()
-        recognizer = null
-        detector?.close()
-        detector = null
-    }
-}
+/** Whisper and Silero through the app's native recognizer, listening with the shared [RecitationListener]. */
+internal fun androidRecitationRecognition(context: Context): RecitationRecognition = ListenerRecognition(
+    available = WhisperRecognizer.supported && WhisperRecognizer.hasModel(context.assets),
+    loadRecognizer = { WhisperRecognizer.load(context) },
+    loadDetector = { SpeechDetector.load(context) }
+)
 
 /** The RECORD_AUDIO runtime permission, requested through the activity result API. */
 internal class AndroidMicrophoneAccess(private val context: Context) : MicrophoneAccess {

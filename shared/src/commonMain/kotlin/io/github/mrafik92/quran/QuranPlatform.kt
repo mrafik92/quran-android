@@ -155,16 +155,15 @@ interface RecitationRecognition {
 
     /**
      * Listens from the microphone in [scope], expecting the words [guide] gives. Each callback runs on the main
-     * thread: [onPreview] with the words heard so far in a piece of speech, [onPiece] with a finished piece, whether
-     * the reciter paused after it, and how long the audio and its recognition took, then [onSilence] after a long
-     * silence and [onError] when the microphone fails. Call after [prepare] returned true, holding the microphone
-     * permission.
+     * thread: [onPreview] with the words heard so far in a piece of speech, [onPiece] with a finished piece, then
+     * [onSilence] after a long silence and [onError] when the microphone fails. Call after [prepare] returned true,
+     * holding the microphone permission.
      */
     fun listen(
         scope: CoroutineScope,
         guide: () -> RecitationGuide,
         onPreview: (List<HeardWord>) -> Unit,
-        onPiece: (words: List<HeardWord>, paused: Boolean, audioSeconds: Float, seconds: Float) -> Unit,
+        onPiece: (HeardPiece) -> Unit,
         onSilence: () -> Unit,
         onError: () -> Unit
     ): Listening

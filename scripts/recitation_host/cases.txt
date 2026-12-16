@@ -1,0 +1,6 @@
+# Recordings the recognizer must hear word for word, which scripts/test_recitation_host.sh and the iOS simulator test
+# in shared/src/iosTest use: the reciter's folder on the audio host, the surah and ayah, and the ayah's skeletons as
+# RecitationMatcher.kt writes them, which scripts/recitation_eval/evaluate.py's skeleton() gives.
+Alafasy_128kbps 112 1 قل هو لله حد
+Alafasy_128kbps 1 2 لحمد لله رب لعلمين
+Husary_128kbps 114 1 قل عوذ برب لنس

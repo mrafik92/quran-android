@@ -229,7 +229,7 @@ object UnavailableRecognition : RecitationRecognition {
         scope: CoroutineScope,
         guide: () -> RecitationGuide,
         onPreview: (List<HeardWord>) -> Unit,
-        onPiece: (words: List<HeardWord>, paused: Boolean, audioSeconds: Float, seconds: Float) -> Unit,
+        onPiece: (HeardPiece) -> Unit,
         onSilence: () -> Unit,
         onError: () -> Unit
     ): RecitationRecognition.Listening {
