@@ -152,6 +152,9 @@ private class AudioEngineMicrophone : Microphone {
     private val observers = mutableListOf<NSObjectProtocol>()
     private var tapped = false
 
+    /** Whether this microphone activated the audio session, so [close] leaves alone one it never took. */
+    private var activated = false
+
     /** Set once the engine runs, so a configuration change from turning on voice processing before that is ignored. */
     @Volatile
     private var recording = false
@@ -169,6 +172,7 @@ private class AudioEngineMicrophone : Microphone {
             recitationLog("the audio session failed: ${error.value?.localizedDescription}")
             return false
         }
+        activated = true
         val input = engine.inputNode
         // Noise suppression and echo cancellation, as Android's NoiseSuppressor. The simulator may lack it.
         if (!input.setVoiceProcessingEnabled(true, error.ptr)) {
@@ -220,7 +224,9 @@ private class AudioEngineMicrophone : Microphone {
         tapped = false
         engine.stop()
         frames.close()
-        AVAudioSession.sharedInstance().setActive(false, AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation, null)
+        // Deactivating stops any audio the app is playing, so only a session this microphone activated is let go.
+        if (activated) AVAudioSession.sharedInstance().setActive(false, AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation, null)
+        activated = false
     }
 }
 
