@@ -6,9 +6,8 @@ A UIKit shell that hosts the shared `QuranApp` from `:shared`, the same screens 
 
 `IosQuranPlatform` gives the shared screens the bundle's assets and page fonts, `Application Support`, the reader
 settings in user defaults, connectivity from `NWPathMonitor`, VoiceOver, the idle timer and the status bar.
-Recitation playback (#164), downloads (#165) and recognition from memory (#166) are not ported yet: Play shows the
-player bar's "unavailable" message, a download fails with the Downloads screen's usual message, and practice
-leaves out the microphone. The app is Arabic and right to left throughout, as on Android, and sets the status bar
+Downloads run through `IosDownloads` (see below). Recitation playback (#164) and recognition from memory (#166) are
+not ported yet: Play shows the player bar's "unavailable" message, and practice leaves out the microphone. The app is Arabic and right to left throughout, as on Android, and sets the status bar
 for its own light or dark theme rather than the system's.
 
 ## Build
@@ -62,6 +61,37 @@ TEST_RUNNER_SHOTS_DIR="$PWD/build/ios-shots/tour" xcodebuild -project iosApp/ios
 It needs network for the study view and the word card. The system back gesture is a swipe in from either edge;
 it closes the reader, the study view and practice, while sheets close with a swipe down and the full-screen
 Downloads dialog with its close button.
+
+## Downloads
+
+`IosDownloads` runs the Downloads screen's queue as Android's download service does: one item at a time in order,
+with the queue and its paused flag in the `downloads` user defaults suite under Android's keys and ids
+(`reciter:ALAFASY`, `edition:IBN_KATHIR`), so a download interrupted by the app closing continues when it opens.
+Files go to `Application Support/offline` in `OfflineStore`'s layout, which is excluded from backup.
+
+- A translation or tafseer downloads surah by surah through the shared providers into `.notes` files, with
+  `edition.properties` last, while the app runs. Leaving the app asks iOS for time to finish it.
+- A reciter's ayat download in a background `URLSession` (`<bundle id>.downloads`), which iOS carries on while the
+  app is suspended or closed. Four files run at a time while the app is on screen. As it leaves the screen the session
+  is given the next 1,024, since iOS holds back transfers an app adds from the background and runs them only when
+  it sees fit; back on screen, those that haven't started are started again. The app delegate reconnects to the
+  session at launch and in `handleEventsForBackgroundURLSession`, each finished file moves straight into place as
+  `SSSAAA.mp3`, and a stopped transfer keeps its resume data in `Library/Caches/download-resume` for the next try.
+  A 4xx other than 408 or 429 fails the item at once; other failures are tried again further apart, up to five
+  times a file. Without a connection the session waits and the screen says so.
+- Pause stops the transfers and keeps their resume data; cancel and delete drop it. The automatic saves the
+  Downloads screen measures and clears are the study view's notes and anything under `cache/audio`.
+
+`DownloadChecks` in the UI tests walks through the download checks a step at a time, so a script can stop the app
+between steps with `xcrun simctl terminate` and relaunch it with `xcrun simctl launch`:
+
+```sh
+for step in testDownloadText testStartReciter; do
+  TEST_RUNNER_SHOTS_DIR="$PWD/build/ios-shots" xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+    -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build/ios-derived test \
+    -only-testing:iosAppUITests/DownloadChecks/$step
+done
+```
 
 ## Memory
 
