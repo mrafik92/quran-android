@@ -51,6 +51,8 @@ kotlin {
         }
         androidMain.dependencies {
             implementation("io.ktor:ktor-client-okhttp:$ktor")
+            // The system back action, as the app has always handled it.
+            implementation("androidx.activity:activity-compose:1.10.1")
         }
         iosMain.dependencies {
             implementation("io.ktor:ktor-client-darwin:$ktor")

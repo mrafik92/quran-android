@@ -1,6 +1,5 @@
 package io.github.mrafik92.quran
 
-import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -34,7 +33,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -276,7 +274,7 @@ internal fun SurahPanelHost(
             content()
             if (edgeEnabled) {
                 // Asks the system to leave this stretch of the edge to the app. It has no touch handling of its own.
-                Box(Modifier.align(Alignment.CenterStart).width(PanelEdge).fillMaxHeight(0.3f).systemGestureExclusion())
+                Box(Modifier.align(Alignment.CenterStart).width(PanelEdge).fillMaxHeight(0.3f).excludeSystemGestures())
             }
         }
         if (quran != null && progress.value > 0f) {
