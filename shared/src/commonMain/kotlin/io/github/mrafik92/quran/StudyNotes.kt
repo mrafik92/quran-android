@@ -30,11 +30,11 @@ private object NotesCache {
 
 @Composable
 fun notesFor(edition: Edition, surah: Surah, retry: Int): Notes {
-    val store = LocalQuranPlatform.current.downloads.store
+    val downloads = LocalQuranPlatform.current.downloads
     return key(edition, surah, retry) {
         produceState<Notes>(Notes.Loading) {
             value = try {
-                Notes.Ready(withContext(IoDispatcher) { NotesCache.read(store, edition, surah) })
+                Notes.Ready(withContext(IoDispatcher) { NotesCache.read(downloads.store, edition, surah) })
             } catch (error: CancellationException) {
                 throw error
             } catch (_: Exception) {

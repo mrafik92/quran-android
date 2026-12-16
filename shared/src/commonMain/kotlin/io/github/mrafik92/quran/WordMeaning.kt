@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
 import kotlin.math.max
 import kotlin.math.min
 
@@ -55,7 +56,8 @@ fun WordMeaningDialog(pressed: PressedWord, surah: Surah, onDismiss: () -> Unit)
     val result by produceState<Result<WordMeaning>?>(null, word, retry) {
         value = null
         value = try {
-            Result.success(loadWordMeaning(word))
+            // Parsing the glossaries and matching their phrases stays off the main thread.
+            Result.success(withContext(IoDispatcher) { loadWordMeaning(word) })
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
