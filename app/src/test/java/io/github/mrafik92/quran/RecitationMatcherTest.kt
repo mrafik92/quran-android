@@ -2,7 +2,6 @@ package io.github.mrafik92.quran
 
 import java.io.File
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -36,27 +35,6 @@ class RecitationMatcherTest {
     }
 
     private fun heard(text: String, confidence: Float = 1f) = text.split(' ').map { HeardWord(it, confidence) }
-
-    @Test
-    fun uthmaniAndStandardSpellingsShareASkeleton() {
-        listOf(
-            "ٱلرَّحْمَـٰنِ" to "الرَّحْمَنِ", "ٱلْعَـٰلَمِينَ" to "الْعَالَمِينَ", "ٱلصِّرَٰطَ" to "الصِّرَاطَ",
-            "ٱلسَّمَـٰوَٰتِ" to "السَّمَاوَاتِ", "شَىْءٍ" to "شَيْءٍ", "لَهُۥ" to "لَهُ", "إِلَـٰهَ" to "إِلَهَ",
-            "يَـُٔودُهُۥ" to "يَأُودُهُ", "إِحْدَىٰهُمَا" to "إِحْدَاهُمَا",
-            "وَزَكَوٰةً" to "وَزَكَاةً", "ٱلصَّلَوٰةَ" to "الصَّلَاةَ", "ٱلْحَيَوٰةِ" to "الْحَيَاةِ", "ٱلَّيْلِ" to "اللَّيْلِ",
-            "إِبْرَٰهِـۧمَ" to "إِبْرَاهِيمَ", "دَاوُۥدَ" to "دَاوُودَ", "يُحْىِۦ" to "يُحْيِي", "ٱلرُّءْيَا" to "الرُّؤْيَا",
-            "بَصْۜطَةً" to "بَسْطَةً", "نُـۨجِى" to "نُنْجِي"
-        ).forEach { (uthmani, standard) ->
-            assertEquals(uthmani, recitationSkeleton(uthmani), recitationSkeleton(standard))
-        }
-    }
-
-    @Test
-    fun normalizingSpellingsKeepsDifferentWordsApart() {
-        assertNotEquals(recitationSkeleton("ٱللَّهُ"), recitationSkeleton("لَهُ"))
-        assertTrue("و of السماوات is a letter", 'و' in recitationSkeleton("ٱلسَّمَـٰوَٰتِ"))
-        assertNotEquals(recitationSkeleton("فَبِأَىِّ"), recitationSkeleton("فَبِ"))
-    }
 
     @Test
     fun theStandardSpellingOfZakahCountsAsRecited() {
@@ -307,7 +285,7 @@ class RecitationMatcherTest {
             RecitationEvent.Missed(words[1].ref),
             RecitationEvent.Wrong(words[2].ref, "كَبِيرٌ")
         )
-        val piece = debugPiece(3, heard("قُلْ كَبِيرٌ"), events, words.associateBy { it.ref }, RecognitionTiming(2f, 0.1f))
+        val piece = debugPiece(3, heard("قُلْ كَبِيرٌ"), events, words.associateBy { it.ref }, audioSeconds = 2f, seconds = 0.1f)
         assertEquals(1, piece.recited)
         assertEquals(listOf(words[1].text), piece.missed)
         assertEquals(listOf(words[2].text to "كَبِيرٌ"), piece.wrong)

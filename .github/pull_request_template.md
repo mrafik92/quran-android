@@ -7,7 +7,7 @@ Closes #
 ## How it was tested
 
 - [ ] `python3 scripts/check_quran.py`
-- [ ] `./gradlew :app:lintDebug :app:testDebugUnitTest :app:assembleDebug`
+- [ ] `./gradlew :app:lintDebug :app:testDebugUnitTest :shared:testDebugUnitTest :app:assembleDebug`
 - [ ] Tested on a device or emulator (attach screenshots for reader, study or playback changes)
 
 ## Review notes
