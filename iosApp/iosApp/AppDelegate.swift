@@ -10,7 +10,18 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
         // The app is Arabic throughout, as the Android app forces Arabic for its own and the system's controls.
         // Compose reads the language from the preferred languages, so set them before the first screen.
         UserDefaults.standard.set(["ar"], forKey: "AppleLanguages")
+        // Picks up the background download session, which may have finished files while the app was closed.
+        IosDownloads.shared.start()
         return true
+    }
+
+    /// iOS launches or wakes the app when the background download session has events for it.
+    func application(
+        _ application: UIApplication,
+        handleEventsForBackgroundURLSession identifier: String,
+        completionHandler: @escaping () -> Void
+    ) {
+        IosDownloads.shared.handleBackgroundEvents(identifier: identifier, completion: completionHandler)
     }
 }
 
