@@ -19,7 +19,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.LocalLayoutDirection
 import org.jetbrains.compose.resources.stringResource
@@ -34,52 +33,8 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-
-internal sealed interface Notes {
-    data object Loading : Notes
-    data object Unavailable : Notes
-    data class Ready(val values: Map<Int, StudyNote>) : Notes
-}
-
-/**
- * Recently read surahs' notes. The study view, the ayah sheet and the dialogs read the same surah, and a long
- * tafseer such as Ibn Kathir runs to megabytes for a long surah, so it is not read again for each of them. Behind
- * it, [OfflineStore] reads a downloaded or earlier-saved surah from the device, and saves one read online.
- */
-private object NotesCache {
-    private val values = object : LinkedHashMap<Pair<Edition, Int>, Map<Int, StudyNote>>(8, 0.75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Pair<Edition, Int>, Map<Int, StudyNote>>) =
-            size > 6
-    }
-
-    suspend fun read(store: OfflineStore, edition: Edition, surah: Surah): Map<Int, StudyNote> {
-        val key = edition to surah.number
-        synchronized(values) { values[key] }?.let { return it }
-        return store.readNotes(edition.key, surah.number, edition.provider.refreshAfter) { edition.read(surah) }
-            .also { synchronized(values) { values[key] = it } }
-    }
-}
-
-@Composable
-internal fun notesFor(edition: Edition, surah: Surah, retry: Int): Notes {
-    val context = LocalContext.current
-    return key(edition, surah, retry) {
-        produceState<Notes>(Notes.Loading) {
-            value = try {
-                Notes.Ready(withContext(Dispatchers.IO) { NotesCache.read(Offline.store(context), edition, surah) })
-            } catch (error: CancellationException) {
-                throw error
-            } catch (_: Exception) {
-                Notes.Unavailable
-            }
-        }.value
-    }
-}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
