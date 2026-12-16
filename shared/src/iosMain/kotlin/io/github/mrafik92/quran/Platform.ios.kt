@@ -3,6 +3,9 @@ package io.github.mrafik92.quran
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
 import io.ktor.client.engine.darwin.Darwin
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import okio.FileSystem
 import okio.Path
 import platform.Foundation.NSDate
@@ -14,6 +17,8 @@ actual fun currentTimeMillis(): Long = (NSDate().timeIntervalSince1970 * 1000).t
 
 @Suppress("CAST_NEVER_SUCCEEDS")
 actual fun String.toNfc(): String = (this as NSString).precomposedStringWithCanonicalMapping
+
+actual val IoDispatcher: CoroutineDispatcher get() = Dispatchers.IO
 
 actual val SystemFiles: FileSystem get() = FileSystem.SYSTEM
 

@@ -2,6 +2,7 @@ package io.github.mrafik92.quran
 
 import io.ktor.client.HttpClient
 import io.ktor.client.HttpClientConfig
+import kotlinx.coroutines.CoroutineDispatcher
 import okio.FileSystem
 import okio.Path
 
@@ -19,3 +20,6 @@ internal expect val SystemTemporaryDirectory: Path
 
 /** An HTTP client on the platform's own networking: OkHttp on Android, NSURLSession on Apple platforms. */
 internal expect fun platformHttpClient(configure: HttpClientConfig<*>.() -> Unit): HttpClient
+
+/** The dispatcher for blocking reads and writes of files: `Dispatchers.IO` on every platform. */
+expect val IoDispatcher: CoroutineDispatcher

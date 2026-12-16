@@ -43,18 +43,23 @@ kotlin {
 
     sourceSets {
         commonMain.dependencies {
-            implementation(compose.runtime)
-            implementation(compose.foundation)
-            implementation(compose.material3)
-            implementation(compose.ui)
-            implementation(compose.components.resources)
+            // The app's screens. On Android these resolve to the same androidx Compose 1.8 artifacts as the app's BOM.
+            api(compose.runtime)
+            api(compose.foundation)
+            api(compose.material3)
+            api(compose.ui)
+            api(compose.components.resources)
             api("org.jetbrains.kotlinx:kotlinx-coroutines-core:$coroutines")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
             api("io.ktor:ktor-client-core:$ktor")
             api("com.squareup.okio:okio:$okio")
+            // Locks for caches shared between threads. The version kotlinx-coroutines already brings in.
+            implementation("org.jetbrains.kotlinx:atomicfu:0.28.0")
         }
         androidMain.dependencies {
             implementation("io.ktor:ktor-client-okhttp:$ktor")
+            // The system back action, as the app has always handled it.
+            implementation("androidx.activity:activity-compose:1.10.1")
         }
         iosMain.dependencies {
             implementation("io.ktor:ktor-client-darwin:$ktor")
@@ -67,7 +72,20 @@ kotlin {
             implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:$coroutines")
             implementation("io.ktor:ktor-client-mock:$ktor")
         }
+        // Screens composed and drawn in the simulator. Android's unit tests have no window to draw them in.
+        iosTest.dependencies {
+            @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+            implementation(compose.uiTest)
+        }
     }
+}
+
+// Strings, the Amiri Quran font and the logo, shared by every platform. The generated Res class sits in the app's
+// package, so screens on both sides of the module boundary reach Res.string.* without an import.
+compose.resources {
+    publicResClass = true
+    packageOfResClass = "io.github.mrafik92.quran"
+    generateResClass = always
 }
 
 android {
