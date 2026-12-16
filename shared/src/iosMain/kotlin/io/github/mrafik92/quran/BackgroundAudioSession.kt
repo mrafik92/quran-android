@@ -172,7 +172,8 @@ internal class BackgroundAudioSession(
      * many files to keep in the session at once. Without a connection the session waits for one by itself.
      * [onSaved] reports each file put in place and [onBytes] the bytes of the files still arriving.
      *
-     * A file the host refuses with a 4xx status other than 408 or 429 fails the download at once. Other failures
+     * A file the host refuses with a 4xx status other than 408 or 429 fails the download at once, unless the refused
+     * request went on from resume data, in which case the file starts over without it. Other failures
      * are tried again further apart each time, and after a file's fifth failure the download is given up.
      * Cancelling stops the running transfers, keeping their resume data while the reciter is still wanted.
      */
@@ -189,6 +190,10 @@ internal class BackgroundAudioSession(
         val running = mutableMapOf<AyahFile, NSURLSessionDownloadTask>()
         val arriving = mutableMapOf<AyahFile, Long>()
         val failures = mutableMapOf<AyahFile, Int>()
+        /** Files whose running task went on from resume data an earlier try kept. */
+        val resumed = mutableSetOf<AyahFile>()
+        /** Files started over after a 416, which a fresh request without a range can't get again. */
+        val restarted = mutableSetOf<AyahFile>()
         var waiting = 0
         val events = Channel<AudioEvent>(Channel.UNLIMITED)
 
@@ -223,7 +228,10 @@ internal class BackgroundAudioSession(
                     val target = store.audioFile(directory, file.surah, file.ayah)
                     // A transfer from before the app was closed may have put it in place since.
                     if (store.isFile(target)) onSaved(files.metadataOrNull(target)?.size ?: 0L)
-                    else running[file] = start(file, reciter.url(VerseKey(file.surah, file.ayah)))
+                    else {
+                        if (files.exists(resumeFile(file))) resumed += file else resumed -= file
+                        running[file] = start(file, reciter.url(VerseKey(file.surah, file.ayah)))
+                    }
                 }
                 if (running.isEmpty() && pending.isEmpty() && waiting == 0) break
                 mutableSettled.value = unprocessed == 0
@@ -246,6 +254,7 @@ internal class BackgroundAudioSession(
                     }
                     is AudioEvent.Saved -> {
                         running.remove(event.file)
+                        resumed -= event.file
                         arriving.remove(event.file)
                         failures.remove(event.file)
                         onSaved(event.bytes)
@@ -258,6 +267,12 @@ internal class BackgroundAudioSession(
                         val error = event.error
                         when {
                             error.isNoSpace() -> throw NoSpaceException()
+                            // Resume data can be stale, or hold every byte of a file stopped just before it finished,
+                            // which a host answers with 416. start() has dropped it, so the file starts over. A task
+                            // from an earlier run may have gone on from resume data too, so a 416 gets one fresh try.
+                            error is HttpStatusException &&
+                                (resumed.remove(event.file) || (error.status == 416 && restarted.add(event.file))) ->
+                                pending.addFirst(event.file)
                             error is HttpStatusException && error.status in 400..499 && error.status != 408 && error.status != 429 ->
                                 throw error
                             // The system stopped it, as it does when the app is force-quit. It goes on from its resume data.
