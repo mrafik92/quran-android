@@ -12,13 +12,14 @@ val ktor = "3.2.3"
 val okio = "3.13.0"
 val coroutines = "1.10.2"
 
-// The tests read the app's bundled Tanzil text, and the iOS recognizer test the local recitation models and the
-// recordings scripts/test_recitation_host.sh fetches. iOS tests run in the simulator, from a working directory of
-// its own, so they are given absolute paths.
+// The tests read the app's bundled Tanzil text and their own resources, and the iOS recognizer test the local
+// recitation models and the recordings scripts/test_recitation_host.sh fetches. iOS tests run in the simulator, from
+// a working directory of their own, so they are given absolute paths.
 val testAssets = tasks.register("generateTestAssetsPath") {
     val paths = mapOf(
         "TestAssetsPath" to rootProject.file("app/src/main/assets").absolutePath,
-        "TestRecitationHostPath" to rootProject.file("scripts/recitation_host").absolutePath
+        "TestRecitationHostPath" to rootProject.file("scripts/recitation_host").absolutePath,
+        "TestResourcesPath" to file("src/commonTest/resources").absolutePath
     )
     val output = layout.buildDirectory.dir("generated/testAssets/kotlin")
     inputs.property("paths", paths)
