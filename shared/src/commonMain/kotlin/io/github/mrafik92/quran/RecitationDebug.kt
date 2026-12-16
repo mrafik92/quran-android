@@ -33,37 +33,41 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
-import java.util.Locale
 
 /** A finished piece of speech: what the recognizer heard and what the tracker decided from it. */
-internal data class DebugPiece(
+data class DebugPiece(
     val id: Int,
     val heard: List<HeardWord>,
     val recited: Int,
     val missed: List<String>,
     val wrong: List<Pair<String, String>>,
-    val timing: RecognitionTiming
+    /** The length of the piece's audio. */
+    val audioSeconds: Float,
+    /** How long recognizing it took. */
+    val seconds: Float
 )
 
 /** Builds the record of a piece from the tracker's [events], with each word's Tanzil spelling from [words]. */
-internal fun debugPiece(
+fun debugPiece(
     id: Int,
     heard: List<HeardWord>,
     events: List<RecitationEvent>,
     words: Map<WordRef, ExpectedWord>,
-    timing: RecognitionTiming
+    audioSeconds: Float,
+    seconds: Float
 ) = DebugPiece(
     id,
     heard,
     recited = events.count { it is RecitationEvent.Recited },
     missed = events.filterIsInstance<RecitationEvent.Missed>().map { words.getValue(it.word).text },
     wrong = events.filterIsInstance<RecitationEvent.Wrong>().map { words.getValue(it.word).text to it.heard },
-    timing = timing
+    audioSeconds = audioSeconds,
+    seconds = seconds
 )
 
 /** What the recognizer is hearing now and the latest finished pieces, newest first. */
 @Stable
-internal class RecitationDebugLog {
+class RecitationDebugLog {
     var live by mutableStateOf(emptyList<HeardWord>())
     var expected by mutableStateOf<ExpectedWord?>(null)
     val pieces = mutableStateListOf<DebugPiece>()
@@ -99,7 +103,7 @@ internal class RecitationDebugLog {
  * sees every line of both.
  */
 @Composable
-internal fun RecitationDebugPanel(log: RecitationDebugLog, listening: Boolean, onClose: () -> Unit) {
+fun RecitationDebugPanel(log: RecitationDebugLog, listening: Boolean, onClose: () -> Unit) {
     if (!listening && log.pieces.isEmpty()) return
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     val expanded = log.expanded
@@ -174,7 +178,7 @@ private fun DebugPieceRow(piece: DebugPiece) {
         Row {
             Text(decision, Modifier.weight(1f).padding(end = 12.dp), color = secondary, style = MaterialTheme.typography.bodySmall)
             Text(
-                stringResource(Res.string.recite_debug_timing, debugSeconds(piece.timing.audioSeconds), debugSeconds(piece.timing.seconds)),
+                stringResource(Res.string.recite_debug_timing, debugSeconds(piece.audioSeconds), debugSeconds(piece.seconds)),
                 color = secondary,
                 style = MaterialTheme.typography.labelSmall
             )
@@ -182,7 +186,7 @@ private fun DebugPieceRow(piece: DebugPiece) {
     }
 }
 
-private fun debugSeconds(seconds: Float) = arabicDigits("%.1f".format(Locale.ROOT, seconds)).replace('.', '٫')
+private fun debugSeconds(seconds: Float) = arabicDecimal(seconds.toDouble())
 
 /** Heard words, each followed by its confidence: plain when sure, gold when fair, and the mistake color when low. */
 @Composable

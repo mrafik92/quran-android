@@ -285,7 +285,7 @@ class RecitationMatcherTest {
             RecitationEvent.Missed(words[1].ref),
             RecitationEvent.Wrong(words[2].ref, "كَبِيرٌ")
         )
-        val piece = debugPiece(3, heard("قُلْ كَبِيرٌ"), events, words.associateBy { it.ref }, RecognitionTiming(2f, 0.1f))
+        val piece = debugPiece(3, heard("قُلْ كَبِيرٌ"), events, words.associateBy { it.ref }, audioSeconds = 2f, seconds = 0.1f)
         assertEquals(1, piece.recited)
         assertEquals(listOf(words[1].text), piece.missed)
         assertEquals(listOf(words[2].text to "كَبِيرٌ"), piece.wrong)

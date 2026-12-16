@@ -188,7 +188,7 @@ class MainActivity : ComponentActivity() {
         var revealedWords by rememberSaveable(stateSaver = RevealedWordsSaver) { mutableStateOf(emptySet<WordRef>()) }
         var wordMarks by remember { mutableStateOf(emptyMap<WordRef, WordMark>()) }
         val recitationScope = rememberCoroutineScope()
-        val recitation = remember { RecitationController(applicationContext, platform.recognition, recitationScope) }
+        val recitation = remember { RecitationController(platform, recitationScope) }
         DisposableEffect(recitation) { onDispose { recitation.release() } }
         var showRecitationDebug by rememberSaveable { mutableStateOf(settings.recitationDebug) }
         val changeRecitationDebug = { show: Boolean ->

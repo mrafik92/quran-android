@@ -66,3 +66,15 @@ class JavaFormatsTest {
         assertEquals("é آ ؤ", decomposed.toNfc())
     }
 }
+
+class DecimalFormatTest {
+    @Test
+    fun oneDecimalRoundsAsJavaDoes() {
+        val values = listOf(0.0, 0.05, 0.15, 0.25, 0.94999, 0.95, 1.0, 1.25, 2.449, 9.96, 12.35, 0.15f.toDouble(), 1.0E-5) +
+            (0 until 2000).map { it / 997.0 } + (0 until 500).map { (it / 37f).toDouble() }
+        values.forEach { value ->
+            assertEquals(String.format(java.util.Locale.ROOT, "%.1f", value), oneDecimal(value), "for $value")
+        }
+        assertEquals("١٫٥", arabicDecimal(1.5))
+    }
+}

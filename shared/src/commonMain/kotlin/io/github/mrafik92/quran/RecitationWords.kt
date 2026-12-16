@@ -5,7 +5,7 @@ package io.github.mrafik92.quran
  * words line up one to one with the Madani page's word positions, except in 37:130, where the page writes
  * إِلْ يَاسِينَ as one word.
  */
-internal fun recitationWords(quran: Quran, from: WordRef): List<ExpectedWord> {
+fun recitationWords(quran: Quran, from: WordRef): List<ExpectedWord> {
     val verses = quran.verses.getValue(from.key.surah)
     return verses.drop(from.key.ayah - 1).flatMap { verse ->
         val words = verse.text.split(' ').filter { it.isNotEmpty() && !isStandaloneMark(it) }

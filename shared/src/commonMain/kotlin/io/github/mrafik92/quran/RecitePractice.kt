@@ -1,7 +1,5 @@
 package io.github.mrafik92.quran
 
-import android.content.Context
-import android.util.Log
 import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
@@ -21,18 +19,24 @@ import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.io.File
+import okio.buffer
+import okio.use
+import kotlin.concurrent.Volatile
 
 /** One mistake from a recitation, with the word's Tanzil spelling. */
-internal data class RecitationMistake(val word: ExpectedWord, val mark: WordMark, val heard: String?)
+data class RecitationMistake(val word: ExpectedWord, val mark: WordMark, val heard: String?)
 
-internal data class RecitationSummary(
+data class RecitationSummary(
     val recited: Int,
     val mistakes: List<RecitationMistake>,
     val prompted: Int,
-    val timings: List<RecognitionTiming>
+    /** How many pieces of speech the recognizer finished. */
+    val pieces: Int,
+    /** The length of those pieces' audio, added up. */
+    val audioSeconds: Double,
+    /** How long recognizing them took, added up. */
+    val seconds: Double
 )
 
 /**
@@ -41,11 +45,12 @@ internal data class RecitationSummary(
  * after a prompt. Mistakes are appended to a local log, keyed by word, for review scheduling.
  */
 @Stable
-internal class RecitationController(
-    private val context: Context,
-    private val recognition: RecitationRecognition,
+class RecitationController(
+    private val platform: QuranPlatform,
     private val scope: CoroutineScope
 ) {
+    private val recognition = platform.recognition
+
     val available = recognition.available
 
     var state by mutableStateOf(RecitationState.Idle)
@@ -69,7 +74,9 @@ internal class RecitationController(
     private var recited = 0
     private var prompted = 0
     private val mistakes = mutableListOf<RecitationMistake>()
-    private val timings = mutableListOf<RecognitionTiming>()
+    private var pieces = 0
+    private var audioSeconds = 0.0
+    private var recognitionSeconds = 0.0
 
     private var lexicon: Set<String>? = null
 
@@ -102,7 +109,9 @@ internal class RecitationController(
         recited = 0
         prompted = 0
         mistakes.clear()
-        timings.clear()
+        pieces = 0
+        audioSeconds = 0.0
+        recognitionSeconds = 0.0
         previewed.clear()
         debugLog.clear()
         summary = null
@@ -117,7 +126,7 @@ internal class RecitationController(
             }
             listener = recognition.listen(
                 scope, { guide }, ::preview,
-                { words, paused, audioSeconds, seconds -> piece(HeardPiece(words, paused, RecognitionTiming(audioSeconds, seconds))) },
+                ::piece,
                 onSilence = { finish(Res.string.recite_stopped_silence) },
                 onError = { finish(Res.string.recite_error) }
             )
@@ -163,7 +172,7 @@ internal class RecitationController(
         debugLog.expected = null
         if (message != null) onMessage(message)
         if (listened && (recited > 0 || mistakes.isNotEmpty() || prompted > 0)) {
-            summary = RecitationSummary(recited, mistakes.toList(), prompted, timings.toList())
+            summary = RecitationSummary(recited, mistakes.toList(), prompted, pieces, audioSeconds, recognitionSeconds)
         }
     }
 
@@ -190,17 +199,19 @@ internal class RecitationController(
         follow()
     }
 
-    private fun piece(piece: HeardPiece) {
-        timings += piece.timing
+    private fun piece(words: List<HeardWord>, paused: Boolean, audio: Float, seconds: Float) {
+        pieces++
+        audioSeconds += audio.toDouble()
+        recognitionSeconds += seconds.toDouble()
         val current = synced() ?: return
         // A word the previews settled on was heard, even if the finished piece garbled it.
-        val events = current.hear(piece.words, piece.paused).map { event ->
+        val events = current.hear(words, paused).map { event ->
             if (event is RecitationEvent.Missed && event.word in previewed) RecitationEvent.Recited(event.word) else event
         }
         previewed -= events.map { it.word }.toSet()
-        if (Log.isLoggable(Tag, Log.DEBUG)) Log.d(Tag, "events " + events.joinToString(" "))
+        platform.logRecitation { "events " + events.joinToString(" ") }
         val byRef = expected.associateBy { it.ref }
-        debugLog.add(debugPiece(debugLog.nextId, piece.words, events, byRef, piece.timing))
+        debugLog.add(debugPiece(debugLog.nextId, words, events, byRef, audio, seconds))
         val marks = mutableMapOf<WordRef, WordMark>()
         events.forEach { event ->
             when (event) {
@@ -226,16 +237,19 @@ internal class RecitationController(
     }
 
     private fun log(entries: List<RecitationMistake>) {
-        val now = System.currentTimeMillis()
+        val now = currentTimeMillis()
         val lines = entries.joinToString("") { "$now\t${it.word.ref}\t${it.mark.name}\t${it.heard.orEmpty()}\n" }
-        scope.launch(Dispatchers.IO) {
-            runCatching { File(context.filesDir, MistakeLog).appendText(lines) }
+        val file = platform.filesDirectory / MistakeLog
+        scope.launch(IoDispatcher) {
+            // Kotlin/Native's okio throws its own IOException, so catch whatever the write throws.
+            try {
+                SystemFiles.appendingSink(file).buffer().use { it.writeUtf8(lines) }
+            } catch (_: Exception) {
+            }
         }
     }
 
     companion object {
-        private const val Tag = "Recitation"
-
         /** Tab-separated time, `surah:ayah:position`, mark and heard words, one mistake per line. */
         const val MistakeLog = "recitation-mistakes.tsv"
     }
@@ -243,7 +257,7 @@ internal class RecitationController(
 
 /** What a recitation found: each mistake with its ayah, and how quickly the recognizer kept up. */
 @Composable
-internal fun RecitationSummaryDialog(summary: RecitationSummary, onDismiss: () -> Unit) {
+fun RecitationSummaryDialog(summary: RecitationSummary, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.recite_summary_title)) },
@@ -264,13 +278,11 @@ internal fun RecitationSummaryDialog(summary: RecitationSummary, onDismiss: () -
                     }
                     Text(arabicSpeech(line), Modifier.padding(top = 8.dp))
                 }
-                val audio = summary.timings.sumOf { it.audioSeconds.toDouble() }
-                val spent = summary.timings.sumOf { it.seconds.toDouble() }
-                if (summary.timings.isNotEmpty()) {
+                if (summary.pieces > 0) {
                     Text(
                         stringResource(
-                            Res.string.recite_summary_timing, arabicDigits("%.1f".format(java.util.Locale.ROOT, spent / summary.timings.size)).replace('.', '٫'),
-                            arabicDigits("%.1f".format(java.util.Locale.ROOT, audio / summary.timings.size)).replace('.', '٫')
+                            Res.string.recite_summary_timing, arabicDecimal(summary.seconds / summary.pieces),
+                            arabicDecimal(summary.audioSeconds / summary.pieces)
                         ),
                         Modifier.padding(top = 12.dp),
                         style = MaterialTheme.typography.bodySmall
