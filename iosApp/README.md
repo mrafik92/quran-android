@@ -63,6 +63,23 @@ It needs network for the study view and the word card. The system back gesture i
 it closes the reader, the study view and practice, while sheets close with a swipe down and the full-screen
 Downloads dialog with its close button.
 
+## Memory
+
+Every mushaf page has its own font. Compose on iOS keeps each font a font resolver loads registered with Skia for
+as long as that resolver lives, so `BytePageFonts` gives each page font a resolver of its own and the font goes
+with its page. `PageTurns.testTurnPages` turns through pages for watching the app's memory while it does, for
+example with `footprint -p "$(pgrep -f 'Quran.app/Quran( |$)')"` on the host:
+
+```sh
+TEST_RUNNER_PAGE_TURNS=300 xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build/ios-derived test \
+  -only-testing:iosAppUITests/PageTurns/testTurnPages
+```
+
+In a debug build on the simulator the footprint levels off at about 460 to 600 MB after a hundred pages, most of
+it CoreGraphics glyph outlines for the hundred or so page fonts Skia still holds. With one resolver for all fonts it
+grew by about 4 MB a page without limit.
+
 ## Privacy manifest
 
 `iosApp/PrivacyInfo.xcprivacy` declares no tracking and no collected data, and the reasons for the required-reason

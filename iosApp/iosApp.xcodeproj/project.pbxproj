@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		09FED4B446BD58DF150C455A /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = C6D2DD7FE2E0BF5DB2A96B4B /* PrivacyInfo.xcprivacy */; };
+		1B05042CF4777D73226DCED1 /* PageTurns.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73E6059D6446299A02C31AC4 /* PageTurns.swift */; };
 		22EA1CB33A17DCC6FC82406D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F543015C899423D4B01CEB2E /* Assets.xcassets */; };
 		6B2031D9196667F65FD358E5 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 37A6BA4C5AAF06904D9C889E /* InfoPlist.strings */; };
 		E78DD915DBEB75EF1ECB2A51 /* ScreenTour.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2542ED0C839FE76BF5A4281C /* ScreenTour.swift */; };
@@ -28,6 +29,7 @@
 		1C8586F53473734229FA32EE /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		2542ED0C839FE76BF5A4281C /* ScreenTour.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenTour.swift; sourceTree = "<group>"; };
 		323906AFB18147ABEDEBDB38 /* iosAppUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = iosAppUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		73E6059D6446299A02C31AC4 /* PageTurns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PageTurns.swift; sourceTree = "<group>"; };
 		86038AE1032E284E79B32AD6 /* iosApp.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = iosApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8B6C1F485E0CF8BB70C9DDD2 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		A200F24526F2E89B50E53BA7 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -70,6 +72,7 @@
 		FC16215C5E8EEAF655CB992F /* iosAppUITests */ = {
 			isa = PBXGroup;
 			children = (
+				73E6059D6446299A02C31AC4 /* PageTurns.swift */,
 				2542ED0C839FE76BF5A4281C /* ScreenTour.swift */,
 			);
 			path = iosAppUITests;
@@ -214,6 +217,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				1B05042CF4777D73226DCED1 /* PageTurns.swift in Sources */,
 				E78DD915DBEB75EF1ECB2A51 /* ScreenTour.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
