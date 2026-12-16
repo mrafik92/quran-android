@@ -1,6 +1,5 @@
 package io.github.mrafik92.quran
 
-import android.view.accessibility.AccessibilityManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
@@ -35,11 +34,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -52,7 +51,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalAccessibilityManager
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -123,10 +121,8 @@ fun AyahReader(
         ControlsTimeoutMillis, containsIcons = true, containsText = true, containsControls = true
     ) ?: ControlsTimeoutMillis
     // A screen reader user moves through the toolbar one control at a time, so it stays until they tap again.
-    val context = LocalContext.current
-    val exploring = remember(context) {
-        context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
-    }
+    val platform = LocalQuranPlatform.current
+    val exploring = remember(platform) { platform.isScreenReaderOn() }
     LaunchedEffect(controlsVisible, touches, focused, timeout) {
         if (controlsVisible && focused && !exploring) {
             delay(timeout)

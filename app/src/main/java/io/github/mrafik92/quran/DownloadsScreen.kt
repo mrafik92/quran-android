@@ -1,11 +1,5 @@
 package io.github.mrafik92.quran
 
-import android.Manifest
-import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -13,14 +7,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import androidx.core.content.ContextCompat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -41,9 +33,10 @@ private class DeviceStorage(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DownloadsScreen(surahs: List<Surah>, onDismiss: () -> Unit) {
-    val context = LocalContext.current
+    val platform = LocalQuranPlatform.current
+    val downloads = platform.downloads
     val scope = rememberCoroutineScope()
-    val state by DownloadQueue.state.collectAsState()
+    val state by downloads.state.collectAsState()
     val items = remember {
         Reciter.entries.map(DownloadItem::Recitation) +
             (Edition.tafseers + Edition.translations).map(DownloadItem::Text)
@@ -51,25 +44,18 @@ internal fun DownloadsScreen(surahs: List<Surah>, onDismiss: () -> Unit) {
     var measured by remember { mutableIntStateOf(0) }
     val storage by produceState<DeviceStorage?>(null, state.changes, measured) {
         value = withContext(Dispatchers.IO) {
-            val store = Offline.store(context)
+            val store = downloads.store
             DeviceStorage(
                 items.associateWith { it.usage(store, surahs) },
-                Offline.cacheBytes(context),
-                Offline.freeBytes(context)
+                downloads.cacheBytes(),
+                platform.freeBytes()
             )
         }
     }
     var confirmDelete by remember { mutableStateOf<DownloadItem?>(null) }
     var confirmClear by remember { mutableStateOf(false) }
     var pending by remember { mutableStateOf<List<DownloadItem>?>(null) }
-    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-
-    fun start(chosen: List<DownloadItem>) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        DownloadQueue.download(context, chosen)
-    }
+    fun start(chosen: List<DownloadItem>) = downloads.download(chosen)
 
     fun remaining(chosen: List<DownloadItem>): Long? {
         val usage = storage?.usage ?: return null
@@ -80,7 +66,7 @@ internal fun DownloadsScreen(surahs: List<Surah>, onDismiss: () -> Unit) {
     }
 
     fun request(chosen: List<DownloadItem>) {
-        val warnings = downloadWarnings(remaining(chosen), Offline.freeBytes(context), Offline.onMeteredNetwork(context))
+        val warnings = downloadWarnings(remaining(chosen), platform.freeBytes(), platform.onMeteredNetwork())
         if (warnings.isEmpty()) start(chosen) else pending = chosen
     }
 
@@ -127,7 +113,7 @@ internal fun DownloadsScreen(surahs: List<Surah>, onDismiss: () -> Unit) {
             }
         }
         pending?.let { chosen ->
-            DownloadWarningDialog(context, remaining(chosen), onConfirm = {
+            DownloadWarningDialog(remaining(chosen), onConfirm = {
                 pending = null
                 start(chosen)
             }) { pending = null }
@@ -137,16 +123,16 @@ internal fun DownloadsScreen(surahs: List<Surah>, onDismiss: () -> Unit) {
             AlertDialog(
                 onDismissRequest = { confirmDelete = null },
                 title = { Text(stringResource(Res.string.download_delete_title, itemLabel(item))) },
-                text = { Text(stringResource(Res.string.download_delete_body, formatBytes(context, bytes))) },
+                text = { Text(stringResource(Res.string.download_delete_body, platform.formatBytes(bytes))) },
                 confirmButton = {
                     TextButton(onClick = {
                         confirmDelete = null
                         scope.launch {
-                            DownloadQueue.cancel(context, item)
+                            downloads.cancel(item)
                             // Let the download stop writing before its files go.
-                            withTimeoutOrNull(10_000) { DownloadQueue.state.first { it.active != item } }
-                            withContext(Dispatchers.IO) { item.delete(Offline.store(context)) }
-                            DownloadQueue.filesChanged()
+                            withTimeoutOrNull(10_000) { downloads.state.first { it.active != item } }
+                            withContext(Dispatchers.IO) { item.delete(downloads.store) }
+                            downloads.filesChanged()
                         }
                     }) { Text(stringResource(Res.string.delete)) }
                 },
@@ -157,12 +143,12 @@ internal fun DownloadsScreen(surahs: List<Surah>, onDismiss: () -> Unit) {
             AlertDialog(
                 onDismissRequest = { confirmClear = false },
                 title = { Text(stringResource(Res.string.downloads_clear_cache_title)) },
-                text = { Text(stringResource(Res.string.downloads_clear_cache_body, formatBytes(context, storage?.cacheBytes ?: 0L))) },
+                text = { Text(stringResource(Res.string.downloads_clear_cache_body, platform.formatBytes(storage?.cacheBytes ?: 0L))) },
                 confirmButton = {
                     TextButton(onClick = {
                         confirmClear = false
                         scope.launch {
-                            withContext(Dispatchers.IO) { Offline.clearCache(context) }
+                            withContext(Dispatchers.IO) { downloads.clearCache() }
                             measured++
                         }
                     }) { Text(stringResource(Res.string.downloads_clear_cache)) }
@@ -193,7 +179,7 @@ private fun SectionHeading(text: String) {
 
 @Composable
 private fun StorageSummary(storage: DeviceStorage?, state: DownloadsState, onClear: () -> Unit) {
-    val context = LocalContext.current
+    val platform = LocalQuranPlatform.current
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp)) {
         Text(
             stringResource(Res.string.downloads_hint),
@@ -207,11 +193,11 @@ private fun StorageSummary(storage: DeviceStorage?, state: DownloadsState, onCle
         }
         Row(Modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(Res.string.downloads_storage), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text(downloaded?.let { formatBytes(context, it) } ?: "…", style = MaterialTheme.typography.bodyLarge)
+            Text(downloaded?.let { platform.formatBytes(it) } ?: "…", style = MaterialTheme.typography.bodyLarge)
         }
         storage?.let {
             Text(
-                stringResource(Res.string.downloads_free, formatBytes(context, it.freeBytes)),
+                stringResource(Res.string.downloads_free, platform.formatBytes(it.freeBytes)),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodyMedium
             )
@@ -221,10 +207,10 @@ private fun StorageSummary(storage: DeviceStorage?, state: DownloadsState, onCle
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
                 Row {
                     Text(stringResource(Res.string.downloads_cache), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                    Text(storage?.let { formatBytes(context, it.cacheBytes) } ?: "…", style = MaterialTheme.typography.bodyLarge)
+                    Text(storage?.let { platform.formatBytes(it.cacheBytes) } ?: "…", style = MaterialTheme.typography.bodyLarge)
                 }
                 Text(
-                    stringResource(Res.string.downloads_cache_hint, formatBytes(context, Offline.PlayedAudioLimit)),
+                    stringResource(Res.string.downloads_cache_hint, platform.formatBytes(platform.downloads.playedAudioLimit)),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -238,7 +224,7 @@ private fun StorageSummary(storage: DeviceStorage?, state: DownloadsState, onCle
 
 @Composable
 private fun QueueControls(state: DownloadsState) {
-    val context = LocalContext.current
+    val platform = LocalQuranPlatform.current
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -255,11 +241,11 @@ private fun QueueControls(state: DownloadsState) {
             style = MaterialTheme.typography.bodyLarge
         )
         if (state.paused) {
-            TextButton(onClick = { DownloadQueue.resume(context) }) { Text(stringResource(Res.string.download_resume)) }
+            TextButton(onClick = { platform.downloads.resume() }) { Text(stringResource(Res.string.download_resume)) }
         } else {
-            TextButton(onClick = { DownloadQueue.pause(context) }) { Text(stringResource(Res.string.download_pause)) }
+            TextButton(onClick = { platform.downloads.pause() }) { Text(stringResource(Res.string.download_pause)) }
         }
-        TextButton(onClick = { DownloadQueue.cancelAll(context) }) { Text(stringResource(Res.string.download_cancel_all)) }
+        TextButton(onClick = { platform.downloads.cancelAll() }) { Text(stringResource(Res.string.download_cancel_all)) }
     }
 }
 
@@ -271,7 +257,7 @@ private fun DownloadRow(
     onDownload: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val context = LocalContext.current
+    val platform = LocalQuranPlatform.current
     val label = itemLabel(item)
     val queued = item in state.queue
     val live = state.progress.takeIf { item == state.active }
@@ -280,14 +266,14 @@ private fun DownloadRow(
     val estimate = DownloadEstimates.of(item)
     val status = when {
         usage == null -> "…"
-        queued && state.paused -> stringResource(Res.string.download_state_paused, percent(fraction ?: 0f))
+        queued && state.paused -> stringResource(Res.string.download_state_paused, platform.formatPercent(fraction ?: 0f))
         queued && item == state.active && state.waitingForNetwork -> stringResource(Res.string.download_waiting_network)
-        queued && item == state.active -> stringResource(Res.string.download_state_running, percent(fraction ?: 0f), formatBytes(context, bytes))
+        queued && item == state.active -> stringResource(Res.string.download_state_running, platform.formatPercent(fraction ?: 0f), platform.formatBytes(bytes))
         queued -> stringResource(Res.string.download_state_queued)
-        usage.state == OfflineState.Complete -> stringResource(Res.string.download_state_complete, formatBytes(context, bytes))
+        usage.state == OfflineState.Complete -> stringResource(Res.string.download_state_complete, platform.formatBytes(bytes))
         usage.state == OfflineState.Partial ->
-            stringResource(Res.string.download_state_partial, percent(fraction ?: 0f), formatBytes(context, bytes))
-        estimate != null -> stringResource(Res.string.download_state_none, formatBytes(context, estimate))
+            stringResource(Res.string.download_state_partial, platform.formatPercent(fraction ?: 0f), platform.formatBytes(bytes))
+        estimate != null -> stringResource(Res.string.download_state_none, platform.formatBytes(estimate))
         else -> stringResource(Res.string.download_state_none_unknown)
     }
     val failure = state.failures[item]
@@ -314,7 +300,7 @@ private fun DownloadRow(
             }
         }
         if (queued) {
-            IconButton(onClick = { DownloadQueue.cancel(context, item) }) {
+            IconButton(onClick = { platform.downloads.cancel(item) }) {
                 Icon(PlayerIcons.Close, contentDescription = stringResource(Res.string.download_item_cancel, label))
             }
         } else if (usage != null && usage.state != OfflineState.Complete) {
@@ -338,9 +324,10 @@ private fun DownloadRow(
 }
 
 @Composable
-private fun DownloadWarningDialog(context: Context, remaining: Long?, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    val free = remember { Offline.freeBytes(context) }
-    val warnings = remember { downloadWarnings(remaining, free, Offline.onMeteredNetwork(context)) }
+private fun DownloadWarningDialog(remaining: Long?, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    val platform = LocalQuranPlatform.current
+    val free = remember { platform.freeBytes() }
+    val warnings = remember { downloadWarnings(remaining, free, platform.onMeteredNetwork()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.download_warning_title)) },
@@ -350,10 +337,10 @@ private fun DownloadWarningDialog(context: Context, remaining: Long?, onConfirm:
                     Text(
                         when (warning) {
                             DownloadWarning.MobileData -> remaining?.let {
-                                stringResource(Res.string.download_warning_mobile, formatBytes(context, it))
+                                stringResource(Res.string.download_warning_mobile, platform.formatBytes(it))
                             } ?: stringResource(Res.string.download_warning_mobile_unknown)
                             DownloadWarning.LowSpace -> stringResource(
-                                Res.string.download_warning_space, formatBytes(context, free), formatBytes(context, remaining ?: 0L)
+                                Res.string.download_warning_space, platform.formatBytes(free), platform.formatBytes(remaining ?: 0L)
                             )
                         }
                     )

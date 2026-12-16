@@ -6,19 +6,18 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFontFamilyResolver
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.IntSize
@@ -32,15 +31,14 @@ private val recentPages = RecentCache<String, MadaniPage>(8)
 
 @Composable
 internal fun rememberMadaniPage(page: Int, tajweed: Boolean): MadaniPage? {
-    val context = LocalContext.current
-    val assets = context.assets
+    val platform = LocalQuranPlatform.current
     val fonts = LocalFontFamilyResolver.current
     val dark = LocalMushafPalette.current.dark
     val cacheKey = "$page:$tajweed:$dark"
-    return key(page, tajweed, dark, assets) {
+    return key(page, tajweed, dark, platform) {
         produceState(recentPages[cacheKey]) {
             value = value ?: withContext(Dispatchers.IO) {
-                MadaniPage.read(context, page, tajweed, dark)?.also { madani ->
+                MadaniPage.read(platform.assets, platform.pageFonts, page, tajweed, dark)?.also { madani ->
                     // Load the font file here, off the main thread, rather than when the page is first drawn.
                     fonts.preload(madani.font.family)
                     recentPages.put(cacheKey, madani)

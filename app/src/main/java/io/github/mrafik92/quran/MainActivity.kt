@@ -1,9 +1,6 @@
 package io.github.mrafik92.quran
 
 import android.animation.ValueAnimator
-import android.Manifest
-import android.content.ComponentName
-import android.content.pm.PackageManager
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color as AndroidColor
@@ -11,8 +8,6 @@ import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
-import android.view.WindowManager
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -31,7 +26,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -47,15 +41,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.session.MediaController
-import androidx.media3.session.SessionToken
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -69,21 +57,7 @@ import java.util.Locale
 class MainActivity : ComponentActivity() {
     private val quranLoader: QuranLoader by viewModels()
     private val settings by lazy { readerSettings() }
-    private val controllerFuture by lazy {
-        MediaController.Builder(this, SessionToken(this, ComponentName(this, RecitationService::class.java)))
-            .buildAsync()
-    }
-    private var controller by mutableStateOf<MediaController?>(null)
-    private var audioError by mutableStateOf<AudioError?>(null)
-    private var isPlaying by mutableStateOf(false)
-    private var isRepeating by mutableStateOf(false)
-    private var hasPreviousAyah by mutableStateOf(false)
-    private var hasNextAyah by mutableStateOf(false)
-    private var audioTitle by mutableStateOf<String?>(null)
-    private var audioReciter by mutableStateOf<Reciter?>(null)
-    private var audioRange by mutableStateOf<IntRange?>(null)
-    private var recitingAyah by mutableStateOf<VerseKey?>(null)
-    private var speed by mutableFloatStateOf(1f)
+    private lateinit var platform: AndroidQuranPlatform
     private var darkTheme by mutableStateOf(false)
     private var readerForeground by mutableStateOf(false)
     // Recitation stops once the app is no longer visible, such as when the screen locks.
@@ -108,28 +82,10 @@ class MainActivity : ComponentActivity() {
         // Downloads stopped by the app being closed continue from where they were.
         DownloadQueue.restore(this)
         openedInProcess = true
-        controllerFuture.addListener({
-            try {
-                controller = controllerFuture.get().also { player ->
-                    player.setPlaybackSpeed(settings.playbackSpeed)
-                    updatePlaybackState(player)
-                    // A recreated activity (rotation, font size) reconnects to a player that may have already failed.
-                    if (player.playerError != null) showRecitationError()
-                    player.addListener(object : Player.Listener {
-                        override fun onEvents(player: Player, events: Player.Events) {
-                            updatePlaybackState(player)
-                        }
-
-                        override fun onPlayerError(error: PlaybackException) = showRecitationError()
-                    })
-                }
-            } catch (_: Exception) {
-                audioError = AudioError(Res.string.audio_connect_failed)
-            }
-        }, ContextCompat.getMainExecutor(this))
+        platform = AndroidQuranPlatform(this, surahs = { quranLoader.quran?.surahs }, settings.playbackSpeed)
         setContent {
             val palette = if (darkTheme) DarkMushaf else LightMushaf
-            CompositionLocalProvider(LocalMushafPalette provides palette) {
+            CompositionLocalProvider(LocalMushafPalette provides palette, LocalQuranPlatform provides platform) {
                 MaterialTheme(colorScheme = appColorScheme(palette), typography = AppTypography) {
                     OpeningApp(animateOpening)
                 }
@@ -149,72 +105,8 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ValueAnimator.areAnimatorsEnabled()
         else Settings.Global.getFloat(contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f
 
-    private fun updatePlaybackState(player: Player) {
-        isPlaying = player.isPlaying
-        val active = player.playbackState == Player.STATE_READY || player.playbackState == Player.STATE_BUFFERING
-        // Keep the page visible while recitation runs, including buffering between ayat.
-        // Pausing or finishing hands the timeout back to the system.
-        if (player.playWhenReady && active) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        isRepeating = player.repeatMode == Player.REPEAT_MODE_ALL
-        speed = player.playbackParameters.speed
-        audioTitle = player.mediaMetadata.title?.toString()
-        // The queue's artist names the reciter actually playing, which can differ from the one now selected.
-        val artist = player.mediaMetadata.artist?.toString()
-        audioReciter = Reciter.entries.firstOrNull { getString(it.androidLabel) == artist }
-        val count = player.mediaItemCount
-        val first = if (count > 0) VerseKey.parse(player.getMediaItemAt(0).mediaId) else null
-        val last = if (count > 0) VerseKey.parse(player.getMediaItemAt(count - 1).mediaId) else null
-        audioRange = if (first != null && last != null) first.ayah..last.ayah else null
-        // Keep the ayah marked while paused or buffering, and clear it once recitation ends or stops.
-        val current = player.currentMediaItem?.mediaId?.let(VerseKey::parse)
-        recitingAyah = current.takeIf { active }
-        // The queue starts at the ayah that was played, so the ayah before it is added on demand.
-        hasPreviousAyah = player.hasPreviousMediaItem() || (current != null && current.ayah > 1)
-        hasNextAyah = player.hasNextMediaItem()
-    }
-
-    /** Moves the reciter back one ayah. A repeat range wraps to its last ayah, as the player's queue does. */
-    private fun previousAyah() {
-        val player = controller ?: return
-        if (player.hasPreviousMediaItem()) {
-            player.seekToPreviousMediaItem()
-            return
-        }
-        val key = player.currentMediaItem?.mediaId?.let(VerseKey::parse)?.takeIf { it.ayah > 1 } ?: return
-        val surah = quranLoader.quran?.surahs?.getOrNull(key.surah - 1) ?: return
-        val reciter = audioReciter ?: return
-        player.addMediaItem(0, reciter.item(this, surah, VerseKey(key.surah, key.ayah - 1)))
-        player.seekToDefaultPosition(0)
-    }
-
-    private fun play(reciter: Reciter, surah: Surah, range: IntRange, repeat: Boolean) {
-        val player = controller
-        if (player == null) {
-            audioError = AudioError(Res.string.audio_player_unavailable)
-            return
-        }
-        audioError = null
-        player.repeatMode = if (repeat) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
-        player.setMediaItems(range.map { reciter.item(this, surah, VerseKey(surah.number, it)) })
-        player.prepare()
-        player.play()
-    }
-
-    /**
-     * Plays the queue again with [reciter], from the start of the ayah being recited. The range and the repeat mode
-     * stay. Another reciter's recording has different timing, so the position within the ayah can't carry over.
-     */
-    private fun switchReciter(reciter: Reciter) {
-        val player = controller ?: return
-        val keys = (0 until player.mediaItemCount).mapNotNull { VerseKey.parse(player.getMediaItemAt(it).mediaId) }
-        val surah = keys.firstOrNull()?.let { quranLoader.quran?.surahs?.getOrNull(it.surah - 1) } ?: return
-        if (keys.any { it.surah != surah.number }) return
-        val playing = player.playWhenReady
-        player.setMediaItems(keys.map { reciter.item(this, surah, it) }, player.currentMediaItemIndex.coerceAtLeast(0), 0L)
-        player.prepare()
-        player.playWhenReady = playing
-    }
+    private fun play(reciter: Reciter, surah: Surah, range: IntRange, repeat: Boolean) =
+        platform.player.play(reciter, surah, range, repeat)
 
     private fun changeTheme(dark: Boolean) {
         darkTheme = dark
@@ -223,30 +115,8 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun changeSpeed(value: Float) {
-        // ExoPlayer stretches time without changing pitch, so the reciter's voice stays natural.
-        controller?.setPlaybackSpeed(value)
+        platform.player.setSpeed(value)
         settings.playbackSpeed = value
-    }
-
-    // The player keeps the failed queue and position, so Retry can prepare it again.
-    private fun showRecitationError() {
-        audioError = AudioError(Res.string.audio_unavailable, retryable = true)
-    }
-
-    private fun retryPlayback() {
-        val player = controller ?: return
-        audioError = null
-        player.prepare()
-        player.play()
-    }
-
-    private fun stopPlayback() {
-        controller?.apply {
-            stop()
-            clearMediaItems()
-            repeatMode = Player.REPEAT_MODE_OFF
-        }
-        audioError = null
     }
 
     override fun onStart() {
@@ -270,13 +140,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        // Leaving the app with Back ends recitation too. Locking the screen or going Home does not
-        // finish the activity, so playback and the lock-screen controls continue there. A connected car keeps it.
-        if (isFinishing && controller?.sessionExtras?.getBoolean(CAR_CONNECTED) != true) controller?.run {
-            stop()
-            clearMediaItems()
-        }
-        MediaController.releaseFuture(controllerFuture)
+        if (::platform.isInitialized) platform.player.release(isFinishing)
         super.onDestroy()
     }
 
@@ -300,6 +164,7 @@ class MainActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun App(quran: Quran?, loadError: Boolean) {
+        val audio by platform.player.state.collectAsState()
         val restoredAyah = remember(quran) { quran?.let(::savedReadingPosition) }
         var chapter by rememberSaveable { mutableIntStateOf(restoredAyah?.surah ?: 0) }
         var startAyah by rememberSaveable { mutableIntStateOf(restoredAyah?.ayah ?: 1) }
@@ -325,7 +190,7 @@ class MainActivity : ComponentActivity() {
         var revealedWords by rememberSaveable(stateSaver = RevealedWordsSaver) { mutableStateOf(emptySet<WordRef>()) }
         var wordMarks by remember { mutableStateOf(emptyMap<WordRef, WordMark>()) }
         val recitationScope = rememberCoroutineScope()
-        val recitation = remember { RecitationController(applicationContext, recitationScope) }
+        val recitation = remember { RecitationController(applicationContext, platform.recognition, recitationScope) }
         DisposableEffect(recitation) { onDispose { recitation.release() } }
         var showRecitationDebug by rememberSaveable { mutableStateOf(settings.recitationDebug) }
         val changeRecitationDebug = { show: Boolean ->
@@ -382,7 +247,7 @@ class MainActivity : ComponentActivity() {
         }
         // Recitation's few messages, such as a failed microphone, show as a toast since the reader has no snackbar.
         fun tell(message: StringResource, vararg args: Any) {
-            lifecycleScope.launch { Toast.makeText(this@MainActivity, resourceString(message, *args), Toast.LENGTH_SHORT).show() }
+            lifecycleScope.launch { platform.showMessage(resourceString(message, *args)) }
         }
         fun startReciting(content: Quran, from: WordRef) {
             recitation.start(
@@ -396,10 +261,7 @@ class MainActivity : ComponentActivity() {
                         marks.forEach { (word, mark) ->
                             val spelling = recitationWords(content, word).firstOrNull()?.text.orEmpty()
                             val label = if (mark == WordMark.Wrong) Res.string.recite_word_wrong else Res.string.recite_word_missed
-                            lifecycleScope.launch {
-                                @Suppress("DEPRECATION")
-                                view.announceForAccessibility(resourceString(label, spelling))
-                            }
+                            lifecycleScope.launch { platform.announce(resourceString(label, spelling)) }
                         }
                     }
                 },
@@ -440,7 +302,7 @@ class MainActivity : ComponentActivity() {
             saveReadingPosition(key, showAyahHighlight)
         }
         fun jumpToReciter() {
-            val key = recitingAyah ?: return
+            val key = audio.recitingAyah ?: return
             repeatSurah = 0
             open(key, highlight = true)
             jumpToken++
@@ -489,8 +351,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         // An ayah chosen from search or by tapping is highlighted until the reciter moves to its next ayah.
-        LaunchedEffect(recitingAyah) {
-            if (recitingAyah != null) showAyahHighlight = false
+        LaunchedEffect(audio.recitingAyah) {
+            if (audio.recitingAyah != null) showAyahHighlight = false
         }
         // Landscape shows the reader one ayah at a time, full screen.
         val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -572,35 +434,35 @@ class MainActivity : ComponentActivity() {
                     }
                 },
                 bottomBar = {
-                    val title = audioTitle
-                    val error = audioError
+                    val title = audio.title
+                    val error = audio.error
                     val showPlayer = title != null || error != null
                     val playerControls: @Composable RowScope.() -> Unit = {
                         if (error != null) {
                             // Dismiss stops and clears the failed queue, so no stale title or Play stays behind.
-                            AudioErrorControls(stringResource(error.message), if (error.retryable) ::retryPlayback else null, ::stopPlayback)
+                            AudioErrorControls(stringResource(error.message), if (error.retryable) platform.player::retry else null, platform.player::stop)
                         } else {
                             PlayerTitle(
-                                title.orEmpty(), audioReciter, audioRange.takeIf { isRepeating },
+                                title.orEmpty(), audio.reciter, audio.range.takeIf { audio.repeating },
                                 onReciter = { value ->
                                     changeReciter(value)
-                                    if (value != audioReciter) switchReciter(value)
+                                    if (value != audio.reciter) platform.player.switchReciter(value)
                                 },
                                 Modifier.weight(1f).clickable(
-                                    enabled = recitingAyah != null,
+                                    enabled = audio.recitingAyah != null,
                                     onClickLabel = stringResource(Res.string.jump_to_recitation)
                                 ) { jumpToReciter() }
                             )
                             Box {
                                 var choosingSpeed by remember { mutableStateOf(false) }
-                                val speedDescription = stringResource(Res.string.playback_speed, speedLabel(speed))
+                                val speedDescription = stringResource(Res.string.playback_speed, speedLabel(audio.speed))
                                 TextButton(
                                     onClick = { choosingSpeed = true },
                                     modifier = Modifier.semantics { contentDescription = speedDescription }
-                                ) { SpeedText(speed) }
+                                ) { SpeedText(audio.speed) }
                                 DropdownMenu(expanded = choosingSpeed, onDismissRequest = { choosingSpeed = false }) {
                                     listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f).forEach { option ->
-                                        CheckedMenuItem(text = { SpeedText(option) }, selected = option == speed) {
+                                        CheckedMenuItem(text = { SpeedText(option) }, selected = option == audio.speed) {
                                             changeSpeed(option)
                                             choosingSpeed = false
                                         }
@@ -612,31 +474,31 @@ class MainActivity : ComponentActivity() {
                             val transport = IconButtonDefaults.iconButtonColors(contentColor = MaterialTheme.colorScheme.primary)
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 Row {
-                                    IconButton(onClick = ::previousAyah, enabled = hasPreviousAyah, colors = transport) {
+                                    IconButton(onClick = platform.player::previousAyah, enabled = audio.hasPreviousAyah, colors = transport) {
                                         Icon(PlayerIcons.SkipPrevious, contentDescription = stringResource(Res.string.previous_ayah))
                                     }
                                     IconButton(
-                                        onClick = { if (isPlaying) controller?.pause() else controller?.play() },
+                                        onClick = { if (audio.playing) platform.player.pause() else platform.player.resume() },
                                         colors = transport
                                     ) {
                                         Icon(
-                                            if (isPlaying) PlayerIcons.Pause else PlayerIcons.Play,
-                                            contentDescription = if (isPlaying) stringResource(Res.string.pause) else stringResource(Res.string.resume)
+                                            if (audio.playing) PlayerIcons.Pause else PlayerIcons.Play,
+                                            contentDescription = if (audio.playing) stringResource(Res.string.pause) else stringResource(Res.string.resume)
                                         )
                                     }
                                     IconButton(
-                                        onClick = { controller?.seekToNextMediaItem() },
-                                        enabled = hasNextAyah,
+                                        onClick = { platform.player.nextAyah() },
+                                        enabled = audio.hasNextAyah,
                                         colors = transport
                                     ) {
                                         Icon(PlayerIcons.SkipNext, contentDescription = stringResource(Res.string.next_ayah))
                                     }
                                 }
                             }
-                            IconButton(onClick = ::stopPlayback) {
+                            IconButton(onClick = platform.player::stop) {
                                 Icon(
                                     PlayerIcons.Stop,
-                                    contentDescription = if (isRepeating) stringResource(Res.string.stop_repeat) else stringResource(Res.string.stop),
+                                    contentDescription = if (audio.repeating) stringResource(Res.string.stop_repeat) else stringResource(Res.string.stop),
                                     tint = MaterialTheme.colorScheme.primary
                                 )
                             }
@@ -702,7 +564,7 @@ class MainActivity : ComponentActivity() {
                         ayahMode -> {
                             // Start on the ayah the reader was showing: the reciter's if it is on this page,
                             // then a tapped ayah, then the first ayah of the page.
-                            val reciting = recitingAyah
+                            val reciting = audio.recitingAyah
                             val selected = VerseKey(chapter, startAyah)
                             val initial = when {
                                 reciting != null && content.pageIndex(reciting) == pageIndex -> reciting
@@ -712,8 +574,8 @@ class MainActivity : ComponentActivity() {
                             key(jumpToken) { AyahReader(
                                 content,
                                 initial,
-                                followAyah = recitingAyah.takeIf { readerForeground },
-                                recitingAyah = recitingAyah,
+                                followAyah = audio.recitingAyah.takeIf { readerForeground },
+                                recitingAyah = audio.recitingAyah,
                                 tajweed = showTajweed && content.hasTajweed,
                                 choosingRange = repeatSurah != 0,
                                 onAyahShown = { key ->
@@ -740,10 +602,10 @@ class MainActivity : ComponentActivity() {
                             when {
                                 repeatSurah != 0 -> VerseKey(repeatSurah, repeatAyah)
                                 showAyahHighlight -> VerseKey(chapter, startAyah)
-                                else -> recitingAyah
+                                else -> audio.recitingAyah
                             },
                             // While reciting from memory, the page turns with the reciter like it does with audio.
-                            followAyah = (recitation.currentAyah ?: recitingAyah).takeIf { readerForeground },
+                            followAyah = (recitation.currentAyah ?: audio.recitingAyah).takeIf { readerForeground },
                             shadedPassages = if (showPassages) content.shadedPassages.orEmpty() else emptySet(),
                             tajweed = showTajweed && content.hasTajweed,
                             onPage = { index ->
@@ -771,8 +633,7 @@ class MainActivity : ComponentActivity() {
                                         showAyahHighlight = true
                                         saveReadingPosition(key, highlight = true)
                                         val from = recitationWords(content, WordRef(key, 1)).firstOrNull { it.ref !in revealedWords }?.ref
-                                        val micAllowed = ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) ==
-                                            PackageManager.PERMISSION_GRANTED
+                                        val micAllowed = platform.microphone.granted()
                                         when {
                                             from == null -> Unit
                                             recitation.state != RecitationState.Idle -> recitation.retarget(content, from)
@@ -895,7 +756,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private class AudioError(val message: StringResource, val retryable: Boolean = false)
 
 /**
  * The mushaf reader's bottom slot. It keeps one height whether it is idle, shows the player, or asks for the

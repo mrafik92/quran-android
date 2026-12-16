@@ -1,11 +1,7 @@
 package io.github.mrafik92.quran
 
-import android.Manifest
 import android.content.Context
-import android.content.pm.PackageManager
 import android.util.Log
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import org.jetbrains.compose.resources.StringResource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,20 +20,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.io.File
 
 /** One mistake from a recitation, with the word's Tanzil spelling. */
@@ -56,8 +49,12 @@ internal data class RecitationSummary(
  * after a prompt. Mistakes are appended to a local log, keyed by word, for review scheduling.
  */
 @Stable
-internal class RecitationController(private val context: Context, private val scope: CoroutineScope) {
-    val available = WhisperRecognizer.supported && WhisperRecognizer.hasModel(context.assets)
+internal class RecitationController(
+    private val context: Context,
+    private val recognition: RecitationRecognition,
+    private val scope: CoroutineScope
+) {
+    val available = recognition.available
 
     var state by mutableStateOf(RecitationState.Idle)
         private set
@@ -71,9 +68,7 @@ internal class RecitationController(private val context: Context, private val sc
     /** What the recognizer hears, for the debugging panel. */
     val debugLog = RecitationDebugLog()
 
-    private var recognizer: WhisperRecognizer? = null
-    private var detector: SpeechDetector? = null
-    private var listener: RecitationListener? = null
+    private var listener: RecitationRecognition.Listening? = null
     private var tracker: RecitationTracker? = null
     private var expected = emptyList<ExpectedWord>()
     private var revealed: () -> Set<WordRef> = { emptySet() }
@@ -121,22 +116,19 @@ internal class RecitationController(private val context: Context, private val sc
         summary = null
         state = RecitationState.Preparing
         scope.launch {
-            val loaded = recognizer ?: withContext(Dispatchers.IO) {
-                runCatching { WhisperRecognizer.load(context) }.getOrNull()
-            }
-            recognizer = loaded
-            if (detector == null) detector = withContext(Dispatchers.IO) { runCatching { SpeechDetector.load(context) }.getOrNull() }
+            val ready = recognition.prepare()
             if (state != RecitationState.Preparing) return@launch
-            if (loaded == null) {
+            if (!ready) {
                 state = RecitationState.Idle
                 onMessage(Res.string.recite_unavailable)
                 return@launch
             }
-            listener = RecitationListener(
-                loaded, detector, scope, { guide }, ::preview, ::piece,
+            listener = recognition.listen(
+                scope, { guide }, ::preview,
+                { words, paused, audioSeconds, seconds -> piece(HeardPiece(words, paused, RecognitionTiming(audioSeconds, seconds))) },
                 onSilence = { finish(Res.string.recite_stopped_silence) },
                 onError = { finish(Res.string.recite_error) }
-            ).also { it.start() }
+            )
             state = RecitationState.Listening
             follow()
         }
@@ -165,10 +157,7 @@ internal class RecitationController(private val context: Context, private val sc
         state = RecitationState.Idle
         currentAyah = null
         debugLog.clear()
-        recognizer?.close()
-        recognizer = null
-        detector?.close()
-        detector = null
+        recognition.release()
     }
 
     private fun finish(message: StringResource?) {
@@ -263,18 +252,16 @@ internal class RecitationController(private val context: Context, private val sc
 /** The page's start and stop control for recitation, asking for the microphone first when needed. */
 @Composable
 internal fun ReciteButton(state: RecitationState, onStart: () -> Unit, onStop: () -> Unit, onDenied: () -> Unit) {
-    val context = LocalContext.current
+    val microphone = LocalQuranPlatform.current.microphone
     var explaining by remember { mutableStateOf(false) }
-    val request = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) onStart() else onDenied()
-    }
+    val request = microphone.rememberRequest { granted -> if (granted) onStart() else onDenied() }
     val listening = state == RecitationState.Listening
     IconToggleButton(
         checked = state != RecitationState.Idle,
         onCheckedChange = { start ->
             when {
                 !start -> onStop()
-                ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> onStart()
+                microphone.granted() -> onStart()
                 else -> explaining = true
             }
         },
@@ -298,7 +285,7 @@ internal fun ReciteButton(state: RecitationState, onStart: () -> Unit, onStop: (
             confirmButton = {
                 TextButton(onClick = {
                     explaining = false
-                    request.launch(Manifest.permission.RECORD_AUDIO)
+                    request()
                 }) { Text(stringResource(Res.string.continue_action)) }
             },
             dismissButton = { TextButton(onClick = { explaining = false }) { Text(stringResource(Res.string.cancel)) } }
