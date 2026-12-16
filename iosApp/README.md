@@ -7,8 +7,8 @@ A UIKit shell that hosts the shared `QuranApp` from `:shared`, the same screens 
 `IosQuranPlatform` gives the shared screens the bundle's assets and page fonts, `Application Support`, the reader
 settings in user defaults, connectivity from `NWPathMonitor`, VoiceOver, the idle timer, the status bar and
 recitation playback. Downloads (#165) and recognition from memory (#166) are not ported yet: a download fails with
-the Downloads screen's usual message, and practice leaves out the microphone. The app is Arabic and right to left throughout, as on Android, and sets the status bar
-for its own light or dark theme rather than the system's.
+the Downloads screen's usual message, and practice leaves out the microphone. The app is Arabic and right to left
+throughout, as on Android, and sets the status bar for its own light or dark theme rather than the system's.
 
 ## Build
 
@@ -59,7 +59,8 @@ is when it last played. While an ayah plays, the next is fetched and queued behi
 for the network. Speed changes keep the pitch (`AVAudioTimePitchAlgorithmTimeDomain`).
 
 `PlaybackSession` sets the audio session to the playback category in the spoken-audio mode, with the `audio`
-background mode in `Info.plist`, so recitation continues with the screen locked. It pauses for a call or another
+background mode in `Info.plist`, so recitation continues with the screen locked. An ayah fetched while the screen
+is locked runs as a background task, so the app isn't suspended between two ayat. It pauses for a call or another
 app's interruption and plays again when the system says to, and pauses when headphones are unplugged. `NowPlaying`
 shows the surah, ayah and reciter on the lock screen and in Control Center, and handles play, pause, next, previous
 and scrubbing there. The screen stays on while recitation plays, and each ayah played becomes the reading position,
