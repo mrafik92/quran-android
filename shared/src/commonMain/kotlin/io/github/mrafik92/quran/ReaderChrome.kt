@@ -23,21 +23,30 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
-import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.jetbrains.compose.resources.stringResource
 
-internal val ReaderControlSize = 48.dp
+val ReaderControlSize = 48.dp
+
+/** Room for two lines of body text, as the repeat prompt, audio errors and player title wrap, and a touch target. */
+@Composable
+fun playerSlotHeight(): Dp {
+    val lineHeight = MaterialTheme.typography.bodyLarge.lineHeight
+    return with(LocalDensity.current) { maxOf(ReaderControlSize, lineHeight.toDp() * 2) } + 8.dp
+}
 
 /**
  * The reader's single row of chrome: Back to the index at the start, then [content], which holds the place in the
  * mushaf and at most a few actions. Everything is gold on paper so the page stays the loudest thing on screen.
  */
 @Composable
-internal fun ReaderBar(onBack: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+fun ReaderBar(onBack: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     Row(
         modifier.fillMaxWidth().heightIn(min = ReaderControlSize).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -51,7 +60,7 @@ internal fun ReaderBar(onBack: () -> Unit, modifier: Modifier = Modifier, conten
 
 /** Opens the settings sheet. It is the one place for options that are set once and left alone. */
 @Composable
-internal fun SettingsButton(tint: Color, onClick: () -> Unit) {
+fun SettingsButton(tint: Color, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         Icon(PlayerIcons.Tune, contentDescription = stringResource(Res.string.settings), tint = tint)
     }
@@ -63,7 +72,7 @@ internal fun SettingsButton(tint: Color, onClick: () -> Unit) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SettingsSheet(
+fun SettingsSheet(
     dark: Boolean,
     onDark: (Boolean) -> Unit,
     largeText: Boolean,

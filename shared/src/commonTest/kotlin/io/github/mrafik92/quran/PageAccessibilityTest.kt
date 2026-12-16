@@ -1,10 +1,10 @@
 package io.github.mrafik92.quran
 
 import androidx.compose.ui.geometry.Rect
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.Test
 
 class PageAccessibilityTest {
     private val first = VerseKey(2, 283)
@@ -57,7 +57,7 @@ class PageAccessibilityTest {
         for ((index, node) in nodes.withIndex()) {
             for (other in nodes.drop(index + 1)) {
                 val overlap = node.bounds.intersect(other.bounds)
-                assertTrue("${node} overlaps ${other}", overlap.width <= 0f || overlap.height <= 0f)
+                assertTrue(overlap.width <= 0f || overlap.height <= 0f, "$node overlaps $other")
             }
         }
     }

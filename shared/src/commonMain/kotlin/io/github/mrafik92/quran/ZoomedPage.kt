@@ -26,7 +26,7 @@ import org.jetbrains.compose.resources.stringResource
  * Surah titles and the basmala keep their own centered lines.
  */
 @Composable
-internal fun ZoomedMadaniPage(
+fun ZoomedMadaniPage(
     page: MadaniPage,
     quran: Quran,
     selectedAyah: VerseKey?,

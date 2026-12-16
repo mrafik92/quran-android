@@ -12,7 +12,7 @@ import androidx.compose.runtime.setValue
  * shown in the reader's idle footer, never over the page, until it is dismissed or the gesture is used.
  */
 @Stable
-internal class ReaderHints(private val settings: ReaderSettings) {
+class ReaderHints(private val settings: ReaderSettings) {
     var wordMeaningSeen by mutableStateOf(WordMeaning in settings.dismissedHints)
         private set
 
@@ -29,5 +29,5 @@ internal class ReaderHints(private val settings: ReaderSettings) {
 }
 
 @Composable
-internal fun rememberReaderHints(settings: ReaderSettings): ReaderHints =
+fun rememberReaderHints(settings: ReaderSettings): ReaderHints =
     remember(settings) { ReaderHints(settings) }

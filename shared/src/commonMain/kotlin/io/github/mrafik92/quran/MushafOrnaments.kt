@@ -40,10 +40,10 @@ import kotlin.math.min
 import androidx.compose.foundation.Canvas as ComposeCanvas
 
 /** The hizb mark, as the Madani mushaf prints it: an eight-petal flower, which is Amiri's form of it. */
-internal const val HizbMark = "\u06DE"
+const val HizbMark = "\u06DE"
 
 /** Draws [HizbMark] in [amiri] with its ink centered on [x], [y] and its larger side [inkSize] long. */
-internal fun DrawScope.drawHizbMark(amiri: GlyphText, x: Float, y: Float, inkSize: Float, color: Color) {
+fun DrawScope.drawHizbMark(amiri: GlyphText, x: Float, y: Float, inkSize: Float, color: Color) {
     val reference = amiri.inkBounds(HizbMark, 100f)
     val size = 100f * (inkSize / maxOf(reference.width, reference.height, 1f))
     val bounds = amiri.inkBounds(HizbMark, size)
@@ -52,7 +52,7 @@ internal fun DrawScope.drawHizbMark(amiri: GlyphText, x: Float, y: Float, inkSiz
 
 /** The hizb mark beside the page header's quarter label, the same Amiri glyph as in the page margin. */
 @Composable
-internal fun HizbMarkIcon(modifier: Modifier = Modifier) {
+fun HizbMarkIcon(modifier: Modifier = Modifier) {
     val gold = MushafGold
     val amiri = rememberGlyphText(QuranCalligraphy)
     ComposeCanvas(modifier) {
@@ -64,7 +64,7 @@ internal fun HizbMarkIcon(modifier: Modifier = Modifier) {
  * Draws the frame of a surah title across [left]..[right], [top]..[bottom]: a double rule with a tinted band, a
  * hizb mark at each end, and a pointed cartouche [titleWidth] wide in the middle for the title.
  */
-internal fun DrawScope.drawSurahFrame(
+fun DrawScope.drawSurahFrame(
     left: Float,
     top: Float,
     right: Float,
@@ -110,7 +110,7 @@ internal fun DrawScope.drawSurahFrame(
  * Draws a framed surah title on a Madani page line centered at [centerY]. The title is set in Amiri at
  * [textSize], the size of the page's own text scaled to Amiri's smaller letters, and shrinks only to fit.
  */
-internal fun DrawScope.drawSurahHeading(
+fun DrawScope.drawSurahHeading(
     amiri: GlyphText,
     title: String,
     left: Float,
@@ -133,7 +133,7 @@ internal fun DrawScope.drawSurahHeading(
 }
 
 /** Draws the basmala in ink close to the page's text size, kept within its line and [maxWidth]. */
-internal fun DrawScope.drawBasmala(
+fun DrawScope.drawBasmala(
     amiri: GlyphText,
     text: String,
     x: Float,
@@ -155,10 +155,10 @@ internal fun DrawScope.drawBasmala(
 /**
  * The page number in a gold double-ruled frame, followed by the most detailed of [variants] that fits the width
  * the frame is given (for example the juz and the hizb division, then the juz alone, then nothing), each part set
- * apart by a thin rule. Tapping it opens Go to page. [description] is what TalkBack reads.
+ * apart by a thin rule. Tapping it opens Go to page. [description] is what a screen reader reads.
  */
 @Composable
-internal fun PageMarker(
+fun PageMarker(
     page: String,
     variants: List<List<String>>,
     description: String,

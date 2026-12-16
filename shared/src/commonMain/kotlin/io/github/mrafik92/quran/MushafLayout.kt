@@ -8,18 +8,18 @@ import kotlin.math.min
 // platform: each layout is given a way to measure a word's advance width at a text size in pixels.
 
 /** The advance width of a word's glyphs at a text size in pixels. */
-internal typealias MeasureGlyphs = (glyphs: String, size: Float) -> Float
+typealias MeasureGlyphs = (glyphs: String, size: Float) -> Float
 
-internal data class WordPosition(val word: MadaniWord, val x: Float, val bounds: Rect)
-internal data class SelectionArea(val key: VerseKey, val bounds: Rect)
-internal data class LinePosition(
+data class WordPosition(val word: MadaniWord, val x: Float, val bounds: Rect)
+data class SelectionArea(val key: VerseKey, val bounds: Rect)
+data class LinePosition(
     val line: MadaniLine,
     val top: Float,
     val words: List<WordPosition> = emptyList(),
     /** Below 1 only for a line too wide to fit at the page's text size. */
     val scale: Float = 1f
 )
-internal data class PageGeometry(
+data class PageGeometry(
     val lines: List<LinePosition>,
     val selections: List<SelectionArea>,
     val lineHeight: Float,
@@ -29,7 +29,7 @@ internal data class PageGeometry(
     val textSize: Float
 )
 
-internal fun layoutPage(lines: List<MadaniLine>, size: IntSize, measure: MeasureGlyphs): PageGeometry {
+fun layoutPage(lines: List<MadaniLine>, size: IntSize, measure: MeasureGlyphs): PageGeometry {
     val width = size.width.toFloat()
     // The text size is set by the width, so the 15 lines are spread over the height the page has, as in the
     // printed mushaf. A very tall window stops spreading them at about twice the text size.
@@ -86,17 +86,17 @@ internal fun layoutPage(lines: List<MadaniLine>, size: IntSize, measure: Measure
 }
 
 /** Zoom range for large text, relative to the size that fits a full mushaf line across the screen. */
-internal const val MinZoom = 1f
-internal const val MaxZoom = 3f
+const val MinZoom = 1f
+const val MaxZoom = 3f
 
-internal sealed interface ZoomRow {
+sealed interface ZoomRow {
     val top: Float
     data class Words(override val top: Float, val words: List<WordPosition>) : ZoomRow
     data class Heading(override val top: Float, val surah: Int) : ZoomRow
     data class Basmala(override val top: Float) : ZoomRow
 }
 
-internal class ZoomLayout(
+class ZoomLayout(
     val rows: List<ZoomRow>,
     val selections: List<SelectionArea>,
     val lineHeight: Float,
@@ -106,7 +106,7 @@ internal class ZoomLayout(
 )
 
 /** The page's words reflowed across [width] at [zoom] times the page size, with titles and the basmala kept apart. */
-internal fun layoutZoomed(lines: List<MadaniLine>, width: Float, zoom: Float, measure: MeasureGlyphs): ZoomLayout {
+fun layoutZoomed(lines: List<MadaniLine>, width: Float, zoom: Float, measure: MeasureGlyphs): ZoomLayout {
     // A full mushaf line is about 17 ems plus word gaps, so this matches the page size at zoom 1.
     val size = width / 18f * zoom.coerceIn(MinZoom, MaxZoom)
     val lineHeight = size * 1.4f
@@ -171,9 +171,9 @@ internal fun layoutZoomed(lines: List<MadaniLine>, width: Float, zoom: Float, me
 }
 
 /** A word of an ayah set on its own: [source] is the page whose font draws it. */
-internal data class PlacedRun(val word: MadaniWord, val source: MadaniPage, val x: Float, val width: Float, val line: Int)
+data class PlacedRun(val word: MadaniWord, val source: MadaniPage, val x: Float, val width: Float, val line: Int)
 
-internal class AyahLayout(
+class AyahLayout(
     val runs: List<PlacedRun>,
     val lineHeight: Float,
     val height: Float,
@@ -185,7 +185,7 @@ internal class AyahLayout(
  * Picks the largest text size whose wrapped lines fit [width] and [height], down to [minimum], then wraps right to
  * left. [measure] gives a word's advance width in its own page's font.
  */
-internal fun layoutAyah(
+fun layoutAyah(
     words: List<Pair<MadaniWord, MadaniPage>>,
     width: Float,
     height: Float,

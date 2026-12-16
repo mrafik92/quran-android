@@ -41,7 +41,7 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
 /** Something a screen reader stops at on a drawn mushaf page. */
-internal sealed interface PageReadingNode {
+sealed interface PageReadingNode {
     val bounds: Rect
 
     data class Ayah(val key: VerseKey, override val bounds: Rect) : PageReadingNode
@@ -57,7 +57,7 @@ internal sealed interface PageReadingNode {
  * the nodes must not overlap. An ayah covers the lines it has to itself. An ayah without one, which shares every
  * line it is on, covers its widest band. That band is on a shared line, so no other ayah's node covers it.
  */
-internal fun pageReadingNodes(bands: List<SelectionArea>, decorations: List<PageReadingNode>): List<PageReadingNode> {
+fun pageReadingNodes(bands: List<SelectionArea>, decorations: List<PageReadingNode>): List<PageReadingNode> {
     val lines = bands.groupBy { it.bounds.top }
     val ayat = bands.groupBy { it.key }.map { (key, areas) ->
         val own = areas.filter { area -> lines.getValue(area.bounds.top).all { it.key == key } }.map { it.bounds }
@@ -74,19 +74,19 @@ internal fun pageReadingNodes(bands: List<SelectionArea>, decorations: List<Page
 private val StandalonePauseMark = Regex("^[\u06D6-\u06DC\u06DE\u06E9]+$")
 
 /** Whether a space-separated piece of Tanzil's text is only a pause, hizb or sajda mark rather than a word. */
-internal fun isStandaloneMark(word: String) = StandalonePauseMark.matches(word)
+fun isStandaloneMark(word: String) = StandalonePauseMark.matches(word)
 
 /**
  * Splits Tanzil's text of an ayah into its words, leaving out pause marks written as separate words. Returns null
  * when the count differs from the [count] Madani word positions, so a word is never read under another's label.
  */
-internal fun ayahWordSpellings(text: String, count: Int): List<String>? =
+fun ayahWordSpellings(text: String, count: Int): List<String>? =
     text.split(' ').filter { it.isNotEmpty() && !isStandaloneMark(it) }.takeIf { it.size == count }
 
 private val Arabic by lazy { LocaleList("ar") }
 
 /** Text marked as Arabic, so a screen reader reads it with an Arabic voice whatever the system language. */
-internal fun arabicSpeech(text: String) = AnnotatedString(text, listOf(AnnotatedString.Range(SpanStyle(localeList = Arabic), 0, text.length)))
+fun arabicSpeech(text: String) = AnnotatedString(text, listOf(AnnotatedString.Range(SpanStyle(localeList = Arabic), 0, text.length)))
 
 /**
  * Gives a page drawn on a canvas one accessibility node per ayah, surah title and basmala, in reading order.
@@ -97,7 +97,7 @@ internal fun arabicSpeech(text: String) = AnnotatedString(text, listOf(Annotated
  * page's next word like a tap, and its custom action reveals the rest of that ayah instead of listing its words.
  */
 @Composable
-internal fun PageReadingOverlay(
+fun PageReadingOverlay(
     nodes: List<PageReadingNode>,
     page: MadaniPage,
     quran: Quran,
@@ -181,7 +181,7 @@ internal fun PageReadingOverlay(
  * matches the page's words one to one, and how many words are hidden.
  */
 @Composable
-internal fun recallAyahLabel(key: VerseKey, text: String, words: List<WordRef>, hidden: List<WordRef>): String {
+fun recallAyahLabel(key: VerseKey, text: String, words: List<WordRef>, hidden: List<WordRef>): String {
     val shown = ayahWordSpellings(text, words.size)
         ?.filterIndexed { index, _ -> words[index] !in hidden }
         ?.joinToString(" ")

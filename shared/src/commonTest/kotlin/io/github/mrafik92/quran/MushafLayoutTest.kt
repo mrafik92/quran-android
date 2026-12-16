@@ -2,11 +2,10 @@ package io.github.mrafik92.quran
 
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.IntSize
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import java.nio.ByteBuffer
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.test.Test
 import kotlin.math.min
 
 class MushafLayoutTest {
@@ -131,18 +130,31 @@ class MushafLayoutTest {
     fun pageFontReadsItsLineMetricsFromHheaOverTheEm() {
         val head = 12 + 2 * 16
         val hhea = head + 54
-        val bytes = ByteBuffer.allocate(hhea + 36)
-            .putInt(0, 0x00010000).putShort(4, 2)
-            .putInt(12, 0x68656164).putInt(20, head) // 'head'
-            .putInt(28, 0x68686561).putInt(36, hhea) // 'hhea'
-            .putShort(head + 18, 2500)
-            .putShort(hhea + 4, 3000).putShort(hhea + 6, -1500)
-            .array()
+        val bytes = ByteArray(hhea + 36)
+        bytes.putInt(0, 0x00010000)
+        bytes.putShort(4, 2)
+        bytes.putInt(12, 0x68656164) // 'head'
+        bytes.putInt(20, head)
+        bytes.putInt(28, 0x68686561) // 'hhea'
+        bytes.putInt(36, hhea)
+        bytes.putShort(head + 18, 2500)
+        bytes.putShort(hhea + 4, 3000)
+        bytes.putShort(hhea + 6, -1500)
 
         val font = PageFont.of(FontFamily.Default, bytes)
 
         assertEquals(-1.2f, font.ascent)
         assertEquals(0.6f, font.descent)
         assertEquals(50f + 0.3f * 100f, font.centeredBaseline(100f, 50f), 0.0001f)
+    }
+
+    /** Writes [value] big-endian at [index], as a font stores it. */
+    private fun ByteArray.putInt(index: Int, value: Int) {
+        for (i in 0 until 4) this[index + i] = (value shr (24 - 8 * i)).toByte()
+    }
+
+    private fun ByteArray.putShort(index: Int, value: Int) {
+        this[index] = (value shr 8).toByte()
+        this[index + 1] = value.toByte()
     }
 }

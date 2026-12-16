@@ -100,7 +100,7 @@ import kotlinx.coroutines.launch
  * and no more, since the page's text size is set by the width left for it. It stays the same outside practice, so
  * the text doesn't resize or move when practice starts or stops.
  */
-internal val MushafPagePadding = 7.dp
+val MushafPagePadding = 7.dp
 private val HeaderGap = 6.dp
 
 private val PauseMarkSpace = Regex(" (?=[\u06D6-\u06DC])")
@@ -109,7 +109,7 @@ private val ArabicPageDigits = VisualTransformation { text ->
 }
 
 @Composable
-internal fun MushafReader(
+fun MushafReader(
     quran: Quran,
     initialPage: Int,
     selectedAyah: VerseKey?,
@@ -405,7 +405,7 @@ private fun pageJuz(quran: Quran, index: Int): Int {
 private fun fallbackPieces(text: String) = text.replace(PauseMarkSpace, "\u202F").split(' ').filter { it.isNotEmpty() }
 
 /** The text page's words in reading order. Pause, hizb and sajda marks standing alone always stay visible. */
-internal fun fallbackRecallOrder(verses: List<Verse>): List<WordRef> = verses.flatMap { verse ->
+fun fallbackRecallOrder(verses: List<Verse>): List<WordRef> = verses.flatMap { verse ->
     fallbackPieces(verse.text).filterNot(::isStandaloneMark).mapIndexed { index, _ -> WordRef(verse.key, index + 1) }
 }
 

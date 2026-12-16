@@ -3,17 +3,12 @@ package io.github.mrafik92.quran
 import android.content.Context
 import android.util.Log
 import org.jetbrains.compose.resources.StringResource
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,10 +17,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CoroutineScope
@@ -246,50 +238,6 @@ internal class RecitationController(
 
         /** Tab-separated time, `surah:ayah:position`, mark and heard words, one mistake per line. */
         const val MistakeLog = "recitation-mistakes.tsv"
-    }
-}
-
-/** The page's start and stop control for recitation, asking for the microphone first when needed. */
-@Composable
-internal fun ReciteButton(state: RecitationState, onStart: () -> Unit, onStop: () -> Unit, onDenied: () -> Unit) {
-    val microphone = LocalQuranPlatform.current.microphone
-    var explaining by remember { mutableStateOf(false) }
-    val request = microphone.rememberRequest { granted -> if (granted) onStart() else onDenied() }
-    val listening = state == RecitationState.Listening
-    IconToggleButton(
-        checked = state != RecitationState.Idle,
-        onCheckedChange = { start ->
-            when {
-                !start -> onStop()
-                microphone.granted() -> onStart()
-                else -> explaining = true
-            }
-        },
-        colors = IconButtonDefaults.iconToggleButtonColors(
-            containerColor = Color.Transparent,
-            checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MushafGold,
-            checkedContentColor = MushafGold
-        )
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            if (state == RecitationState.Preparing) CircularProgressIndicator(Modifier.size(24.dp), color = MushafGold, strokeWidth = 2.dp)
-            else Icon(PlayerIcons.Mic, stringResource(if (listening) Res.string.recite_stop else Res.string.recite))
-        }
-    }
-    if (explaining) {
-        AlertDialog(
-            onDismissRequest = { explaining = false },
-            title = { Text(stringResource(Res.string.mic_rationale_title)) },
-            text = { Text(stringResource(Res.string.mic_rationale)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    explaining = false
-                    request()
-                }) { Text(stringResource(Res.string.continue_action)) }
-            },
-            dismissButton = { TextButton(onClick = { explaining = false }) { Text(stringResource(Res.string.cancel)) } }
-        )
     }
 }
 

@@ -22,7 +22,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 private data class TajweedRule(
@@ -54,13 +53,13 @@ private val TajweedRules = listOf(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun TajweedLegendDialog(onDismiss: () -> Unit) {
+fun TajweedLegendDialog(onDismiss: () -> Unit) {
     val dark = LocalMushafPalette.current.dark
     val platform = LocalQuranPlatform.current
     val fonts = LocalFontFamilyResolver.current
     // Real mushaf words in the tajweed font, so each rule's color is seen as it appears on the page.
     val examples by produceState<TajweedExamples?>(null, dark) {
-        value = withContext(Dispatchers.IO) {
+        value = withContext(IoDispatcher) {
             TajweedExamples(
                 runCatching {
                     MadaniPage.read(platform.assets, platform.pageFonts, TajweedExamplePage, tajweed = true, dark)

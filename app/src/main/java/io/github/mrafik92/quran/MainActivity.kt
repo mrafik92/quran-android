@@ -37,7 +37,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -800,13 +799,6 @@ private fun ReaderFooter(
             }
         }
     }
-}
-
-/** Room for two lines of body text, as the repeat prompt, audio errors and player title wrap, and a touch target. */
-@Composable
-internal fun playerSlotHeight(): Dp {
-    val lineHeight = MaterialTheme.typography.bodyLarge.lineHeight
-    return with(LocalDensity.current) { maxOf(ReaderControlSize, lineHeight.toDp() * 2) } + 8.dp
 }
 
 /**

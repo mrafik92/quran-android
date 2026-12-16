@@ -16,14 +16,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 
 /** An ayah's characters in a page section's text, from [start] up to but not including [end]. */
-internal data class AyahRange(val key: VerseKey, val start: Int, val end: Int)
+data class AyahRange(val key: VerseKey, val start: Int, val end: Int)
 
 /**
  * Splits each ayah's character range at the text's line breaks. [lines] holds each line's character range and
  * [bounds] gives the area of one line's part of an ayah, or null when that part has nothing to draw. Areas come
  * out in reading order.
  */
-internal fun ayahLineAreas(
+fun ayahLineAreas(
     ayat: List<AyahRange>,
     lines: List<IntRange>,
     bounds: (line: Int, start: Int, end: Int) -> Rect?
@@ -36,7 +36,7 @@ internal fun ayahLineAreas(
 }
 
 /** Meets neighbouring ayat on a line halfway across the space between them, as on the Madani page. */
-internal fun joinAdjacentAreas(areas: List<SelectionArea>): List<SelectionArea> =
+fun joinAdjacentAreas(areas: List<SelectionArea>): List<SelectionArea> =
     areas.mapIndexed { index, area ->
         val bounds = area.bounds
         // RTL order: the previous area on the line sits to the right, the next one to the left.
@@ -47,7 +47,7 @@ internal fun joinAdjacentAreas(areas: List<SelectionArea>): List<SelectionArea> 
         area.copy(bounds = Rect(left, bounds.top, right, bounds.bottom))
     }
 
-internal fun fullWidthHighlightBands(selections: List<SelectionArea>, width: Float): List<SelectionArea> =
+fun fullWidthHighlightBands(selections: List<SelectionArea>, width: Float): List<SelectionArea> =
     selections.mapIndexed { index, area ->
         val bounds = area.bounds
         // RTL order: extend only the outer spans to the column edges.
@@ -57,7 +57,7 @@ internal fun fullWidthHighlightBands(selections: List<SelectionArea>, width: Flo
     }
 
 @Composable
-internal fun rememberAyahHighlight(bands: List<SelectionArea>, selectedAyah: VerseKey?): State<List<Rect>> {
+fun rememberAyahHighlight(bands: List<SelectionArea>, selectedAyah: VerseKey?): State<List<Rect>> {
     val target = remember(bands, selectedAyah) { bands.filter { it.key == selectedAyah }.map { it.bounds } }
     val visible = remember(bands) { mutableStateOf(target) }
     LaunchedEffect(visible, target) {
@@ -73,7 +73,7 @@ internal fun rememberAyahHighlight(bands: List<SelectionArea>, selectedAyah: Ver
     return visible
 }
 
-internal data class HighlightStrip(val start: Rect, val end: Rect) {
+data class HighlightStrip(val start: Rect, val end: Rect) {
     fun at(fraction: Float): Rect = Rect(
         lerp(start.left, end.left, fraction),
         lerp(start.top, end.top, fraction),
@@ -82,7 +82,7 @@ internal data class HighlightStrip(val start: Rect, val end: Rect) {
     )
 }
 
-internal fun pairHighlightBands(start: List<Rect>, end: List<Rect>): List<HighlightStrip> {
+fun pairHighlightBands(start: List<Rect>, end: List<Rect>): List<HighlightStrip> {
     // Split at both shapes' line boundaries so the animation preserves each outline at its endpoint.
     val cuts = ((0..start.size).map { it.toFloat() / start.size } +
         (0..end.size).map { it.toFloat() / end.size }).distinct().sorted()
@@ -105,9 +105,9 @@ private fun List<Rect>.slice(top: Float, bottom: Float): Rect {
  * ([practice]) the page stays plain and [cues] holds a bar of [cueWidth] at [cueX] beside each band instead, inset
  * by up to [maxInset] from the band's top and bottom.
  */
-internal data class AyahMarks(val fills: List<Rect>, val cues: List<Rect>)
+data class AyahMarks(val fills: List<Rect>, val cues: List<Rect>)
 
-internal fun ayahMarks(highlight: List<Rect>, practice: Boolean, cueX: Float, cueWidth: Float, maxInset: Float): AyahMarks =
+fun ayahMarks(highlight: List<Rect>, practice: Boolean, cueX: Float, cueWidth: Float, maxInset: Float): AyahMarks =
     if (!practice) {
         AyahMarks(highlight, emptyList())
     } else {
@@ -122,7 +122,7 @@ internal fun ayahMarks(highlight: List<Rect>, practice: Boolean, cueX: Float, cu
  * it. During recall practice ([fill] off) a high-contrast bar marks it in the reader's side padding, on the right or
  * left as [cueOnRight] says, clear of the glyphs.
  */
-internal fun DrawScope.drawMushafHighlights(
+fun DrawScope.drawMushafHighlights(
     bands: List<SelectionArea>,
     highlight: List<Rect>,
     shadedPassages: Set<VerseKey>,
@@ -148,7 +148,7 @@ internal fun DrawScope.drawMushafHighlights(
  * Marks the word whose meaning card is open with a soft rounded fill behind its glyphs, spanning [left] to
  * [right] on the line from [top] to [bottom].
  */
-internal fun DrawScope.drawPressedWord(left: Float, top: Float, right: Float, bottom: Float, palette: MushafPalette) {
+fun DrawScope.drawPressedWord(left: Float, top: Float, right: Float, bottom: Float, palette: MushafPalette) {
     val height = bottom - top
     val padX = height * 0.08f
     val inset = height * 0.05f
@@ -165,7 +165,7 @@ internal fun DrawScope.drawPressedWord(left: Float, top: Float, right: Float, bo
  * Draws a hidden word as a blank slot the width of its glyphs, spanning [left] to [right] on the line from [top]
  * to [bottom]. [next] marks the word a tap reveals, so the reader can see where recall continues.
  */
-internal fun DrawScope.drawHiddenWord(
+fun DrawScope.drawHiddenWord(
     left: Float, top: Float, right: Float, bottom: Float, next: Boolean, palette: MushafPalette
 ) {
     val height = (bottom - top) * 0.28f
@@ -191,7 +191,7 @@ private val MistakeDark = androidx.compose.ui.graphics.Color(0xFFF2B8B5)
  * of the line tells them apart from plain words without relying on color, which tajweed glyphs keep their own of.
  * Both are kept light, so a mistake is noted without shouting over the ayah.
  */
-internal fun DrawScope.drawWordMark(left: Float, top: Float, right: Float, bottom: Float, mark: WordMark, palette: MushafPalette) {
+fun DrawScope.drawWordMark(left: Float, top: Float, right: Float, bottom: Float, mark: WordMark, palette: MushafPalette) {
     val height = bottom - top
     val stroke = maxOf(height * 0.035f, 1.5.dp.toPx())
     val y = bottom - height * 0.08f

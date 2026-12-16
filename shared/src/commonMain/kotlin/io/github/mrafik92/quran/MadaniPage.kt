@@ -22,7 +22,6 @@ import androidx.compose.ui.platform.LocalFontFamilyResolver
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.min
 
@@ -30,14 +29,14 @@ import kotlin.math.min
 private val recentPages = RecentCache<String, MadaniPage>(8)
 
 @Composable
-internal fun rememberMadaniPage(page: Int, tajweed: Boolean): MadaniPage? {
+fun rememberMadaniPage(page: Int, tajweed: Boolean): MadaniPage? {
     val platform = LocalQuranPlatform.current
     val fonts = LocalFontFamilyResolver.current
     val dark = LocalMushafPalette.current.dark
     val cacheKey = "$page:$tajweed:$dark"
     return key(page, tajweed, dark, platform) {
         produceState(recentPages[cacheKey]) {
-            value = value ?: withContext(Dispatchers.IO) {
+            value = value ?: withContext(IoDispatcher) {
                 MadaniPage.read(platform.assets, platform.pageFonts, page, tajweed, dark)?.also { madani ->
                     // Load the font file here, off the main thread, rather than when the page is first drawn.
                     fonts.preload(madani.font.family)
@@ -49,7 +48,7 @@ internal fun rememberMadaniPage(page: Int, tajweed: Boolean): MadaniPage? {
 }
 
 @Composable
-internal fun MadaniPageBody(
+fun MadaniPageBody(
     page: MadaniPage,
     quran: Quran,
     selectedAyah: VerseKey?,
@@ -195,5 +194,5 @@ internal fun MadaniPageBody(
 }
 
 /** [bounds] in this layout's coordinates, moved into the window's. */
-internal fun LayoutCoordinates.inWindow(bounds: Rect): Rect =
+fun LayoutCoordinates.inWindow(bounds: Rect): Rect =
     Rect(localToWindow(bounds.topLeft), localToWindow(bounds.bottomRight))

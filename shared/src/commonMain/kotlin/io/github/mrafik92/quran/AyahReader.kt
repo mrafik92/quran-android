@@ -316,7 +316,7 @@ private fun MadaniAyah(
 }
 
 @Composable
-internal fun StudyAyahCalligraphy(
+fun StudyAyahCalligraphy(
     verse: Verse, page: Int, tajweed: Boolean, modifier: Modifier = Modifier, fontSize: TextUnit = 27.sp
 ) {
     val source = rememberMadaniPage(page, tajweed)
