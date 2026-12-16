@@ -24,13 +24,34 @@ class ListenerRecognition(
     /** The session listening now, and how to tell its owner that the platform ended it. */
     private var current: Pair<RecitationListener, () -> Unit>? = null
 
+    /** Counts [release] calls, so a [prepare] that was loading meanwhile frees what it loaded rather than keep it. */
+    private var releases = 0
+
     override suspend fun prepare(): Boolean {
+        val generation = releases
         val loaded = recognizer ?: withContext(IoDispatcher) { runCatching { loadRecognizer() }.getOrNull() }
-        recognizer = loaded
-        if (detector == null) detector = withContext(IoDispatcher) { runCatching { loadDetector() }.getOrNull() }
+            ?.let { fresh -> keep(fresh, generation, { recognizer }) { recognizer = it } }
+        if (detector == null) {
+            withContext(IoDispatcher) { runCatching { loadDetector() }.getOrNull() }
+                ?.let { fresh -> keep(fresh, generation, { detector }) { detector = it } }
+        }
         // A new session must not share the recognizer or the detector with the one still stopping.
         stopping?.join()
         return loaded != null && recognizer === loaded
+    }
+
+    /**
+     * Keeps a model [fresh] loaded, unless [release] ran while it loaded, or an overlapping [prepare] already kept
+     * one, in which case [fresh] is freed: only the model held in a field is ever freed again.
+     */
+    private fun <T : AutoCloseable> keep(fresh: T, generation: Int, held: () -> T?, hold: (T) -> Unit): T? {
+        val other = held()
+        if (generation != releases || other != null) {
+            fresh.close()
+            return other.takeIf { generation == releases }
+        }
+        hold(fresh)
+        return fresh
     }
 
     override fun listen(
@@ -62,6 +83,7 @@ class ListenerRecognition(
     }
 
     override fun release() {
+        releases++
         val session = stopping
         stopping = null
         // Free the models' native memory once the session no longer uses them, which may be mid-transcription.
