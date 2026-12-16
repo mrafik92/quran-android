@@ -1,12 +1,12 @@
 package io.github.mrafik92.quran
 
-import java.io.File
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import okio.Path.Companion.toPath
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class RecitationMatcherTest {
-    private val verses = File("src/main/assets/quran-uthmani.txt").readLines()
+    private val verses = bundledTanzilLines()
         .filter { it.firstOrNull()?.isDigit() == true }
         .map(Verse::fromTanzilLine)
         .associateBy { it.key }
@@ -14,12 +14,14 @@ class RecitationMatcherTest {
 
     /** Real recognizer output on correct recitations: reciter and ayah to its pieces of heard words. */
     private val recordings: Map<Pair<String, VerseKey>, List<List<HeardWord>>> =
-        File("src/test/resources/recitation/whisper-base-everyayah.tsv").readLines()
+        SystemFiles.read(TestResourcesPath.toPath() / "recitation/whisper-base-everyayah.tsv") {
+            generateSequence { readUtf8Line() }.toList()
+        }
             .filterNot { it.startsWith("#") }
             .map { it.split('\t') }
             .groupBy { (reciter, key) -> reciter to VerseKey.parse(key)!! }
             .mapValues { (_, rows) ->
-                rows.groupBy { it[2].toInt() }.toSortedMap().values.map { piece ->
+                rows.groupBy { it[2].toInt() }.entries.sortedBy { it.key }.map { (_, piece) ->
                     piece.map { HeardWord(it[3], it[4].toFloat()) }
                 }
             }
@@ -66,8 +68,8 @@ class RecitationMatcherTest {
         }
         // The recognizer sometimes mishears a long, drawn-out ending. Those words stay hidden rather than flagged.
         println("Revealed $revealed of $total words")
-        assertTrue("Revealed $revealed of $total words", revealed >= total * 0.95)
-        assertTrue("False flags $allFlags", allFlags.isEmpty())
+        assertTrue(revealed >= total * 0.95, "Revealed $revealed of $total words")
+        assertTrue(allFlags.isEmpty(), "False flags $allFlags")
     }
 
     @Test
@@ -122,7 +124,7 @@ class RecitationMatcherTest {
     fun lettersThatSoundAlikeAreTheSameWord() {
         // From a phone: بِقُوَّةٍ said six times was heard as بِكُوَةٍ and stayed hidden, and ذِكْرُ was heard as زِكْرُ.
         val (strength, events) = track(expected(VerseKey(19, 12)).drop(1), listOf(heard("خُذِ الْكِتَابَ") + heard("بِكُوَةٍ", 0.77f)))
-        assertTrue(events.toString(), events.all { it is RecitationEvent.Recited })
+        assertTrue(events.all { it is RecitationEvent.Recited }, events.toString())
         assertEquals(3, strength.cursor)
         val (_, mention) = track(expected(VerseKey(19, 2)), listOf(heard("زِكْرُ", 0.97f) + heard("رَحْمَتِ رَبِّكَ")))
         assertEquals(3, mention.count { it is RecitationEvent.Recited })
@@ -158,7 +160,7 @@ class RecitationMatcherTest {
         assertEquals(RecitationEvent.Wrong(words[2].ref, "تَخْرُجُونَ"), events.last())
         // حسنة for حسنا is the recognizer's ending.
         val good = track(expected(VerseKey(18, 2)).drop(13), listOf(heard("أَجْرًا") + heard("حَسَنَةٌ", 0.45f)))
-        assertTrue(good.second.toString(), good.second.size == 2 && good.second.all { it is RecitationEvent.Recited })
+        assertTrue(good.second.size == 2 && good.second.all { it is RecitationEvent.Recited }, good.second.toString())
     }
 
     @Test
@@ -216,7 +218,7 @@ class RecitationMatcherTest {
         assertEquals(12, tracker.preview(ayah).size)
         assertEquals(0, tracker.cursor)
         val events = tracker.hear(ayah)
-        assertTrue(events.toString(), events.all { it is RecitationEvent.Recited })
+        assertTrue(events.all { it is RecitationEvent.Recited }, events.toString())
         assertEquals(WordRef(VerseKey(19, 8), 1), words[tracker.cursor].ref)
         // Saying the ayah's last word again is a repetition, not a wrong start of the next ayah.
         assertTrue(tracker.hear(heard("سَمِيًّا")).isEmpty())
@@ -238,7 +240,7 @@ class RecitationMatcherTest {
             heard("الر", 0.55f) + heard("كِتَابُنَا", 0.6f) + heard("رَيْبَ فِيهِ")
         )
         val second = tracker.hear(heard("هُدَمْكِ", 0.62f) + heard("مُسْلِمِينَ") + heard("الَّذِينَ يُؤْمِنُونَ"))
-        assertTrue((first + second).toString(), (first + second).all { it is RecitationEvent.Recited })
+        assertTrue((first + second).all { it is RecitationEvent.Recited }, (first + second).toString())
         assertEquals(WordRef(VerseKey(2, 3), 3), words[tracker.cursor].ref)
     }
 
@@ -263,9 +265,9 @@ class RecitationMatcherTest {
         val tracker = RecitationTracker(words, lexicon)
         assertTrue(tracker.hear(heard("ك", 0.82f)).isEmpty())
         val events = tracker.hear(heard("رَبِّ أَنَّى يَكُونُ"))
-        assertTrue(events.toString(), events.all { it is RecitationEvent.Recited })
+        assertTrue(events.all { it is RecitationEvent.Recited }, events.toString())
         val padded = RecitationTracker(words.drop(1), lexicon).hear(heard("رَبِّي") + heard("أَنَّى يَكُونُ"))
-        assertTrue(padded.toString(), padded.none { it is RecitationEvent.Wrong })
+        assertTrue(padded.none { it is RecitationEvent.Wrong }, padded.toString())
     }
 
     @Test

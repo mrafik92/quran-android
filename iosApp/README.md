@@ -6,9 +6,9 @@ A UIKit shell that hosts the shared `QuranApp` from `:shared`, the same screens 
 
 `IosQuranPlatform` gives the shared screens the bundle's assets and page fonts, `Application Support`, the reader
 settings in user defaults, connectivity from `NWPathMonitor`, VoiceOver, the idle timer and the status bar.
-Recitation playback (#164), downloads (#165) and recognition from memory (#166) are not ported yet: Play shows the
-player bar's "unavailable" message, a download fails with the Downloads screen's usual message, and practice
-leaves out the microphone. The app is Arabic and right to left throughout, as on Android, and sets the status bar
+Recitation playback (#164) and downloads (#165) are not ported yet: Play shows the player bar's "unavailable"
+message, and a download fails with the Downloads screen's usual message. Recitation from memory runs on the device
+as on Android, when the build carries the models (see below). The app is Arabic and right to left throughout, as on Android, and sets the status bar
 for its own light or dark theme rather than the system's.
 
 ## Build
@@ -62,6 +62,37 @@ TEST_RUNNER_SHOTS_DIR="$PWD/build/ios-shots/tour" xcodebuild -project iosApp/ios
 It needs network for the study view and the word card. The system back gesture is a swipe in from either edge;
 it closes the reader, the study view and practice, while sheets close with a swipe down and the full-screen
 Downloads dialog with its close button.
+
+## Recitation from memory
+
+`IosRecitation.kt` runs the shared `RecitationListener` over whisper.cpp and Silero through cinterop
+(`shared/src/nativeInterop/cinterop/README.md`) and the AVAudioEngine microphone. The microphone in recall practice
+appears when the bundle has `assets/recitation-local/`, which `copy-assets.sh` copies from a checkout with the
+models, and the CPU has the ARMv8.2 instructions the library uses. The first tap explains why the app wants the
+microphone, then iOS asks with `NSMicrophoneUsageDescription`. Listening ends when the app goes to the background.
+While listening the audio session plays and records; afterwards the microphone puts back the category, mode and
+options it found, and deactivates the session only if it activated it and the player isn't playing.
+`-RecitationDebug YES` in the launch arguments logs what the recognizer hears, and `RecitationLog` in user defaults
+the tracker's decisions, both under "Recitation:" in the console.
+
+A debug build plays the file given by the launch argument `-RecitationClip /path/to/clip.wav` in place of the
+microphone, at its recorded pace, then silence, so recitation can be checked in the simulator without a voice.
+`RecitationPractice` in `iosAppUITests` uses it: it hides Al-Ikhlas from 112:1, goes through the explanation and
+the system prompt, recites the clip and waits for the summary, and checks that listening stops in the background.
+Make the clip from Quran Foundation's mirror of EveryAyah into an ignored directory, then run it:
+
+```sh
+mkdir -p build/recitation-clips && cd build/recitation-clips
+for a in 1 2 3 4; do curl -fsSLO "https://mirrors.quranicaudio.com/everyayah/Alafasy_128kbps/11200$a.mp3"; done
+ffmpeg -i 112001.mp3 -i 112002.mp3 -i 112003.mp3 -i 112004.mp3 \
+  -filter_complex 'concat=n=4:v=0:a=1' -ac 1 -ar 16000 alafasy-112.wav
+cd ../..
+xcrun simctl privacy booted reset microphone io.github.mrafik92.quran
+TEST_RUNNER_SHOTS_DIR="$PWD/build/ios-shots" TEST_RUNNER_RECITATION_CLIP="$PWD/build/recitation-clips/alafasy-112.wav" \
+  xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build/ios-derived test \
+  -only-testing:iosAppUITests/RecitationPractice
+```
 
 ## Memory
 

@@ -128,7 +128,8 @@ class RecitationController(
                 scope, { guide }, ::preview,
                 ::piece,
                 onSilence = { finish(Res.string.recite_stopped_silence) },
-                onError = { finish(Res.string.recite_error) }
+                onError = { finish(Res.string.recite_error) },
+                onEnded = { finish(null) }
             )
             state = RecitationState.Listening
             follow()
@@ -199,13 +200,16 @@ class RecitationController(
         follow()
     }
 
-    private fun piece(words: List<HeardWord>, paused: Boolean, audio: Float, seconds: Float) {
+    private fun piece(piece: HeardPiece) {
+        val words = piece.words
+        val audio = piece.timing.audioSeconds
+        val seconds = piece.timing.seconds
         pieces++
         audioSeconds += audio.toDouble()
         recognitionSeconds += seconds.toDouble()
         val current = synced() ?: return
         // A word the previews settled on was heard, even if the finished piece garbled it.
-        val events = current.hear(words, paused).map { event ->
+        val events = current.hear(words, piece.paused).map { event ->
             if (event is RecitationEvent.Missed && event.word in previewed) RecitationEvent.Recited(event.word) else event
         }
         previewed -= events.map { it.word }.toSet()

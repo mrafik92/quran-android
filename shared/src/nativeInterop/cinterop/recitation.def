@@ -1,0 +1,8 @@
+# The recitation recognizer's C interface, app/src/main/cpp/recitation_c.h, from Recitation.xcframework, which
+# scripts/build_ios_recitation.sh builds. shared/build.gradle.kts adds the slice's Headers directory with includeDirs
+# and the slice's directory with -libraryPath for each target.
+package = io.github.mrafik92.quran.cinterop.recitation
+headers = recitation_c.h
+headerFilter = recitation_c.h
+staticLibraries = librecitation.a
+linkerOpts = -framework Accelerate -lc++
