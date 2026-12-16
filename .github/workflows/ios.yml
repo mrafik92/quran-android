@@ -1,0 +1,50 @@
+name: iOS CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    # macOS 26 on Apple silicon, with Xcode 26 and the iOS 26 simulators. CI has no local assets or recitation
+    # models, so the app builds with the Tanzil text and Amiri Quran only, as an APK from CI does.
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install Android SDK packages
+        run: |
+          # Gradle configures the Android app and library alongside the iOS targets.
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+          yes | "$sdkmanager" --licenses > /dev/null
+          "$sdkmanager" 'platforms;android-36' 'build-tools;35.0.0'
+      - run: xcodebuild -version
+      - name: Run the shared tests in the iOS simulator
+        run: ./gradlew :shared:iosSimulatorArm64Test
+      - name: Build the iOS app for the simulator
+        run: |
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios-derived \
+            CODE_SIGNING_ALLOWED=NO build
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ios-test-results
+          path: shared/build/test-results/iosSimulatorArm64Test
+          if-no-files-found: ignore
