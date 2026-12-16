@@ -34,7 +34,7 @@ class HardwareInputTest {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 val pager = rememberPagerState(initialPage = 5) { 10 }
                 page = pager.currentPage
-                HorizontalPager(pager, Modifier.fillMaxSize().testTag("pager").pagerKeys(pager) { UnavailablePlayer() }) {
+                HorizontalPager(pager, Modifier.fillMaxSize().testTag("pager").pagerKeys(pager) { IdlePlayer() }) {
                     Text("$it")
                 }
             }
@@ -63,7 +63,7 @@ class HardwareInputTest {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 val pager = rememberPagerState(initialPage = 5) { 10 }
                 page = pager.currentPage
-                HorizontalPager(pager, Modifier.fillMaxSize().testTag("pager").pagerKeys(pager) { UnavailablePlayer() }) {
+                HorizontalPager(pager, Modifier.fillMaxSize().testTag("pager").pagerKeys(pager) { IdlePlayer() }) {
                     Text("$it")
                 }
                 // As the surah panel does: drawn over the reader in its own layer, so the pager keeps focus.
@@ -92,7 +92,7 @@ class HardwareInputTest {
             BackHandler(screenOpen) { screenOpen = false }
             val pager = rememberPagerState { 10 }
             page = pager.currentPage
-            HorizontalPager(pager, Modifier.fillMaxSize().pagerKeys(pager) { UnavailablePlayer() }) { Box(Modifier.fillMaxSize()) }
+            HorizontalPager(pager, Modifier.fillMaxSize().pagerKeys(pager) { IdlePlayer() }) { Box(Modifier.fillMaxSize()) }
             if (dialogOpen) {
                 DismissOnBack { dialogOpen = false }
                 Dialog(onDismissRequest = { dialogOpen = false }) { Text("dialog") }
