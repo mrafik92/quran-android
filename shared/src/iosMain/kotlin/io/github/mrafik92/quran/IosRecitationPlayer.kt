@@ -42,6 +42,8 @@ import platform.CoreMedia.CMTimeMakeWithSeconds
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSOperationQueue
 import platform.Foundation.NSURL
+import platform.UIKit.UIApplication
+import platform.UIKit.UIBackgroundTaskInvalid
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
 
@@ -242,7 +244,8 @@ class IosRecitationPlayer(
         publish()
         scope.launch {
             val file = try {
-                audioFile(current.reciter, current.current)
+                // Locked, the app keeps running only while audio plays, so the fetch asks for time to finish.
+                inBackgroundTask { audioFile(current.reciter, current.current) }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -465,3 +468,18 @@ class IosRecitationPlayer(
 @OptIn(ExperimentalForeignApi::class)
 private fun kotlinx.cinterop.CValue<CMTime>.seconds(): Double? = CMTimeGetSeconds(this).takeIf { it.isFinite() }
 
+/** Runs [block] with background time from iOS, so it can finish when the screen locks between two ayat. */
+private suspend fun <T> inBackgroundTask(block: suspend () -> T): T {
+    val app = UIApplication.sharedApplication
+    var task = UIBackgroundTaskInvalid
+    fun end() {
+        if (task != UIBackgroundTaskInvalid) app.endBackgroundTask(task)
+        task = UIBackgroundTaskInvalid
+    }
+    task = app.beginBackgroundTaskWithName("Recitation", expirationHandler = { end() })
+    try {
+        return block()
+    } finally {
+        end()
+    }
+}
