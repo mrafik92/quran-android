@@ -56,6 +56,34 @@ class HardwareInputTest {
     }
 
     @Test
+    fun keysLeaveThePageAloneUnderAPanelInTheSameLayer() = runComposeUiTest {
+        var panelOpen by mutableStateOf(true)
+        var page = -1
+        setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                val pager = rememberPagerState(initialPage = 5) { 10 }
+                page = pager.currentPage
+                HorizontalPager(pager, Modifier.fillMaxSize().testTag("pager").pagerKeys(pager) { UnavailablePlayer() }) {
+                    Text("$it")
+                }
+                // As the surah panel does: drawn over the reader in its own layer, so the pager keeps focus.
+                DismissOnBack(panelOpen) { panelOpen = false }
+            }
+        }
+        waitForIdle()
+        onNodeWithTag("pager").performKeyInput { pressKey(Key.DirectionLeft) }
+        assertFalse(HardwareKeys.pageDown())
+        waitForIdle()
+        assertEquals(5, page)
+        assertTrue(HardwareKeys.escape())
+        waitForIdle()
+        assertFalse(panelOpen)
+        onNodeWithTag("pager").performKeyInput { pressKey(Key.DirectionLeft) }
+        waitForIdle()
+        assertEquals(6, page)
+    }
+
+    @Test
     fun escapeClosesTheDialogOnTopBeforeTheScreenBeneath() = runComposeUiTest {
         var screenOpen by mutableStateOf(true)
         var dialogOpen by mutableStateOf(true)

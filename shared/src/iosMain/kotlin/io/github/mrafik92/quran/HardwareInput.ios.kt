@@ -58,8 +58,12 @@ internal fun Modifier.pagerKeys(pager: PagerState, player: () -> RecitationPlaye
     return onKeyEvent { event ->
         if (event.type != KeyEventType.KeyDown || event.hasModifier()) return@onKeyEvent false
         when (event.key) {
-            Key.DirectionLeft -> turn(1)
-            Key.DirectionRight -> turn(-1)
+            // A menu or the surah panel can cover the pager without taking focus from it. The page beneath stays
+            // put, as it does for Page Up and Page Down.
+            Key.DirectionLeft, Key.DirectionRight -> {
+                if (BackHandlers.overlayOpen()) return@onKeyEvent false
+                turn(if (event.key == Key.DirectionLeft) 1 else -1)
+            }
             Key.Spacebar -> {
                 // Space pauses and resumes what the player holds; it starts nothing new.
                 val recitation = player()

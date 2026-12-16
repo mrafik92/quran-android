@@ -216,6 +216,8 @@ internal fun SurahPanelHost(
     val setOpen by rememberUpdatedState(onOpenChange)
     LaunchedEffect(open) { progress.animateTo(if (open) 1f else 0f, tween(220)) }
     BackHandler(open) { setOpen(false) }
+    // On iOS this marks the panel as covering the reader, so the page keys leave the page beneath it alone.
+    DismissOnBack(open) { setOpen(false) }
     val gridState = rememberLazyListState()
     LaunchedEffect(open, currentSurah) {
         if (open && quran != null && currentSurah != null) {
