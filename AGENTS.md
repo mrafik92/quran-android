@@ -98,6 +98,55 @@ The upload certificate SHA-256 is `d321cc87f04a9add6241ad716a65bacf415c83d24e515
 
 On the device, check a Madani page, the Tajweed and Passages toggles, and that recitation practice offers the microphone. Increase `versionCode` for every upload.
 
+## iOS and macOS
+
+The [iOS and macOS epic](https://github.com/mrafik92/quran-android/issues/159) runs the shared Compose app from `:shared` on iPhone, iPad and Apple silicon Macs. `iosApp/` is a UIKit shell that hosts it, and `iosApp/README.md` covers its build phases, fonts, memory and project file. Code for iOS alone goes in `shared/src/iosMain` or `iosApp/`; give a shared screen an `expect` function with an Android `actual` that keeps Android's behaviour.
+
+- Use Xcode 26 or later with an iOS simulator runtime, plus JDK 21 and the Android SDK as above, since the Xcode build runs Gradle. Build and run on a simulator of your own rather than one somebody has open, and delete it afterwards:
+
+  ```sh
+  (
+    set -eu
+    udid=$(xcrun simctl create Quran-check "iPhone 17 Pro")
+    xcrun simctl boot "$udid"
+    xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -destination "platform=iOS Simulator,id=$udid" \
+      -derivedDataPath build/ios-derived build
+    xcrun simctl install "$udid" build/ios-derived/Build/Products/Debug-iphonesimulator/Quran.app
+    xcrun simctl launch "$udid" io.github.mrafik92.quran
+  )
+  ```
+
+- Before opening a PR that touches `:shared` or `iosApp/`, also run `./gradlew :shared:iosSimulatorArm64Test -PiosTestDevice=<udid>` and the simulator build. The **iOS CI** workflow runs both on macOS 26 with Xcode 26.6 for every pull request and push to main, without the local assets. `iosApp/scripts/run-steps.sh` sets the reader's saved settings and drives one screen with taps, keys and screenshots; the README shows the study smoke tests it covers. Attach simulator screenshots for reader, study and iPad layout changes.
+- The bundle copies the local Madani, passage and recitation assets when they are present, about 500 MB with all of them. The App Store takes that size, but the content terms for each asset apply to a TestFlight or App Store build as they do to a Play build.
+- On a Mac the app runs as a "Designed for iPad" app (`SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD`). Running it there, on a device, or from TestFlight needs a signing team. Keep the team out of git: choose it in Xcode only for a local run and don't commit the project change, or pass `DEVELOPMENT_TEAM=<team id>` to `xcodebuild`.
+
+### TestFlight
+
+Shipping to TestFlight needs a membership in the Apple Developer Program, an App Store Connect record for the bundle ID `io.github.mrafik92.quran` with the Arabic name, the privacy answers that match `iosApp/PrivacyInfo.xcprivacy`, and "iPhone and iPad Apps on Apple Silicon Macs" left on in the record's pricing and availability. Xcode's automatic signing creates the distribution certificate and profile in the team. Upload with an App Store Connect API key with the App Manager role. Keep its `.p8` file in the signing directory above with mode 600 and its key ID and issuer ID in the password manager, never in git or in a workflow log. [#167](https://github.com/mrafik92/quran-android/issues/167) tracks the account, the first upload and the device checks.
+
+Set `MARKETING_VERSION` to the app's `versionName` in `iosApp/project.yml`, increase `CURRENT_PROJECT_VERSION` for every upload, and run `xcodegen generate` in `iosApp/`. Then archive and upload:
+
+```sh
+(
+  set -eu
+  python3 scripts/check_quran.py
+  team=XXXXXXXXXX  # The Developer Program team ID.
+  key_id=XXXXXXXXXX issuer=00000000-0000-0000-0000-000000000000
+  signing_dir="$HOME/.local/share/quran-android/signing"
+  archive=build/ios/Quran.xcarchive
+  xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Release \
+    -destination 'generic/platform=iOS' -archivePath "$archive" DEVELOPMENT_TEAM="$team" \
+    -allowProvisioningUpdates archive
+  # Exports for App Store Connect and uploads, with iosApp/ExportOptions.plist.
+  xcodebuild -exportArchive -archivePath "$archive" -exportOptionsPlist iosApp/ExportOptions.plist \
+    -exportPath build/ios/export -allowProvisioningUpdates \
+    -authenticationKeyPath "$signing_dir/AuthKey_$key_id.p8" -authenticationKeyID "$key_id" \
+    -authenticationKeyIssuerID "$issuer"
+)
+```
+
+Once App Store Connect has processed the build, add it to an internal TestFlight group, then install it from TestFlight on an iPhone, an iPad and an Apple silicon Mac. Run the smoke test on the iPhone. On the iPad and the Mac, also check window resizing, the arrow and Page Up/Down keys, Escape, and right-click on a word.
+
 ## Content and playback
 
 - Keep the Tanzil Uthmani file byte-for-byte with its original notice. On content updates, fetch from the primary provider, update the checksum after review, run the asset check, and spot-check surahs 1, 2, 9 and 114.
