@@ -2,7 +2,20 @@ name: iOS CI
 on:
   push:
     branches: [main]
+    # Documentation, the content backend and the other workflows don't reach the iOS build.
+    paths-ignore:
+      - '**.md'
+      - 'backend/**'
+      - '.github/workflows/android.yml'
+      - '.github/workflows/content-sync.yml'
+      - '.github/workflows/release.yml'
   pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'backend/**'
+      - '.github/workflows/android.yml'
+      - '.github/workflows/content-sync.yml'
+      - '.github/workflows/release.yml'
 
 permissions:
   contents: read
@@ -16,7 +29,7 @@ jobs:
     # macOS 26 on Apple silicon, with Xcode 26 and the iOS 26 simulators. CI has no local assets or recitation
     # models, so the app builds with the Tanzil text and Amiri Quran only, as an APK from CI does.
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 45
     env:
       DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
@@ -28,6 +41,13 @@ jobs:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v4
+      # Kotlin/Native keeps its compiler, LLVM and the prebuilt platform library caches in ~/.konan, outside the
+      # Gradle home that setup-gradle caches. Without it every run downloads them and rebuilds the caches.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('build.gradle.kts') }}
+          restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
       - name: Install Android SDK packages
         run: |
           # Gradle configures the Android app and library alongside the iOS targets.
