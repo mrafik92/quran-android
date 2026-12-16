@@ -12,9 +12,9 @@
 		22EA1CB33A17DCC6FC82406D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F543015C899423D4B01CEB2E /* Assets.xcassets */; };
 		37BCFDB19C711073B2F6C3F6 /* RecitationPractice.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4424CB35C06A7E201B609DD /* RecitationPractice.swift */; };
 		6B2031D9196667F65FD358E5 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 37A6BA4C5AAF06904D9C889E /* InfoPlist.strings */; };
-		E319DC584B52D4A72A880CC7 /* DownloadChecks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03E47A3AC613779538491B82 /* DownloadChecks.swift */; };
 		83EA27BD699342C3C5194974 /* PlaybackTour.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70F5CE7A6A6EF5FD8CFD9AC7 /* PlaybackTour.swift */; };
 		98867F4B9A3025567FDD979E /* Steps.swift in Sources */ = {isa = PBXBuildFile; fileRef = F23E6BBD584381736D8C9C1E /* Steps.swift */; };
+		E319DC584B52D4A72A880CC7 /* DownloadChecks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03E47A3AC613779538491B82 /* DownloadChecks.swift */; };
 		E78DD915DBEB75EF1ECB2A51 /* ScreenTour.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2542ED0C839FE76BF5A4281C /* ScreenTour.swift */; };
 		FDE52B8D57A097A60A4CF366 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B6C1F485E0CF8BB70C9DDD2 /* AppDelegate.swift */; };
 /* End PBXBuildFile section */
