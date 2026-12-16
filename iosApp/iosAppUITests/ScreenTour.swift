@@ -58,8 +58,7 @@ final class ScreenTour: XCTestCase {
         tap("=تمّ")
         tap("=التنزيلات")
         shot("12-downloads.png", after: 3)
-        // The Downloads screen is a full-screen dialog, which the iOS back gesture doesn't reach.
-        tap("=إغلاق")
+        back()
         tap("اضغط للانتقال إلى صفحة أخرى")
         Thread.sleep(forTimeInterval: 1)
         app.typeText("49")

@@ -205,6 +205,7 @@ private fun AyahWordsDialog(page: MadaniPage, quran: Quran, key: VerseKey, onWor
     val pageFont = page.font.family
     val pageFontResolver = page.font.layoutResolver
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        DismissOnBack(onDismiss = onDismiss)
         AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(Res.string.ayah_words_title, arabicNumber(key.ayah))) },

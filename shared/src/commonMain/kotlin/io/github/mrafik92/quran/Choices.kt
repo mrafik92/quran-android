@@ -66,6 +66,7 @@ private fun <T> ChoiceMenu(
     onPick: (T) -> Unit,
     section: (@Composable (T) -> String)? = null
 ) {
+    DismissOnBack(expanded, onDismiss)
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         var previousTitle: String? = null
         options.forEach { option ->

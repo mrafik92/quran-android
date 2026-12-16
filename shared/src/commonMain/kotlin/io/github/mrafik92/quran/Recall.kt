@@ -107,6 +107,7 @@ fun ReciteButton(state: RecitationState, onStart: () -> Unit, onStop: () -> Unit
         }
     }
     if (explaining) {
+        DismissOnBack { explaining = false }
         AlertDialog(
             onDismissRequest = { explaining = false },
             title = { Text(stringResource(Res.string.mic_rationale_title)) },

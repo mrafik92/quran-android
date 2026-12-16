@@ -262,6 +262,7 @@ class RecitationController(
 /** What a recitation found: each mistake with its ayah, and how quickly the recognizer kept up. */
 @Composable
 fun RecitationSummaryDialog(summary: RecitationSummary, onDismiss: () -> Unit) {
+    DismissOnBack(onDismiss = onDismiss)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.recite_summary_title)) },

@@ -1,0 +1,72 @@
+name: iOS CI
+on:
+  push:
+    branches: [main]
+    # Documentation, the content backend and the other workflows don't reach the iOS build.
+    paths-ignore:
+      - '**.md'
+      - 'backend/**'
+      - '.github/workflows/android.yml'
+      - '.github/workflows/content-sync.yml'
+      - '.github/workflows/release.yml'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'backend/**'
+      - '.github/workflows/android.yml'
+      - '.github/workflows/content-sync.yml'
+      - '.github/workflows/release.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    # macOS 26 on Apple silicon, with Xcode 26 and the iOS 26 simulators. CI has no local assets or recitation
+    # models, so the app builds with the Tanzil text and Amiri Quran only, as an APK from CI does.
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      # Kotlin/Native keeps its compiler, LLVM and the prebuilt platform library caches in ~/.konan, outside the
+      # Gradle home that setup-gradle caches. Without it every run downloads them and rebuilds the caches.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('build.gradle.kts') }}
+          restore-keys: konan-${{ runner.os }}-${{ runner.arch }}-
+      - name: Install Android SDK packages
+        run: |
+          # Gradle configures the Android app and library alongside the iOS targets.
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -path '*/bin/sdkmanager' | sort -V | tail -n 1)"
+          yes | "$sdkmanager" --licenses > /dev/null
+          "$sdkmanager" 'platforms;android-36' 'build-tools;35.0.0'
+      - run: xcodebuild -version
+      - name: Run the shared tests in the iOS simulator
+        run: ./gradlew :shared:iosSimulatorArm64Test
+      - name: Build the iOS app for the simulator
+        run: |
+          # The shared framework has an Apple silicon simulator slice only, and Compose's resource sync fails when
+          # Xcode asks for x86_64 too, as a generic destination does.
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build/ios-derived \
+            ARCHS=arm64 CODE_SIGNING_ALLOWED=NO build
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ios-test-results
+          path: shared/build/test-results/iosSimulatorArm64Test
+          if-no-files-found: ignore

@@ -222,6 +222,7 @@ private fun StudyNoteDialog(
     onOptions: (StudyOptions) -> Unit,
     onDismiss: () -> Unit
 ) {
+    DismissOnBack(onDismiss = onDismiss)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {

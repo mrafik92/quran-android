@@ -129,7 +129,9 @@ internal fun AyahSheet(
     // Open at half height so the page stays in view; drag up for the full ayah and its tafseer. Expanded, the
     // sheet fills the screen below the status bar, so it keeps the same stops while the tafseer loads.
     val statusBar = WindowInsets.statusBars.getTop(LocalDensity.current)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState()) {
+    val sheetState = rememberModalBottomSheetState()
+    DismissSheetOnBack(sheetState, onDismiss)
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
             Column(
                 Modifier.fillMaxHeightBelow(statusBar).verticalScroll(rememberScrollState())

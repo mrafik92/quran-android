@@ -371,6 +371,7 @@ private fun App(
                                 onClick = { choosingSpeed = true },
                                 modifier = Modifier.semantics { contentDescription = speedDescription }
                             ) { SpeedText(audio.speed) }
+                            DismissOnBack(choosingSpeed) { choosingSpeed = false }
                             DropdownMenu(expanded = choosingSpeed, onDismissRequest = { choosingSpeed = false }) {
                                 listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f).forEach { option ->
                                     CheckedMenuItem(text = { SpeedText(option) }, selected = option == audio.speed) {

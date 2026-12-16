@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -97,10 +98,21 @@ fun ZoomedMadaniPage(
                 }
             })
         }
+        val pressWord = { point: Offset ->
+            val pressed = layout.rows.asSequence().filterIsInstance<ZoomRow.Words>().flatMap { it.words.asSequence() }
+                .firstOrNull { !it.word.marker && it.bounds.contains(point) }
+            val recalling = practice
+            when {
+                pressed == null -> Unit
+                recalling != null && recalling.isHidden(pressed.word.ref) -> recalling.onSelectStart(pressed.word.key)
+                else -> showWord(pressed.word, placement[0]?.inWindow(pressed.bounds) ?: pressed.bounds)
+            }
+        }
         Box(Modifier.fillMaxWidth().verticalScroll(scroll)) { Canvas(
             Modifier.fillMaxWidth()
                 .height(with(density) { layout.height.toDp() })
                 .onGloballyPositioned { placement[0] = it }
+                .onSecondaryClick(layout, pressWord)
                 .pointerInput(layout) {
                     detectTapGestures(
                         onTap = { point ->
@@ -111,16 +123,7 @@ fun ZoomedMadaniPage(
                                 layout.selections.firstOrNull { it.bounds.contains(point) }?.let { selectAyah(it.key) }
                             }
                         },
-                        onLongPress = { point ->
-                            val pressed = layout.rows.asSequence().filterIsInstance<ZoomRow.Words>().flatMap { it.words.asSequence() }
-                                .firstOrNull { !it.word.marker && it.bounds.contains(point) }
-                            val recalling = practice
-                            when {
-                                pressed == null -> Unit
-                                recalling != null && recalling.isHidden(pressed.word.ref) -> recalling.onSelectStart(pressed.word.key)
-                                else -> showWord(pressed.word, placement[0]?.inWindow(pressed.bounds) ?: pressed.bounds)
-                            }
-                        }
+                        onLongPress = pressWord
                     )
                 }
         ) {
