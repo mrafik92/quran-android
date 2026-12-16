@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
+import okio.Path
 import org.jetbrains.compose.resources.StringResource
 
 /**
@@ -23,6 +24,9 @@ interface QuranPlatform {
     val downloads: Downloads
     val recognition: RecitationRecognition
     val microphone: MicrophoneAccess
+
+    /** The app's private files, kept until the app is removed, such as recitation's mistake log. */
+    val filesDirectory: Path
 
     /** Whether the device has a connection that reaches the internet. */
     fun online(): Boolean
@@ -50,6 +54,12 @@ interface QuranPlatform {
 
     /** Keeps the screen from sleeping while [on], such as while recitation plays. */
     fun keepScreenOn(on: Boolean)
+
+    /** Hides the status and navigation bars while [hidden], as the full-screen ayah reader does. A swipe shows them. */
+    fun hideSystemBars(hidden: Boolean)
+
+    /** Writes [message] to the platform's log for recitation, when its debug logging is on. */
+    fun logRecitation(message: () -> String)
 }
 
 val LocalQuranPlatform = staticCompositionLocalOf<QuranPlatform> { error("No QuranPlatform provided") }

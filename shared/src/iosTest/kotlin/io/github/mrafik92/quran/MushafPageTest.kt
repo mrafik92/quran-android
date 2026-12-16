@@ -94,6 +94,7 @@ private class TestPlatform(override val assets: AppAssets) : QuranPlatform {
     override val downloads get() = error("Not used")
     override val recognition get() = error("Not used")
     override val microphone get() = error("Not used")
+    override val filesDirectory get() = SystemTemporaryDirectory
     override fun online() = false
     override fun onMeteredNetwork() = false
     override fun freeBytes() = 0L
@@ -103,4 +104,6 @@ private class TestPlatform(override val assets: AppAssets) : QuranPlatform {
     override fun announce(message: String) = Unit
     override fun showMessage(message: String) = Unit
     override fun keepScreenOn(on: Boolean) = Unit
+    override fun hideSystemBars(hidden: Boolean) = Unit
+    override fun logRecitation(message: () -> String) = Unit
 }

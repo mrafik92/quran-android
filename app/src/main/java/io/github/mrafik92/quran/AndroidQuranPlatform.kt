@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.util.Log
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
 import android.widget.Toast
@@ -13,6 +14,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
@@ -24,6 +28,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import okio.Path.Companion.toOkioPath
 
 /**
  * The shared screens' platform on Android, for one activity: recitation through the media session that
@@ -42,6 +47,7 @@ internal class AndroidQuranPlatform(
     override val downloads = AndroidDownloads(activity, notificationPermission(activity))
     override val recognition = AndroidRecitationRecognition(activity.applicationContext)
     override val microphone = AndroidMicrophoneAccess(activity)
+    override val filesDirectory = activity.filesDir.toOkioPath()
 
     override fun online() = Offline.online(activity)
     override fun onMeteredNetwork() = Offline.onMeteredNetwork(activity)
@@ -62,6 +68,22 @@ internal class AndroidQuranPlatform(
     override fun keepScreenOn(on: Boolean) {
         if (on) activity.window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    override fun hideSystemBars(hidden: Boolean) {
+        WindowCompat.getInsetsController(activity.window, activity.window.decorView).run {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            if (hidden) hide(WindowInsetsCompat.Type.systemBars()) else show(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    override fun logRecitation(message: () -> String) {
+        if (Log.isLoggable(RecitationTag, Log.DEBUG)) Log.d(RecitationTag, message())
+    }
+
+    private companion object {
+        /** Read with `adb logcat -s Recitation`, after `adb shell setprop log.tag.Recitation DEBUG`. */
+        const val RecitationTag = "Recitation"
     }
 }
 
