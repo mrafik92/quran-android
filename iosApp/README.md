@@ -60,8 +60,71 @@ TEST_RUNNER_SHOTS_DIR="$PWD/build/ios-shots/tour" xcodebuild -project iosApp/ios
 ```
 
 It needs network for the study view and the word card. The system back gesture is a swipe in from either edge;
-it closes the reader, the study view and practice, while sheets close with a swipe down and the full-screen
-Downloads dialog with its close button.
+it closes the full-screen Downloads dialog, the reader, the study view and practice, while sheets close with a swipe
+down. Only the most recent handler takes it, so a swipe over Downloads leaves the reader beneath it open.
+
+## Checking one screen
+
+`scripts/run-steps.sh` writes the reader's saved settings into a simulator's `reader` defaults and runs the
+`Steps.testSteps` UI test with the steps it is given: taps and waits by accessibility label, long presses, secondary
+clicks, hardware keys, rotation and screenshots. Build once with `build-for-testing`, then, for the study smoke tests
+in AGENTS.md:
+
+```sh
+udid=...  # A simulator of your own.
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -destination "platform=iOS Simulator,id=$udid" \
+  -derivedDataPath build/ios-derived build-for-testing
+# 2:3–4 with Al-Mukhtasar under each ayah: one note for both, headed with the range, and 2:4 pointing back.
+iosApp/scripts/run-steps.sh "$udid" 'tap?:=حسنًا|tap:الآية ٣،|tap:=دراسة السورة|sleep:6|shot:mukhtasar' \
+  'surah -int 2' 'ayah -int 3' 'tafseerEdition -string arabic_mokhtasar' 'studyTafseerBeneath -bool YES'
+# 86:16 with Ibn Kathir, which gives it no note of its own.
+iosApp/scripts/run-steps.sh "$udid" 'tap:الآية ١٦،|sleep:6|shot:ibn-kathir|tap:=دراسة السورة|sleep:6|shot:ibn-kathir-study' \
+  'surah -int 86' 'ayah -int 16' 'tafseerEdition -string ar-tafsir-ibn-kathir' 'studyTafseerBeneath -bool YES'
+# Both translations with their footnotes, unfolded.
+iosApp/scripts/run-steps.sh "$udid" 'tap:الآية ٣،|tap:=دراسة السورة|sleep:6|tap:=عرض المزيد|shot:saheeh' \
+  'surah -int 2' 'ayah -int 3' 'translationEdition -string english_saheeh' 'studyTafseerBeneath -bool NO'
+# The word card on an iPhone 18 Pro: 12:15 وَأَجْمَعُوا (gloss) and فَلَمَّا (tafseer fallback), then 1:1 بِسْمِ (phrase).
+iosApp/scripts/run-steps.sh "$udid" 'press:0.70,0.156|sleep:6|shot:ajmaou|tap:=تمّ|press:0.93,0.156|sleep:6|shot:falamma' \
+  'surah -int 12' 'ayah -int 15'
+iosApp/scripts/run-steps.sh "$udid" 'press:0.73,0.397|sleep:6|shot:bism' 'surah -int 1' 'ayah -int 1'
+```
+
+The word positions are fractions of an iPhone 18 Pro's screen; take a screenshot first on another device. The study
+view saves what it opens under `Application Support/offline`, so a check offline shows the saved notes. The iOS tests'
+`OfflineStudyTest` checks the rest with the app's own HTTP client against a host that refuses connections: the failure
+reaches the study view as its load error, and a saved surah still shows when its weekly refresh fails.
+
+## Keyboard, pointer and Mac
+
+The shared reader takes a keyboard on an iPad or a Mac. Left and Page Down turn to the next page, since the mushaf
+reads right to left, Right and Page Up to the previous one, and in landscape they move between ayat. Space pauses or
+resumes the reciter. Escape goes back as the edge swipe does: it closes the sheet, dialog or menu on top, then
+practice, the study view and the reader. A secondary click on a word, from a mouse's right button or a two-finger
+trackpad click, opens its meaning as a long press does. The arrows and Space reach the reader as Compose key events,
+so a text field keeps them while it is being edited. Escape and the page keys are UIKit key commands on the app's
+`KeyWindow`, which pass them to `HardwareKeys`. Compose puts each dialog's and sheet's layer straight in the window,
+outside `RootViewController`, so the window is the one responder that sees them whichever layer has focus.
+
+In the simulator `Steps` checks the arrows, Space and the secondary click (`key:left`, `rclick:x,y`). The simulator
+doesn't pass Escape, Page Up or Page Down from XCUITest to the app, so `HardwareInputTest` calls `HardwareKeys` in the
+iOS test host instead; check those keys on a Mac or with an iPad's keyboard.
+
+The app runs on Apple silicon Macs as a "Designed for iPad" app. To run it there, open the project in Xcode, choose
+a team under Signing & Capabilities for the `iosApp` target without committing the change, and run on "My Mac
+(Designed for iPad)". Without a team, the Mac build still compiles:
+
+```sh
+xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+  -destination 'platform=macOS,arch=arm64,variant=Designed for iPad' -derivedDataPath build/ios-derived-mac \
+  CODE_SIGNING_ALLOWED=NO build
+```
+
+## Lifecycle
+
+`MainViewController` follows the scene's notifications, as Android's activity reports its state. Recitation from
+memory stops listening once the app is in the background and the page follows the reciter only while the app is
+active. The reading position is saved to user defaults whenever the page or the study view's ayah changes, so the app
+reopens where it was after iOS ends it in the background.
 
 ## Memory
 

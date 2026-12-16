@@ -13,6 +13,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -94,9 +95,21 @@ fun MadaniPageBody(
                 }
             })
         }
+        val pressWord = { point: Offset ->
+            // A hidden word's meaning would give it away, so long-pressing one starts practice from its ayah instead.
+            val pressed = layout.lines.asSequence().flatMap { it.words.asSequence() }
+                .firstOrNull { !it.word.marker && it.bounds.contains(point) }
+            val recalling = practice
+            when {
+                pressed == null -> Unit
+                recalling != null && recalling.isHidden(pressed.word.ref) -> recalling.onSelectStart(pressed.word.key)
+                else -> showWord(pressed.word, placement[0]?.inWindow(pressed.bounds) ?: pressed.bounds)
+            }
+        }
         Canvas(
             Modifier.fillMaxSize()
                 .onGloballyPositioned { placement[0] = it }
+                .onSecondaryClick(layout, pressWord)
                 .pointerInput(layout) {
                     detectTapGestures(
                         onTap = { point ->
@@ -107,18 +120,7 @@ fun MadaniPageBody(
                                 layout.selections.firstOrNull { it.bounds.contains(point) }?.let { nextAyah(it.key) }
                             }
                         },
-                        onLongPress = { point ->
-                            // A hidden word's meaning would give it away, so long-pressing one starts practice
-                            // from its ayah instead.
-                            val pressed = layout.lines.asSequence().flatMap { it.words.asSequence() }
-                                .firstOrNull { !it.word.marker && it.bounds.contains(point) }
-                            val recalling = practice
-                            when {
-                                pressed == null -> Unit
-                                recalling != null && recalling.isHidden(pressed.word.ref) -> recalling.onSelectStart(pressed.word.key)
-                                else -> showWord(pressed.word, placement[0]?.inWindow(pressed.bounds) ?: pressed.bounds)
-                            }
-                        }
+                        onLongPress = pressWord
                     )
                 }
         ) {

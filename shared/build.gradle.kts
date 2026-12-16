@@ -80,6 +80,14 @@ kotlin {
     }
 }
 
+// The iOS tests run in a simulator Kotlin picks, which may be one somebody is using. -PiosTestDevice=<UDID or name>
+// runs them in another.
+providers.gradleProperty("iosTestDevice").orNull?.let { device ->
+    tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>().configureEach {
+        this.device.set(device)
+    }
+}
+
 // Strings, the Amiri Quran font and the logo, shared by every platform. The generated Res class sits in the app's
 // package, so screens on both sides of the module boundary reach Res.string.* without an import.
 compose.resources {
