@@ -12,8 +12,10 @@ mkdir -p "$assets" "$bundle/fonts"
 for file in quran-uthmani.txt quran-data.xml amiri-quran-OFL.txt; do
     rsync -t "$source_assets/$file" "$assets/$file"
 done
-# On Android the Amiri font is a font resource rather than an asset.
-rsync -t "$SRCROOT/../app/src/main/res/font/amiri_quran.ttf" "$bundle/fonts/amiri_quran.ttf"
+# The interface font Android has as its system Arabic face, with its licence. Amiri Quran comes with the shared
+# code's Compose resources.
+rsync -t "$SRCROOT"/fonts/* "$bundle/fonts/"
+rm -f "$bundle/fonts/amiri_quran.ttf"
 
 for directory in madani-local thematic-local recitation-local; do
     if [ -d "$source_assets/$directory/" ]; then

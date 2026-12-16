@@ -44,7 +44,7 @@ class IosAssets(
     }
 }
 
-/** The fonts the Xcode build copies from the Android resources into the bundle's `fonts` directory. */
+/** A font the Xcode build copies from `iosApp/fonts` into the bundle's `fonts` directory, or null without it. */
 fun bundledFont(name: String): ByteArray? = IosAssets(
     checkNotNull(NSBundle.mainBundle.resourcePath).toPath() / "fonts"
 ).readBytes(name)

@@ -18,9 +18,10 @@ const val QuranLineHeight = 1.9f
 
 /**
  * The one face for interface Arabic: headings, the index, the opening title, dialogs, sheets and the player.
- * It is the system's Arabic UI family, so the app matches the rest of the device and Latin text is unchanged.
+ * On Android it is the system's Arabic UI family, Noto Naskh Arabic UI, so the app matches the rest of the device
+ * and Latin text is unchanged. iOS has no such face, so the app brings the same one.
  */
-val InterfaceFont = FontFamily.SansSerif
+expect val InterfaceFont: FontFamily
 
 private fun TextStyle.inInterfaceFont() = copy(fontFamily = InterfaceFont)
 
