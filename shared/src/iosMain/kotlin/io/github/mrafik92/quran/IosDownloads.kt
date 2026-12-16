@@ -77,6 +77,9 @@ object IosDownloads : Downloads {
     /** The completion handlers iOS passed for session events, called once the queue has caught up with them. */
     private val eventHandlers = mutableListOf<() -> Unit>()
 
+    /** Whether the session finished delivering events while no handler was waiting, since the app was last active. */
+    private var eventsFinishedEarly = false
+
     /** Reconnects to the background session, picking up what it did while the app was closed, and runs the queue. */
     fun start() {
         if (started) return
@@ -91,6 +94,7 @@ object IosDownloads : Downloads {
         }
         observe(UIApplicationDidBecomeActiveNotification) {
             leaving = false
+            eventsFinishedEarly = false
             audio.foreground()
         }
         audio.reconnect {
@@ -113,6 +117,11 @@ object IosDownloads : Downloads {
         }
         eventHandlers += completion
         start()
+        // The session may have delivered its events before iOS handed over the handler.
+        if (eventsFinishedEarly) {
+            eventsFinishedEarly = false
+            eventsDelivered()
+        }
     }
 
     override fun download(items: List<DownloadItem>) {
@@ -251,7 +260,10 @@ object IosDownloads : Downloads {
 
     /** The session is done with the events iOS woke the app for: tell iOS once the queue has caught up. */
     private fun eventsDelivered() {
-        if (eventHandlers.isEmpty()) return
+        if (eventHandlers.isEmpty()) {
+            eventsFinishedEarly = !appActive()
+            return
+        }
         scope.launch {
             withTimeoutOrNull(10_000) {
                 combine(audio.settled, queue.state) { settled, state ->
