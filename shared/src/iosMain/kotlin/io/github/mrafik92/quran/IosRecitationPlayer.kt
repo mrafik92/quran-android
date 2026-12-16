@@ -176,7 +176,9 @@ class IosRecitationPlayer(
             Phase.Ended -> load()
             Phase.Failed -> retry()
             Phase.Ready -> player.play()
-            Phase.Loading, Phase.Idle -> {}
+            // The audio session refused to start when Play was pressed, so nothing is loaded yet.
+            Phase.Idle -> load()
+            Phase.Loading -> {}
         }
         publish()
     }
@@ -234,6 +236,8 @@ class IosRecitationPlayer(
         val load = ++loads
         clearItems()
         phase = Phase.Loading
+        // Next, Previous or the end of an ayah moves on from a failed one, as Retry does.
+        error = null
         startAt = position
         publish()
         scope.launch {
@@ -456,3 +460,4 @@ class IosRecitationPlayer(
 /** The time in seconds, or null when it is indefinite, as an item's duration is before it loads. */
 @OptIn(ExperimentalForeignApi::class)
 private fun kotlinx.cinterop.CValue<CMTime>.seconds(): Double? = CMTimeGetSeconds(this).takeIf { it.isFinite() }
+
