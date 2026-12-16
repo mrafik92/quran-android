@@ -5,10 +5,9 @@ A UIKit shell that hosts the shared `QuranApp` from `:shared`, the same screens 
 "Designed for iPad" app.
 
 `IosQuranPlatform` gives the shared screens the bundle's assets and page fonts, `Application Support`, the reader
-settings in user defaults, connectivity from `NWPathMonitor`, VoiceOver, the idle timer and the status bar.
-Recitation playback (#164), downloads (#165) and recognition from memory (#166) are not ported yet: Play shows the
-player bar's "unavailable" message, a download fails with the Downloads screen's usual message, and practice
-leaves out the microphone. The app is Arabic and right to left throughout, as on Android, and sets the status bar
+settings in user defaults, connectivity from `NWPathMonitor`, VoiceOver, the idle timer, the status bar and
+recitation playback. Downloads (#165) and recognition from memory (#166) are not ported yet: a download fails with
+the Downloads screen's usual message, and practice leaves out the microphone. The app is Arabic and right to left throughout, as on Android, and sets the status bar
 for its own light or dark theme rather than the system's.
 
 ## Build
@@ -47,6 +46,36 @@ glyphs from one font and falls back to the system font, not to another font of t
 `fonts/QuranInterface-Regular.ttf` and `-Medium.ttf`. Both are under the SIL Open Font License 1.1, whose texts sit
 beside them. To rebuild them, run `uv run --with fonttools python iosApp/scripts/make-interface-fonts.py` from the
 repository root.
+
+## Recitation playback
+
+`IosRecitationPlayer` behaves as Android's player does through the same `RecitationPlayer` calls. `AyahQueue` holds
+the ayat of one surah and moves through them as Media3's queue does: a repeat range wraps at both ends, and Previous
+at the start of a queue that doesn't repeat adds the ayah before it. Each ayah is one `AVPlayerItem` in an
+`AVQueuePlayer`, played from a file: the downloaded one in `Application Support/offline/downloads/audio` when it is
+there, otherwise one fetched from the reciter's `AudioHost` into `Library/Caches/offline/cache/audio`.
+`PlayedAudioCache` keeps those up to 250 MB, deleting the least recently played first, and a file's modification time
+is when it last played. While an ayah plays, the next is fetched and queued behind it, so only the first ayah waits
+for the network. Speed changes keep the pitch (`AVAudioTimePitchAlgorithmTimeDomain`).
+
+`PlaybackSession` sets the audio session to the playback category in the spoken-audio mode, with the `audio`
+background mode in `Info.plist`, so recitation continues with the screen locked. It pauses for a call or another
+app's interruption and plays again when the system says to, and pauses when headphones are unplugged. `NowPlaying`
+shows the surah, ayah and reciter on the lock screen and in Control Center, and handles play, pause, next, previous
+and scrubbing there. The screen stays on while recitation plays, and each ayah played becomes the reading position,
+as on Android.
+
+`PlaybackTour.testPlayback` plays 2:3 with Alafasy, changes the speed to 1.5, switches to Husary mid-ayah, loops
+2:3 to 2:5, and plays again after Stop without the loop, saving screenshots of the player bar. It needs network and
+plays about a minute of audio through the Mac's speakers:
+
+```sh
+TEST_RUNNER_SHOTS_DIR="$PWD/build/ios-shots" xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp \
+  -destination 'platform=iOS Simulator,name=iPhone 18 Pro' -derivedDataPath build/ios-derived test \
+  -only-testing:iosAppUITests/PlaybackTour/testPlayback
+```
+
+The lock screen, a phone call and unplugging headphones need a device.
 
 ## Screen tour
 
