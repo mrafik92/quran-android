@@ -56,6 +56,26 @@ final class RootViewController: UIViewController, IosWindow {
         setNeedsUpdateOfHomeIndicatorAutoHidden()
     }
 
+    /// Escape, Page Up and Page Down as key commands, which reach the app whichever of Compose's layers has focus.
+    /// The arrows and Space go to the shared reader as Compose key events, so a text field keeps them while editing.
+    override var keyCommands: [UIKeyCommand]? {
+        [
+            command(UIKeyCommand.inputEscape, #selector(escape), "رجوع"),
+            command(UIKeyCommand.inputPageDown, #selector(pageDown), "الصفحة التالية"),
+            command(UIKeyCommand.inputPageUp, #selector(pageUp), "الصفحة السابقة"),
+        ]
+    }
+
+    private func command(_ input: String, _ action: Selector, _ title: String) -> UIKeyCommand {
+        let command = UIKeyCommand(title: title, action: action, input: input)
+        command.wantsPriorityOverSystemBehavior = true
+        return command
+    }
+
+    @objc private func escape() { _ = HardwareKeys.shared.escape() }
+    @objc private func pageDown() { _ = HardwareKeys.shared.pageDown() }
+    @objc private func pageUp() { _ = HardwareKeys.shared.pageUp() }
+
     override var preferredStatusBarStyle: UIStatusBarStyle { dark ? .lightContent : .darkContent }
     override var prefersStatusBarHidden: Bool { barsHidden }
     override var prefersHomeIndicatorAutoHidden: Bool { barsHidden }

@@ -169,7 +169,7 @@ fun MushafReader(
             }
             HorizontalPager(
                 state = pager,
-                modifier = Modifier.weight(1f).fillMaxWidth().then(pinch),
+                modifier = Modifier.weight(1f).fillMaxWidth().then(pinch).pagerKeys(pager),
                 verticalAlignment = Alignment.Top
             ) { index ->
                 MushafPage(quran, index, selectedAyah, shadedPassages, tajweed, zoom, recall, onAyah, onWord)
@@ -190,6 +190,7 @@ fun MushafReader(
             }
         }
         val focus = remember { FocusRequester() }
+        DismissOnBack { showPagePicker = false }
         AlertDialog(
             onDismissRequest = { showPagePicker = false },
             title = { Text(stringResource(Res.string.go_to_page)) },

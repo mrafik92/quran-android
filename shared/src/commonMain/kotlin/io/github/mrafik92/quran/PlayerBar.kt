@@ -114,6 +114,7 @@ internal fun PlayerTitle(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    DismissOnBack(choosing) { choosing = false }
                     DropdownMenu(expanded = choosing, onDismissRequest = { choosing = false }) {
                         Reciter.entries.forEach { option ->
                             CheckedMenuItem(text = { Text(stringResource(option.label)) }, selected = option == reciter) {

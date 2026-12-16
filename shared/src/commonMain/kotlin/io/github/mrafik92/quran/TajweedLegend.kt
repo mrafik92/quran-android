@@ -68,6 +68,7 @@ fun TajweedLegendDialog(onDismiss: () -> Unit) {
         }
     }
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        DismissOnBack(onDismiss = onDismiss)
         AlertDialog(
             onDismissRequest = onDismiss,
             title = { Text(stringResource(Res.string.tajweed_legend)) },

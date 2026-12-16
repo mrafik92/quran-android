@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 /** Content credits, grouped by kind. Every entry but the Tanzil notice opens the provider's website. */
 @Composable
 fun SourcesDialog(onDismiss: () -> Unit) {
+    DismissOnBack(onDismiss = onDismiss)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.content_sources)) },

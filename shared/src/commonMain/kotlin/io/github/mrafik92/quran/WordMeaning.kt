@@ -66,6 +66,7 @@ fun WordMeaningDialog(pressed: PressedWord, surah: Surah, onDismiss: () -> Unit)
     }
     val placement = cardPlacement(pressed.anchor)
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        DismissOnBack(onDismiss = onDismiss)
         AlertDialog(
             onDismissRequest = onDismiss,
             // Placed first, so it sees the whole screen the dialog is centred in, not the shortened card.

@@ -70,9 +70,7 @@ internal fun DownloadsScreen(surahs: List<Surah>, onDismiss: () -> Unit) {
     }
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        // Back closes the screen, as it does on Android through the dialog itself, which on iOS gets no back
-        // gesture of its own. A question open over the list takes Back first.
-        BackHandler(enabled = pending == null && confirmDelete == null && !confirmClear, onBack = onDismiss)
+        DismissOnBack(onDismiss = onDismiss)
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
             Column {
                 TopAppBar(
@@ -122,6 +120,7 @@ internal fun DownloadsScreen(surahs: List<Surah>, onDismiss: () -> Unit) {
         }
         confirmDelete?.let { item ->
             val bytes = storage?.usage?.get(item)?.bytes ?: 0L
+            DismissOnBack { confirmDelete = null }
             AlertDialog(
                 onDismissRequest = { confirmDelete = null },
                 title = { Text(stringResource(Res.string.download_delete_title, itemLabel(item))) },
@@ -142,6 +141,7 @@ internal fun DownloadsScreen(surahs: List<Surah>, onDismiss: () -> Unit) {
             )
         }
         if (confirmClear) {
+            DismissOnBack { confirmClear = false }
             AlertDialog(
                 onDismissRequest = { confirmClear = false },
                 title = { Text(stringResource(Res.string.downloads_clear_cache_title)) },
@@ -330,6 +330,7 @@ private fun DownloadWarningDialog(remaining: Long?, onConfirm: () -> Unit, onDis
     val platform = LocalQuranPlatform.current
     val free = remember { platform.freeBytes() }
     val warnings = remember { downloadWarnings(remaining, free, platform.onMeteredNetwork()) }
+    DismissOnBack(onDismiss = onDismiss)
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.download_warning_title)) },

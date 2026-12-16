@@ -44,6 +44,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -131,7 +132,7 @@ fun AyahReader(
     }
     Box(Modifier.fillMaxSize().background(MushafPaper)) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-            HorizontalPager(pager, Modifier.fillMaxSize()) { index ->
+            HorizontalPager(pager, Modifier.fillMaxSize().pagerKeys(pager)) { index ->
                 val key = keys[index]
                 AyahPage(
                     quran, key, tajweed,
@@ -283,27 +284,25 @@ private fun MadaniAyah(
             layoutAyah(words, width, height, height / 4.2f, minimum, glyphs.measure)
         }
         val scrolls = layout.height > height
+        val pressWord = { point: Offset ->
+            val line = (point.y / layout.lineHeight).toInt()
+            val run = layout.runs.firstOrNull {
+                it.line == line && !it.word.marker && point.x >= it.x && point.x < it.x + it.width
+            }
+            if (run != null) {
+                val bounds = Rect(run.x, run.line * layout.lineHeight, run.x + run.width, (run.line + 1) * layout.lineHeight)
+                showWord(run.word, placement[0]?.inWindow(bounds) ?: bounds)
+            }
+        }
         Canvas(
             Modifier.fillMaxWidth()
                 .then(if (scrolls) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .height(with(density) { layout.height.toDp() })
                 .recitingMark(mark, palette)
                 .onGloballyPositioned { placement[0] = it }
+                .onSecondaryClick(layout, pressWord)
                 .pointerInput(layout) {
-                    detectTapGestures(
-                        onTap = { tap() },
-                        onLongPress = { point ->
-                            val line = (point.y / layout.lineHeight).toInt()
-                            layout.runs.firstOrNull {
-                                it.line == line && !it.word.marker && point.x >= it.x && point.x < it.x + it.width
-                            }?.let { run ->
-                                val bounds = Rect(
-                                    run.x, run.line * layout.lineHeight, run.x + run.width, (run.line + 1) * layout.lineHeight
-                                )
-                                showWord(run.word, placement[0]?.inWindow(bounds) ?: bounds)
-                            }
-                        }
-                    )
+                    detectTapGestures(onTap = { tap() }, onLongPress = pressWord)
                 }
         ) {
             layout.runs.firstOrNull { it.word == pressedWord }?.let { run ->
